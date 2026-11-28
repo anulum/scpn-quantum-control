@@ -8,171 +8,211 @@
 
 # Quantum Group and Project Map
 
-**SCPN-QUANTUM-CONTROL remains the permanent public development workbench**
-for **SCPN Quantum Computing Systems**. It brings coupled-oscillator models,
-classical and quantum simulation, compilation, differentiable computation,
-provider integration, analysis and Quantum Studio into one connected workflow.
-This breadth lets researchers compare execution paths and develop experiments
-without assembling the whole integration themselves.
+SCPN Quantum Computing Systems gives researchers, control engineers and
+independent reviewers a way to follow a coupled-system model from its first
+simulation through to the exact evidence behind a result. Start with
+[Quickstart](quickstart.md) for a local run, the [architecture map](architecture_map.md)
+for callable interfaces, or the [hardware status ledger](hardware_status_ledger.md)
+to find the evidence behind a reported experiment.
 
-The current workbench package metadata is **1.2.0**, at beta maturity.
-The planned **10.0.0 architecture transition** identifies **16 focused
-components and eight supporting tools**. These 24 names identify
-responsibilities; they do not announce 24 released packages. Substantial
-development continues in the workbench before the transition, and integration
-and product development continue there afterward.
+**Status reviewed 28 November 2026.** SCPN-QUANTUM-CONTROL is the permanent
+public workbench. The planned 10.0.0 transition gives 16 component destinations
+and eight supporting tools distinct responsibilities. Those names describe
+delivery boundaries. The current package, its independently released suppliers
+and projects under development are listed below.
 
-![SCPN Quantum Computing Systems: permanent workbench, existing numerical packages, sixteen planned components, eight supporting tools and shared ecosystem services. Functions and current status follow below.](assets/scpn_quantum_group_map.svg)
+![Group project map. The released workbench, oscillator library and native engine sit above sixteen component destinations and eight evidence tools. Contracts and three tools have development material. Quantum Lab is reserved.](assets/scpn_quantum_group_map.svg)
 
-[Open the full-size SVG](assets/scpn_quantum_group_map.svg),
-[download PNG](assets/scpn_quantum_group_map.png), or
-[download JPG](assets/scpn_quantum_group_map.jpg) (3200 × 3740 pixels).
-Connecting lines group responsibilities for navigation. They do not specify
-package dependencies, execution order or an extraction sequence.
+[Full-size group map](assets/scpn_quantum_group_map.svg)
 
-For callable capabilities, inputs, outputs and backends, see the
-[architecture map](architecture_map.md).
+## Projects and releases
 
-## What exists today
+A **released** project or package has a public distribution. **In development**
+means the project has source or development tooling without a released
+standalone product. A **planned name** has an assigned responsibility and may
+have a reserved project area. Related workbench features can be available even
+when their future standalone destination is planned.
 
-Status below reflects the source and architecture inventory of 11 October 2026.
-An implementation under development is distinct from an available release;
-successful software observations are distinct from qualified physical hardware.
+### Workbench, released libraries and workspace
 
-| Project or package | Function | Current status |
+| Project | Responsibility | Version and status |
 | --- | --- | --- |
-| [SCPN-QUANTUM-CONTROL](https://github.com/anulum/scpn-quantum-control) | Integrated modelling, simulation, compilation, gradients, control, provider workflows, analysis and Quantum Studio. | Existing repository and Python package; source metadata 1.2.0, beta. Capability and hardware claims retain their individual evidence boundaries. |
-| [oscillatools](https://pypi.org/project/oscillatools/) | Classical coupled-phase-oscillator dynamics, observables, sensitivities and control-oriented numerical tools. | Separate Python package with source metadata 0.1.0, beta; maintained in this repository's `oscillatools/` tree. It is not one of the 16 planned extractions. |
-| [scpn-quantum-engine](https://pypi.org/project/scpn-quantum-engine/) | Optional Rust/PyO3 numerical acceleration and native computation used by supported workbench paths. | Separate native package with source metadata 0.2.0; maintained in `scpn_quantum_engine/`. It remains a sibling package rather than being folded into SIM or AD. |
-| QPU-RESULT-PACK | Preserve raw results and their provenance, derivations and reviewable presentation. | Implementation under development; complete public operations and release acceptance remain unfinished. |
-| TRANSPILE-WITNESS | Retain scoped observations about compilation semantics, layout, global phase and replay. | Source library under development with genuine QCEC/PyZX execution paths; complete certificate operations and release qualification remain unfinished. |
-| MITIGATION-WITNESS | Evaluate mitigation on declared measurement panels with retained inputs and uncertainty. | Local development repository with implemented library components; end-to-end witness operations and CLI remain unfinished. |
-| EVIDENCE-MANIFEST-TOOLKIT | Shared evidence-manifest contracts and validation infrastructure. | Existing architecture-stage scaffold in the wider ecosystem. No released signing, verification or domain runtime package. |
+| [SCPN-QUANTUM-CONTROL](https://github.com/anulum/scpn-quantum-control) | Integrated modelling, classical and quantum simulation, compilation, gradients, provider workflows, analysis and Quantum Studio. | **Released**, [1.3.0](https://pypi.org/project/scpn-quantum-control/1.3.0/). Active development continues after this release. |
+| [oscillatools](https://pypi.org/project/oscillatools/0.1.1/) | Classical oscillator dynamics, integrators, observables, sensitivities and control-oriented numerics. | **Released**, 0.1.1. Independent distribution maintained alongside the workbench. |
+| [scpn-quantum-engine](https://pypi.org/project/scpn-quantum-engine/0.3.0/) | Optional Rust implementation of numerical kernels, with Python reference paths in the supported workbench profiles. | **Released**, 0.3.0. Independent distribution maintained alongside the workbench. |
+| QUANTUM_LAB | Reserved workspace for quantum research. | **Planned name**. No assigned product version. |
 
-The 16 component destinations remain planned extractions. Five further tools
-below remain at the design stage. Reserved directories and settled names do
-not establish installed runtime support or independent releases.
+The 26 group project entries comprise the workbench, the 16 component
+destinations, the eight tools and QUANTUM_LAB. The two independently released
+libraries are distributed separately from source maintained alongside the
+workbench. They sit outside the 16-plus-eight transition count.
 
-`QUANTUM_LAB` is a reserved workspace name, with no released product or
-implementation role assigned by this map.
+### Sixteen component destinations
 
-## Why focused components help
+This is the destination inventory. Each responsibility connects to the
+[workbench's current capability map](architecture_map.md). An extracted
+package, tested installation and supported migration guide are separate
+milestones. Component versions will be set at their own releases.
 
-A team using classical oscillator dynamics should be able to select that
-numerical package without a quantum-provider SDK. A gradient researcher needs
-the derivative and framework contracts. A hardware team needs provider and
-execution interfaces. A reviewer needs the original results, derivations and
-their evidence boundaries. Focused components make these entry points and
-installation requirements easier to understand.
-
-The workbench remains the place to develop and exercise workflows spanning
-these responsibilities. Before extraction, their implementations continue in
-the integrated repository. After independently qualified component releases,
-domain implementations belong to their focused owners and the workbench
-integrates them through supported public interfaces.
-
-## Sixteen planned component destinations
-
-**Every destination in these tables is planned, not a separately released
-component today.** Functions describe implementation ownership rather than a
-promise that each current research path is stable or qualified.
-
-### Contracts and numerical execution
-
-| Destination | Function | Current status |
+| Destination | Responsibility | Version and status |
 | --- | --- | --- |
-| **SCPN-QC-CONTRACTS** | Versioned parameter, result, semantic and evidence interface contracts shared by components. | Planned extraction. |
-| **SCPN-QC-CORE** | Configuration, logging, resource budgets and generic Kuramoto-XY problem foundations, separated from paper-specific research assumptions. | Planned extraction. |
-| **SCPN-QC-AD** | Whole-program automatic differentiation, derivative transforms, batching, optimisation and explicit supported-path contracts. | Planned extraction. |
-| **SCPN-QC-SIM** | Classical and quantum oscillator dynamics, XY/Kuramoto solvers, open-system simulation, tensor-network paths and co-simulation. | Planned extraction. |
+| SCPN-QC-CONTRACTS | Versioned parameter, result, semantic and evidence contracts. | **In development**. Development tooling and an interface inventory exist. No domain package version. |
+| SCPN-QC-CORE | Generic Kuramoto-XY model and Hamiltonian computation, configuration and resource budgets. | **Planned name**. No standalone version. |
+| SCPN-QC-AD | Automatic differentiation, transform contracts, batching and optimisation. | **Planned name**. No standalone version. |
+| SCPN-QC-SIM | Classical and quantum dynamics, open systems, tensor networks and co-simulation. | **Planned name**. No standalone version. |
+| SCPN-QC-COMPILER | Model and circuit frontends, intermediate representations, interchange and code generation. | **Planned name**. No standalone version. |
+| SCPN-QC-QNODE | Quantum tapes, gradient execution and interfaces to numerical and machine-learning frameworks. | **Planned name**. No standalone version. |
+| SCPN-QC-HAL | Provider-neutral workloads, capabilities, jobs, results and optional provider adapters. | **Planned name**. No standalone version. |
+| SCPN-QC-MITIGATION | Methods for reducing specified noise effects and reporting their limits. | **Planned name**. No standalone version. |
+| SCPN-QC-QEC | Quantum error correction and fault-tolerant resource reporting. | **Planned name**. No standalone version. |
+| SCPN-QC-CONTROL | Feedback, co-design, chimera and topology-aware control. | **Planned name**. No standalone version. |
+| SCPN-QC-ANALYSIS | Observables, synchronisation, topology and result interpretation. | **Planned name**. No standalone version. |
+| SCPN-QC-LEARN | Forecasting, kernels, surrogates and quantum variational learning. | **Planned name**. No standalone version. |
+| SCPN-QC-APPS | Domain application adapters, quantum randomness, cryptography and sensing. | **Planned name**. No standalone version. |
+| SCPN-QC-BENCH | Benchmark workloads, comparison harnesses and run reproduction. | **Planned name**. No standalone version. |
+| SCPN-QC-STUDIO | Visual model, circuit, result and evidence workflows through the shared Studio platform. | **Planned name**. No standalone version. [Quantum Studio](studio_workbench.md) is available in the workbench. |
+| SCPN-QC-RESEARCH | Paper-specific models, data and experimental SCPN adapters. | **Planned name**. No standalone version. |
 
-### Compilation and execution interfaces
+### Eight supporting tools
 
-| Destination | Function | Current status |
+These sibling tools have separate acceptance criteria and consume declared
+interfaces. A witness reports the scope it evaluated and retains the inputs
+needed to check that report.
+
+| Tool | Responsibility | Version and status |
 | --- | --- | --- |
-| **SCPN-QC-COMPILER** | Model and circuit frontends, intermediate representations, interchange and code generation. | Planned extraction. |
-| **SCPN-QC-QNODE** | Quantum tapes, gradient execution and framework bridges for supported Qiskit, PennyLane, JAX, PyTorch and TensorFlow paths. | Planned extraction. |
-| **SCPN-QC-HAL** | Provider-neutral workloads, capabilities, job/result contracts and optional provider adapters. | Planned extraction. |
-| **SCPN-QC-MITIGATION** | Error-mitigation implementations and their method taxonomy. | Planned extraction; distinct from the MITIGATION-WITNESS evaluation tool. |
+| QPU-RESULT-PACK | Capture or import raw outcomes, retain provenance and derive reviewable summaries. | **In development**. Repository foundations and scoped development surfaces exist. No standalone release version. |
+| TRANSPILE-WITNESS | Compare circuit semantics, layout and global phase against scoped verification engines. | **In development**. Source paths exercise QCEC and PyZX. The full certificate workflow has no standalone release version. |
+| NOISE-MODEL-WITNESS | Compare model predictions and replay observations for matched circuits and shot identities, with uncertainty and calibration scope. | **Planned name**. No standalone version. |
+| MITIGATION-WITNESS | Assess declared mitigation panels against independent known answers, uncertainty and a matching calibration window. | **In development**. Development metadata is 0.1.0.dev0. The complete witness operations and command-line release are pending. |
+| VENDOR-CLAIM-RECOMPUTER | Recompute a published benchmark claim such as quantum volume or logical error from declared definitions and original data. | **Planned name**. No standalone version. |
+| DECODER-WITNESS | Compare decoder results on released shot data with stated noise conditions, lossless adapters and uncertainty. | **Planned name**. No standalone version. |
+| GRADIENT-WITNESS | Compare software derivatives with analytic, parameter-shift and finite-difference references over declared cases. | **Planned name**. No standalone version. |
+| CONFORMANCE-WITNESS | Check specific interchange, adapter and provenance clauses against their normative definitions and actual entry points. | **Planned name**. No standalone version. |
 
-### Control, learning and interpretation
+The workbench already ships an [offline verifier for named hardware result
+packs](hardware_result_packs.md). That existing interface has its own documented
+claims. The standalone QPU-RESULT-PACK project is still in development.
+SCPN-QC-MITIGATION owns mitigation methods. MITIGATION-WITNESS evaluates a
+particular use of such methods. SCPN-QC-BENCH owns domain benchmarks.
+VENDOR-CLAIM-RECOMPUTER checks a published claim against its declared protocol.
 
-| Destination | Function | Current status |
+## From a model to reviewable evidence
+
+1. State the model, parameter conventions and observable. For the
+   [Kuramoto-XY workbench route](kuramoto_core_facade.md), start with a coupling
+   matrix and natural-frequency vector and keep their units and ordering.
+2. Compile through an identified version and preserve the program, transformations,
+   target layout and measurement mapping. Run a classical reference or simulator
+   with its own provenance. An authorised hardware route records the actual
+   device, jobs, shots and calibration context.
+3. Retain raw results and identify derivations by their inputs, commands, versions
+   and hashes. A [result pack](hardware_result_packs.md) links those facts.
+   Missing or withheld material stays explicit.
+4. A witness compares the exact subject against a declared reference and method.
+   A reviewer uses the scope, uncertainty and any refusal or counter-evidence
+   to assess the claim. A digest verifies the identified bytes. Scientific
+   conclusions and authority to operate require their own evidence.
+
+![A model and compiled circuit branch to simulator or classical reference and to a separately authorised device. Both routes retain provenance in a result pack before a scoped witness and independent review.](assets/quantum_evidence_flow.svg)
+
+## Contracts across groups
+
+Package dependencies come from package metadata. Exchange of data, evidence or
+operating decisions can take place across a file, schema or adapter without
+making the other project's package a required dependency.
+
+### Declared package relationships
+
+| Consumer | Declared package relationship |
+| --- | --- |
+| SCPN-QUANTUM-CONTROL | The base package declares `oscillatools` for numerical methods. The `rust` extra declares `scpn-quantum-engine`. |
+| Quantum Studio | The workbench's `studio` extra declares [scpn-studio-platform](https://pypi.org/project/scpn-studio-platform/0.11.3/). The [Studio federation contract](studio_federation.md) describes the capability manifest and evidence bundles separately from distribution. |
+| Integration and Control | Uses released [oscillatools](https://pypi.org/project/oscillatools/0.1.1/) as a standalone numerical supplier. Teams should take their exact supported dependency range from the consuming package metadata. |
+
+### Data, evidence and operational interfaces
+
+| Other group | What crosses the boundary | Responsibility and limit |
 | --- | --- | --- |
-| **SCPN-QC-QEC** | Quantum error-correction analysis and fault-tolerant resource-reporting surfaces. | Planned extraction. |
-| **SCPN-QC-CONTROL** | Feedback and co-design, chimera and topology-aware control, and DLA-constrained control paths. | Planned extraction. |
-| **SCPN-QC-ANALYSIS** | Observables, synchronisation witnesses, result analysis and the open-data DLA-parity pathway. | Planned extraction. |
-| **SCPN-QC-LEARN** | Forecasting, quantum neural models, surrogate models, kernels and variational learning paths. | Planned extraction. |
+| Integration and Control | Explicit coupling and frequency inputs, model or phase-state snapshots, and a traceable analysis or feedback recommendation. The shared Studio platform receives declared capabilities and evidence bundles. | The control system owns actuation and its timing and safety policy. The [bridges](bridges_api.md) describe named mappings and advice. |
+| Scientific Discovery and Experimentation | A report links the frozen question and decision rule to raw runs, reference results, uncertainty, analysis and any counter-evidence. Result pack and witness identities point to exact subjects and inputs. | State the unit of independence and validity window, including device, physical layout and calibration epoch. Group technical repeats within the declared unit. |
+| Neuromorphic Computing | The [bridge API](bridges_api.md) documents conversions between spiking or stochastic state and quantum inputs. Shared evidence and experiment-lineage designs can refer to the same raw records. | Declare encodings, time bases, conversion loss and provenance. An evidence schema or toolkit proposal does not qualify a native numerical or hardware route. |
+| Reactor Systems | Model inputs such as equilibrium-derived coupling parameters can feed bounded simulation and offline analysis. Experiment and result references can point back to the reactor-side model and its assumptions. | The [plasma and phase adapters](bridges_api.md) describe the data boundary. Reactor controls and operating authority stay with the source domain. |
+| Agentic Coordination, Assurance and Continuity | Coordination and independent review can exchange a bounded evidence subject, exact version or digest and a scoped verdict. | Keep software verification, scientific assessment and authorisation distinct. A review sets the scope it actually examined. |
 
-### Applications, benchmarks and workspace
+![Cross-group map. Solid links show declared package dependencies. Dashed links show model, report, evidence or review exchanges with Integration and Control, Discovery, Neuromorphic, Reactor and Agentic groups.](assets/quantum_group_contracts.svg)
 
-| Destination | Function | Current status |
+### Independence and validity window
+
+Record the device and physical qubit layout, calibration set or epoch, execution
+interval, declared circuit and shot unit, and the validity or freshness rule
+used by the experiment. Treat unknown fields as unknown and name any resulting
+comparison limit. A nominal run window can be the unit of provider custody
+while several such windows share one calibration epoch for inference.
+The [epoch amendment](campaigns/iqm_dla_window_variability_epoch_amendment_2026-09-04.md)
+shows how to pool technical replicates for one declared analysis. A new
+calibration set marks an operational change. Claims about statistical or
+physical independence still require the stated design and assumptions.
+
+### Hardware submission and provider data
+
+[Preregister the campaign](preregistration.md) before sending circuits. Freeze
+the question, primary statistic, budget, stopping rule, selected route and
+analysis. The [hardware-safe planning surface](hardware_safe_execution.md)
+defaults to no submission. A live run requires separate explicit permission
+for the named route, an authorised provider account and an approved shot and
+cost budget. Simulators, offline replay, catalogues, readiness and credential
+configuration do not grant live permission.
+
+Keep credentials, private account and recovery identifiers, and restricted
+provider material out of public artefacts. Check the applicable provider and
+data permissions before publishing raw material. Where an approved public
+result uses a public run label, preserve the separate controlled retrieval
+record as required by the campaign. The
+[hardware ledger](hardware_status_ledger.md) and
+[result-pack release checks](hardware_result_pack_release_checklist.md)
+describe promotion and offline verification.
+
+## What distinguishes the workbench today
+
+| Capability | Documented improvement since 11 October |
+| --- | --- |
+| A reusable classical baseline | The October release made oscillator numerics independently installable through `oscillatools` and published the optional native engine separately. This lets a study retain an explicit classical route alongside the quantum method. |
+| Evidence linked from the user interface | Quantum Studio's Atlas traces claims through evidence, result packs and replication records. Its comparison checks declared assumptions before comparing values and keeps disagreement visible. Its coverage-gap view distinguishes code, capability, scientific validation and user access. See [Studio workflows](studio_workbench.md). |
+| Calibration context at the point of use | Studio exposes dated snapshots, element-by-element drift and the freshness policy of the selected experiment. Missing readings stay unknown. See the [hardware guide](hardware_guide.md). |
+| Measured operation of the local workbench | The documentation records separate resource budgets and measurements for rendering and local work. The November source records a 100,000-point trajectory browser case and bounds visual markers while retaining peaks. These measurements apply to the documented workload and host profile. See the [measured Studio workbench](studio_workbench.md). |
+
+## Development plan and acceptance gates
+
+Standalone tool work can progress in parallel under its own supplier and
+acceptance contracts. The stable workbench decision gates component extraction.
+
+| Step | Gate before progressing |
+| --- | --- |
+| Keep the workbench and released packages usable | Preserve public imports and signatures, establish versioned supported profiles, compare software backends on named cases, and keep reproducible evidence and measured resource limits. |
+| Separate ownership inside the workbench | Move generic Hamiltonian computations to CORE and paper-specific values to RESEARCH, with the permanent Workbench compatibility facade. Verify original imports, exact numerical parity, dependency direction and clean installations. Establish the common contracts and the reviewed provider and differentiation boundaries. |
+| Qualify tools and evidence producers | Use genuine public inputs and reference oracles. Exercise success, refusal, missing or stale references, and restoration. Attach the exact source, data, profile and reviewer scope. A live extension also needs its own approved campaign and budget. |
+| Accept a stable transition baseline | Review the actual candidate's public API, nominal compatibility, version and dependency metadata, test partition, proof on released-artifact paths and rollback for affected consumers. Obtain the separate stable-workbench decision. |
+| Release focused components when their own gates pass | Give each component its own reviewed source and history allocation, installed compatibility, tested withdrawal and explicit release approval. Publish supported migration guidance. The workbench continues integrating the qualified components. |
+
+![Transition gates. The workbench track runs from maintained releases through reviewed ownership and a stable baseline to individually approved component releases. Supporting tool qualification runs in parallel with its own supplier and recovery gates.](assets/quantum_development_gates.svg)
+
+The 10.0.0 transition is a planned milestone. Continue using the current
+[installation](installation.md) and [API](api.md) instructions. The workbench's
+current licence is AGPL-3.0-or-later, with a commercial licence route. See
+the [licensing FAQ](licensing_faq.md).
+
+## Claims and the evidence needed
+
+**Qualified** applies to the exact observed scope cited. **Partial** means
+relevant evidence exists and additional qualification is due. **None** means
+there is no evidence here that settles the claim.
+
+| Claim | Evidence that would settle it | Status on 28 November |
 | --- | --- | --- |
-| **SCPN-QC-APPS** | Domain application adapters, quantum randomness, cryptography and sensing workflows, with explicit claim boundaries. | Planned extraction. |
-| **SCPN-QC-BENCH** | Workload-specific benchmark suites, comparison harnesses, campaign reproduction and retained run evidence. | Planned extraction. |
-| **SCPN-QC-STUDIO** | Quantum Studio's visual workflows, inspectors and evidence presentation through the shared Studio platform contract. | Planned extraction. |
-| **SCPN-QC-RESEARCH** | Experimental SCPN theory, paper-specific assumptions and research adapters whose contracts are not stable. | Planned extraction; retained research remains explicitly experimental. |
-
-## Eight supporting tools
-
-These are sibling tools, **not components extracted from the workbench**.
-Each consumes declared source and evidence contracts. A tool reports the
-scope it actually evaluated; it does not confer general hardware,
-scientific or production qualification.
-
-| Tool | Intended function | Current status |
-| --- | --- | --- |
-| **QPU-RESULT-PACK** | Capture or import raw results with explicit origin, retain freshness and completeness, bind deterministic derivations, and present the original evidence. | Implementation under development; complete release acceptance pending. |
-| **TRANSPILE-WITNESS** | Compare supported circuit semantics through genuine QCEC/PyZX paths, retain unitary/global-phase/layout criteria, and distinguish captured compiler passes from declarations. | Source library under development; engine observations do not establish a universally qualified equivalence profile. |
-| **NOISE-MODEL-WITNESS** | Compare model predictions and replay observations for the same circuit and shot identities, with uncertainty, shot floors, calibration epochs and declared tolerances. | Design stage; no released tool. |
-| **MITIGATION-WITNESS** | Compare software/replay mitigation panels using public engines, a shared calibration window, independent known answers, uncertainty and predeclared criteria. | Library implementation under development; complete witness operations pending. |
-| **VENDOR-CLAIM-RECOMPUTER** | Recompute released-data quantum-volume, error-per-layer-gate and logical-error claims against fixed definitions, original inputs and declared computation budgets. | Design stage; no released tool. |
-| **DECODER-WITNESS** | Compare real decoder engines on released shot data with lossless adapters, declared noise conditions and uncertainty-aware reports. | Design stage; no released tool. |
-| **GRADIENT-WITNESS** | Check software derivatives against declared analytic, parameter-shift and finite-difference references, including complex, finite-shot and cross-framework cases. | Design stage; no released tool. |
-| **CONFORMANCE-WITNESS** | Check versioned OpenQASM 3, adapter behaviour, provenance fields and repository-evidence criteria against their normative clauses and actual entry points. | Design stage; no released tool. |
-
-SCPN-QC-BENCH owns domain workloads and their run evidence.
-VENDOR-CLAIM-RECOMPUTER evaluates a declared published claim against its
-original protocol. SCPN-QC-MITIGATION owns mitigation implementations;
-MITIGATION-WITNESS assesses declared use of those implementations. These
-responsibilities remain distinct even when a workflow uses both.
-
-## Shared ecosystem interfaces
-
-The group participates in wider ecosystem contracts rather than duplicating
-their infrastructure. These projects sit outside the 16-plus-eight count.
-
-| Shared project | Quantum-facing responsibility | Current boundary |
-| --- | --- | --- |
-| **EVIDENCE-MANIFEST-TOOLKIT** | Portable evidence formats, canonical bytes, hashing, sealing and verification contracts. | Architecture-stage scaffold; dependent runtime qualification remains pending. |
-| **EXPERIMENT-LEDGER** | Experiment lineage and preregistered campaign, shot and cost-budget records. | Planned shared project; design contributions do not establish a running ledger. |
-| **RANDOMNESS-WITNESS** | Source qualification contracts for quantum/provider randomness adapters. | Planned shared project; an adapter design is not qualification of a physical source. |
-| **SCPN-STUDIO** | Federation and evidence presentation through the shared Studio platform. | Existing shared integration project; the Quantum vertical remains part of the current workbench. |
-
-## Continuity, compatibility and licensing
-
-The 10.0.0 transition is a planned architecture milestone, **not an available
-release or a migration deadline**. Extraction requires evidenced workbench
-stability, reviewed public APIs and dependency boundaries, package acceptance,
-compatibility checks and migration guides. Components can evolve under
-supported version ranges; their versions need not match the workbench version.
-
-Existing installations remain valid under their documented contracts until
-announced component releases and migration guidance describe any changes.
-Continue with the current [installation guide](installation.md),
-[quickstart](quickstart.md), [API overview](api.md) and
-[Quantum Studio guide](studio_workbench.md). This map does not change package
-names or require users to migrate now.
-
-The current workbench and its in-repository code remain under
-**AGPL-3.0-or-later, with a commercial licence route**. The map does not
-relicense a component or assign a future permissive or proprietary licence.
-Any future component licensing decision must identify the actual released
-files, dependencies and metadata and be announced for that component.
-See the [licensing FAQ](licensing_faq.md).
-
-For today's scientific and hardware scope, consult the
-[hardware status ledger](hardware_status_ledger.md) and
-[hardware result packs](hardware_result_packs.md). Software inventories,
-simulator outputs and tool observations do not establish broad quantum
-advantage, physical-device qualification or certification.
+| The published Python package is available | A registry release with downloadable files for the stated package and version. | **Qualified**, distribution scope only. [Workbench release files](https://pypi.org/project/scpn-quantum-control/1.3.0/#files), [oscillatools](https://pypi.org/project/oscillatools/0.1.1/#files) and [native engine](https://pypi.org/project/scpn-quantum-engine/0.3.0/#files). |
+| A declared software route reproduces selected results | An identified input, explicit backend and version, actual finite tolerances or exact comparison, and the observed result or refusal. | **Qualified** for named cases in the [classical baselines](classical_baselines.md) and [gradient evidence](quantum_gradients.md). **Partial** for the future standalone and mixed package matrix. |
+| A promoted physical-device observation is replayable | Named device and layout, calibration and protocol where available, raw counts, actual measurement mapping, reproduced statistics and an explicit claim boundary. | **Qualified** for individually promoted rows such as the named IBM Kingston parity datasets. The tested digital FIM protection hypothesis has a scoped negative result. See [hardware result packs](hardware_result_packs.md). |
+| A hardware conclusion transfers to a new layout, device or calibration regime | An independently designed and preregistered comparison with matched scope, declared units of inference, uncertainty and retained counter-evidence. | **Partial**. The [IQM layout-transfer study](campaigns/iqm_layout_transfer_per_size_result_2026-07-26.md) documents size-dependent outcomes. [Calibration-epoch rules](campaigns/iqm_dla_window_variability_epoch_amendment_2026-09-04.md) limit comparisons. |
+| A standalone witness qualifies a complete workflow | A released or otherwise explicitly identified candidate, real case inputs, expected comparison or refusal, and an independently reviewable report for the full supported operation. | **Partial** for development paths. The project inventory above records release status separately. |
+| A measured advantage or physical-control claim generalises | A fair, matched baseline, independent replication across the stated operating scope, measured resources and uncertainty, and all applicable physical and operational approvals. | **None** for broad quantum advantage or production plant control. Current [results](results.md) and the [hardware ledger](hardware_status_ledger.md) distinguish bounded simulation, observations and refutations. |

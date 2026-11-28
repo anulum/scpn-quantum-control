@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later
+     Commercial license available
+     © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+     © Code 2020–2026 Miroslav Šotek. All rights reserved.
+     ORCID: 0009-0009-3560-0851
+     Contact: www.anulum.li | protoscience@anulum.li
+     SCPN Quantum Control — ecosystem documentation figure -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="684" viewBox="0 0 1000 684" role="img" aria-labelledby="title description">
+  <title id="title">Contracts across groups</title>
+  <desc id="description">Solid lines show packages the workbench declares. Dashed lines show data or evidence exchanges with five other groups, each retaining its own responsibility.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M 0 0 L 8 4 L 0 8 z" fill="#61768C"/></marker>
+  </defs>
+  <rect width="1000" height="684" fill="#F5F8FB"/>
+  <g font-family="DejaVu Sans, Arial, sans-serif">
+    <text x="40" y="53" fill="#14253A" font-size="36" font-weight="700" text-anchor="start">Contracts across groups</text>
+    <text x="40" y="87" fill="#3D5368" font-size="18" font-weight="400" text-anchor="start">Solid lines are package relationships. Dashed lines are data, evidence or review exchanges.</text>
+    <path d="M 205 202 V 225 H 500 V 248" fill="none" stroke="#61768C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+    <path d="M 795 202 V 225 H 500" fill="none" stroke="#61768C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 500 347 V 380 H 185 V 408" fill="none" stroke="#61768C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 7" marker-end="url(#arrow)"/>
+    <path d="M 500 380 V 408" fill="none" stroke="#61768C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 7" marker-end="url(#arrow)"/>
+    <path d="M 500 380 H 815 V 408" fill="none" stroke="#61768C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 7" marker-end="url(#arrow)"/>
+    <path d="M 283 298 H 25 V 545 H 258 V 567" fill="none" stroke="#61768C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 7" marker-end="url(#arrow)"/>
+    <path d="M 717 298 H 975 V 545 H 741 V 567" fill="none" stroke="#61768C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 7" marker-end="url(#arrow)"/>
+    <rect x="40" y="117" width="330" height="85" rx="12" fill="#E8F5F1" stroke="#C4D3E1"/>
+    <text x="60" y="149" fill="#14253A" font-size="20" font-weight="700" text-anchor="start">oscillatools</text>
+    <text x="60" y="176" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">Classical numerical supplier.</text>
+    <rect x="630" y="117" width="330" height="85" rx="12" fill="#E8F5F1" stroke="#C4D3E1"/>
+    <text x="650" y="149" fill="#14253A" font-size="20" font-weight="700" text-anchor="start">Optional packages</text>
+    <text x="650" y="176" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">Native engine and Studio platform.</text>
+    <rect x="283" y="250" width="434" height="97" rx="12" fill="#FFFFFF" stroke="#C4D3E1"/>
+    <text x="303" y="282" fill="#14253A" font-size="20" font-weight="700" text-anchor="start">Quantum workbench</text>
+    <text x="303" y="309" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">Models, runs, result packs and</text>
+    <text x="303" y="333" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">scope-limited witness reports.</text>
+    <rect x="40" y="410" width="290" height="100" rx="12" fill="#FFFFFF" stroke="#C4D3E1"/>
+    <text x="60" y="442" fill="#14253A" font-size="18" font-weight="700" text-anchor="start">Integration and Control</text>
+    <text x="60" y="469" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">Model states and feedback</text>
+    <text x="60" y="493" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">recommendations.</text>
+    <rect x="352" y="410" width="296" height="100" rx="12" fill="#FFFFFF" stroke="#C4D3E1"/>
+    <text x="372" y="442" fill="#14253A" font-size="18" font-weight="700" text-anchor="start">Scientific Discovery</text>
+    <text x="372" y="469" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">Reports, exact inputs and</text>
+    <text x="372" y="493" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">validity limits.</text>
+    <rect x="670" y="410" width="290" height="100" rx="12" fill="#FFFFFF" stroke="#C4D3E1"/>
+    <text x="690" y="442" fill="#14253A" font-size="18" font-weight="700" text-anchor="start">Neuromorphic Computing</text>
+    <text x="690" y="469" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">Spike and state encodings,</text>
+    <text x="690" y="493" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">evidence and lineage.</text>
+    <rect x="40" y="569" width="435" height="87" rx="12" fill="#FFFFFF" stroke="#C4D3E1"/>
+    <text x="60" y="601" fill="#14253A" font-size="20" font-weight="700" text-anchor="start">Reactor Systems</text>
+    <text x="60" y="628" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">Equilibrium-derived inputs and offline analysis.</text>
+    <rect x="525" y="569" width="435" height="87" rx="12" fill="#FFFFFF" stroke="#C4D3E1"/>
+    <text x="545" y="601" fill="#14253A" font-size="20" font-weight="700" text-anchor="start">Agentic Assurance and Continuity</text>
+    <text x="545" y="628" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">Exact evidence subjects and scoped review.</text>
+  </g>
+</svg>

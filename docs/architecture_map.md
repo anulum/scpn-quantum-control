@@ -21,8 +21,8 @@ The [ecosystem map](ecosystem.md) describes each project and its current status.
 The 10.0.0 transition is planned; the sixteen components are not separate
 releases. Connecting lines group responsibilities rather than runtime dependencies.
 
-[Full-size SVG](assets/scpn_quantum_group_map.svg) ·
-[PNG](assets/scpn_quantum_group_map.png) ·
+[Current SVG](assets/scpn_quantum_group_map.svg) ·
+October 2026 snapshots: [PNG](assets/scpn_quantum_group_map.png) and
 [JPG](assets/scpn_quantum_group_map.jpg)
 
 ---

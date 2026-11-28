@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later
+     Commercial license available
+     © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+     © Code 2020–2026 Miroslav Šotek. All rights reserved.
+     ORCID: 0009-0009-3560-0851
+     Contact: www.anulum.li | protoscience@anulum.li
+     SCPN Quantum Control — ecosystem documentation figure -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="635" viewBox="0 0 1000 635" role="img" aria-labelledby="title description">
+  <title id="title">Development plan and gates</title>
+  <desc id="description">The released workbench stays usable. Responsibility separation, tool verification, a stable baseline and individual component launch each need their own acceptance.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M 0 0 L 8 4 L 0 8 z" fill="#61768C"/></marker>
+  </defs>
+  <rect width="1000" height="635" fill="#F5F8FB"/>
+  <g font-family="DejaVu Sans, Arial, sans-serif">
+    <text x="40" y="53" fill="#14253A" font-size="36" font-weight="700" text-anchor="start">Development plan and gates</text>
+    <text x="40" y="87" fill="#3D5368" font-size="18" font-weight="400" text-anchor="start">The workbench remains in use while each new responsibility is qualified.</text>
+    <path d="M 84 191 V 208" fill="none" stroke="#61768C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+    <rect x="60" y="120" width="880" height="71" rx="12" fill="#E8F5F1" stroke="#C4D3E1"/>
+    <circle cx="84" cy="155" r="6" fill="#146251"/>
+    <text x="108" y="150" fill="#14253A" font-size="21" font-weight="700" text-anchor="start">Maintain the released workbench</text>
+    <text x="108" y="175" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">Public compatibility and named software reference cases.</text>
+    <path d="M 63 266 H 30 V 424 H 59" fill="none" stroke="#61768C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+    <rect x="60" y="211" width="880" height="71" rx="12" fill="#FFFFFF" stroke="#C4D3E1"/>
+    <circle cx="84" cy="246" r="6" fill="#28527E"/>
+    <text x="108" y="241" fill="#14253A" font-size="21" font-weight="700" text-anchor="start">Separate implementation ownership</text>
+    <text x="108" y="266" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">One generic CORE route, reviewed contracts, unchanged facade.</text>
+    <path d="M 940 325 H 960 V 373 H 936" fill="none" stroke="#61768C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+    <rect x="106" y="302" width="834" height="71" rx="12" fill="#EDF4FC" stroke="#C4D3E1"/>
+    <circle cx="128" cy="337" r="6" fill="#28527E"/>
+    <text x="152" y="332" fill="#14253A" font-size="21" font-weight="700" text-anchor="start">Parallel track · qualify each supporting tool</text>
+    <text x="152" y="357" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">Admitted suppliers, genuine inputs, refusals and tested recovery.</text>
+    <path d="M 84 464 V 481" fill="none" stroke="#61768C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+    <rect x="60" y="393" width="880" height="71" rx="12" fill="#FFFFFF" stroke="#C4D3E1"/>
+    <circle cx="84" cy="428" r="6" fill="#28527E"/>
+    <text x="108" y="423" fill="#14253A" font-size="21" font-weight="700" text-anchor="start">Accept the stable transition baseline</text>
+    <text x="108" y="448" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">Reviewed API, installed candidate and tested withdrawal.</text>
+    <rect x="60" y="484" width="880" height="71" rx="12" fill="#FFFFFF" stroke="#C4D3E1"/>
+    <circle cx="84" cy="519" r="6" fill="#28527E"/>
+    <text x="108" y="514" fill="#14253A" font-size="21" font-weight="700" text-anchor="start">Release components individually</text>
+    <text x="108" y="539" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">Own reviewed history, installation, migration and release approval.</text>
+    <text x="60" y="586" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">A live experiment separately requires an approved route, protocol and budget.</text>
+  </g>
+</svg>

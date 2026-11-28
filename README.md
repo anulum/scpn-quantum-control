@@ -91,8 +91,8 @@ Read the [ecosystem map](docs/ecosystem.md) for the full component and tool
 functions, present status, compatibility and licensing boundaries. The
 [architecture map](docs/architecture_map.md) describes callable capabilities,
 inputs, outputs and backends.
-[Full-size SVG](docs/assets/scpn_quantum_group_map.svg) ·
-[PNG](docs/assets/scpn_quantum_group_map.png) ·
+[Current SVG](docs/assets/scpn_quantum_group_map.svg) ·
+October 2026 snapshots: [PNG](docs/assets/scpn_quantum_group_map.png) and
 [JPG](docs/assets/scpn_quantum_group_map.jpg)
 
 ## What you can do first
