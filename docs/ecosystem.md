@@ -170,6 +170,14 @@ forecast, unopened observations, uncertainty and equal measurement cost are the
 next test of a learned model. Transfer to another layout needs a separately held-out
 layout. [Calibration-epoch protocol](campaigns/iqm_dla_window_variability_epoch_amendment_2026-09-04.md)
 
+A second local forecast follows a different observable across entire cooldowns.
+SIM supplies the planned line occupation at the qubit frequency. LEARN freezes
+the excited-outcome probabilities before acquisition. BENCH scores the learned
+residual, single-bath physics, previous cooldown and training mean on the same
+groups. A simulated run enrolled twelve target cooldowns. One missing outcome
+and one out-of-support prediction left ten paired groups. Physical qualification
+requires a time-stamped forecast and a permitted independent device cohort.
+
 ## Contracts across groups
 
 Package dependencies come from package metadata. Exchange of data, evidence or
