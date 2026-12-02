@@ -183,6 +183,10 @@ The paired difference changes sign when individual epochs are omitted.
 
 ![Four depth and sector panels show observed fractions, predictive means and 90% intervals for eleven archived Garnet epochs. Two depth-eight observations exceed their upper limits.](assets/garnet_parity_predictive_intervals.svg)
 
+Each Garnet snapshot covers 20 qubits. The frozen four-qubit layout uses three CZ fidelities and four mean readout errors. For every scored epoch, archival receipts establish that all seven measurements from the immediately preceding epoch were available by the forecast cutoff. The target epoch's seven measurements have later receipts. Provider publication and effective times are unknown. The count-only benchmark remains the reference while the predictive value of prior calibration is assessed.
+
+![Historical availability matrix. Epoch 1 supplies warm-up. All earlier source epochs are available by each later target cutoff, and no target-epoch snapshot has a qualifying receipt.](assets/garnet_calibration_availability.svg)
+
 A second local forecast follows a different observable across entire cooldowns.
 SIM supplies the planned line occupation at the qubit frequency. LEARN freezes
 the excited-outcome probabilities before acquisition. BENCH scores the learned
