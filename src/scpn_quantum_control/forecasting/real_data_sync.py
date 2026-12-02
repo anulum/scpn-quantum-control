@@ -262,7 +262,7 @@ def _run_forecast(
         case.train_size,
     )
     baseline_scored = perf_counter_ns()
-    scale, offset = _fit_train_window_affine(
+    scale, offset, calibration_backend = _fit_train_window_affine(
         baseline_values[: case.train_size],
         observed[: case.train_size],
     )
@@ -288,7 +288,7 @@ def _run_forecast(
 
     calibrated = ForecastModelRun(
         name="train_window_affine_sync_calibration",
-        backend="numpy.linalg.lstsq",
+        backend=calibration_backend,
         predictions=calibrated_values,
         elapsed_ms=(scored - baseline_scored) / 1_000_000,
         train_mse=calibrated_train_mse,
@@ -451,14 +451,14 @@ def _baseline_values(case: SynchronisationForecastDataset) -> tuple[FloatArray, 
     return trajectory.values, trajectory.backend
 
 
-def _fit_train_window_affine(x: FloatArray, y: FloatArray) -> tuple[float, float]:
+def _fit_train_window_affine(x: FloatArray, y: FloatArray) -> tuple[float, float, str]:
     if x.size != y.size or x.size == 0:
         raise ValueError("training arrays must be non-empty and equal length")
     if x.size == 1 or float(np.ptp(x)) < 1e-14:
-        return 1.0, float(np.mean(y - x))
+        return 1.0, float(np.mean(y - x)), "numpy.mean"
     design = np.column_stack([x, np.ones_like(x)])
     coeffs, *_ = np.linalg.lstsq(design, y, rcond=None)
-    return float(coeffs[0]), float(coeffs[1])
+    return float(coeffs[0]), float(coeffs[1]), "numpy.linalg.lstsq"
 
 
 def _split_metrics(

@@ -120,7 +120,8 @@ def test_fit_train_window_constant_x_is_identity_shift() -> None:
     """A constant abscissa collapses the fit to a unit-slope mean shift."""
     x = np.array([5.0, 5.0, 5.0], dtype=np.float64)
     y = np.array([6.0, 7.0, 8.0], dtype=np.float64)
-    slope, intercept = _fit_train_window_affine(x, y)
+    slope, intercept, backend = _fit_train_window_affine(x, y)
+    assert backend == "numpy.mean"
     assert slope == 1.0
     assert intercept == pytest.approx(2.0)
 

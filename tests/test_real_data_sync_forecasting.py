@@ -283,3 +283,15 @@ def test_public_timing_charges_real_operations_once(
     assert result.baseline.elapsed_ms == 5 / 1_000_000
     assert result.calibrated.elapsed_ms == 35 / 1_000_000
     assert result.dataset.provenance == dataset.provenance
+
+
+@pytest.mark.parametrize("train_size", [1, 2])
+def test_report_identifies_offset_only_backend(train_size: int) -> None:
+    dataset = load_hardware_kuramoto_4osc_trace(train_size=train_size)
+    reference = np.full_like(dataset.observed_order_parameter, 0.5)
+    result = run_real_data_sync_forecast_benchmark(
+        replace(dataset, baseline_order_parameter=reference)
+    )
+    assert result.as_dict()["calibrated"]["backend"] == "numpy.mean"
+    expected = np.mean(dataset.observed_order_parameter[:train_size])
+    np.testing.assert_allclose(result.calibrated.predictions, expected)

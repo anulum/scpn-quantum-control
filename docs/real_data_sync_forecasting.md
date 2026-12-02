@@ -54,7 +54,9 @@ R_\mathrm{cal}(t) = a R_\mathrm{base}(t) + b.
 $$
 
 The affine coefficients are fitted with `numpy.linalg.lstsq` on the
-training window. The held-out window is never visible to the fit. The
+training window. For one training sample or a baseline span below `1e-14`,
+the fit keeps unit slope and uses `numpy.mean` to estimate the offset.
+The model reports the backend that ran. The held-out window is never visible to the fit. The
 default pass criterion is a 10% reduction in held-out mean-squared error:
 
 $$
