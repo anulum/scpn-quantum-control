@@ -32,7 +32,9 @@ DATE = "2026-05-06"
 
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--metadata", type=Path, help="Optional provider metadata JSON list.")
+    parser.add_argument(
+        "--metadata", type=Path, help="Provider metadata JSON list, with time limits in seconds."
+    )
     parser.add_argument("--out-dir", type=Path, default=OUT_DIR)
     return parser.parse_args()
 
@@ -53,8 +55,8 @@ def _default_metadata() -> list[dict[str, Any]]:
             "n_qubits": 127,
             "supports_pulse_control": True,
             "supports_native_xy": False,
-            "min_time_step": 0.0001,
-            "max_pulse_duration": 1.0,
+            "min_time_step": 1e-10,
+            "max_pulse_duration": 1e-6,
             "max_pulses": 64,
             "supported_features": ["pulse_control", "calibrated_drives"],
         },
@@ -64,8 +66,8 @@ def _default_metadata() -> list[dict[str, Any]]:
             "n_qubits": 64,
             "supports_pulse_control": False,
             "supports_native_xy": True,
-            "min_time_step": 0.001,
-            "max_pulse_duration": 10.0,
+            "min_time_step": 1e-9,
+            "max_pulse_duration": 1e-5,
             "max_pulses": 16,
             "supported_features": ["native_xy", "global_detuning"],
         },
@@ -137,7 +139,7 @@ def main() -> int:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     json_path = args.out_dir / f"s3_pulse_feasibility_summary_{DATE}.json"
     md_path = args.out_dir / f"s3_pulse_feasibility_summary_{DATE}.md"
-    json_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    json_path.write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     md_path.write_text(_markdown(summary), encoding="utf-8")
     print(f"wrote_json={json_path}")
     print(f"wrote_markdown={md_path}")

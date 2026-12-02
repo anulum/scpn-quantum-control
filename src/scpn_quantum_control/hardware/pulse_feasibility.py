@@ -14,7 +14,10 @@ from dataclasses import dataclass, field
 from math import isfinite
 from typing import Any, Literal
 
-from scpn_quantum_control.phase.pulse_shaping import PulseSchedule
+import numpy as np
+from numpy.typing import NDArray
+
+from scpn_quantum_control.phase.pulse_shaping import HypergeometricPulse, ICIPulse, PulseSchedule
 
 PulseFeasibilityStatus = Literal["ready", "blocked", "manual_review", "unknown"]
 PulseLimitsSource = Literal["design", "provider_metadata"]
@@ -71,7 +74,7 @@ class PulseProviderSnapshot:
 
 @dataclass(frozen=True)
 class PulseScheduleSummary:
-    """Provider-independent summary of an S3 pulse schedule."""
+    """Provider-independent summary with total time and minimum spacing in microseconds."""
 
     n_qubits: int
     pulse_count: int
@@ -117,30 +120,79 @@ class PulseFeasibilityDecision:
         }
 
 
+def _schedule_number(value: Any, field_name: str) -> float:
+    """Read a nonnegative, finite schedule scalar in its source units."""
+    if isinstance(value, bool) or not isinstance(value, (float, int, np.integer, np.floating)):
+        raise ValueError(f"{field_name} must be a finite nonnegative number")
+    try:
+        number = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{field_name} exceeds the supported float range") from exc
+    if not isfinite(number) or number < 0:
+        raise ValueError(f"{field_name} must be a finite nonnegative number")
+    return number
+
+
+def _sample_vector(value: Any, field_name: str) -> NDArray[np.float64]:
+    """Read one real, finite vector without flattening or discarding components."""
+    array = np.asarray(value)
+    if array.ndim != 1 or array.dtype.kind not in "iuf":
+        raise ValueError(f"{field_name} must be a real one-dimensional sample vector")
+    with np.errstate(over="ignore"):
+        samples = array.astype(np.float64, copy=False)
+    if not np.isfinite(samples).all():
+        raise ValueError(f"{field_name} must contain only finite samples")
+    return samples
+
+
 def summarise_pulse_schedule(schedule: PulseSchedule) -> PulseScheduleSummary:
-    """Summarise a pulse schedule for provider feasibility checks."""
-    if schedule.n_qubits < 1:
-        raise ValueError("schedule n_qubits must be positive")
-    max_points = max((len(pulse.times) for pulse in schedule.pulses), default=0)
-    spacings = []
-    for pulse in schedule.pulses:
-        if len(pulse.times) >= 2:
-            spacings.append(
-                float(
-                    min(
-                        pulse.times[index + 1] - pulse.times[index]
-                        for index in range(len(pulse.times) - 1)
-                    )
-                )
-            )
-    min_spacing = min(spacings) if spacings else schedule.total_time
+    """Validate S3 envelopes and summarise their independent local grids in microseconds."""
+    n_qubits = schedule.n_qubits
+    if isinstance(n_qubits, bool) or not isinstance(n_qubits, (int, np.integer)) or n_qubits < 1:
+        raise ValueError("schedule n_qubits must be positive and integral")
+    duration = _schedule_number(schedule.total_time, "total_time")
+    bound = _schedule_number(schedule.infidelity_bound, "infidelity_bound")
+    pulses: object = schedule.pulses
+    if not isinstance(pulses, Sequence) or isinstance(pulses, (bytes, str, bytearray)):
+        raise ValueError("pulses must be a sequence of sampled pulses")
+    max_points = 0
+    min_spacing = duration
+    for index, pulse in enumerate(pulses):
+        channels: tuple[str, ...]
+        scalar_fields: tuple[str, ...]
+        prefix = f"pulses[{index}]"
+        if isinstance(pulse, HypergeometricPulse):
+            channels = ("envelope",)
+            scalar_fields = ("alpha", "beta", "gamma_width", "omega_0")
+        elif isinstance(pulse, ICIPulse):
+            channels = ("omega_p", "omega_s", "theta")
+            scalar_fields = ("omega_total", "gamma_decay", "fidelity")
+        else:
+            raise ValueError(f"{prefix} must be a hypergeometric or ICI pulse")
+        for field_name in scalar_fields:
+            number = _schedule_number(getattr(pulse, field_name), f"{prefix}.{field_name}")
+            if field_name in ("gamma_width", "omega_0", "omega_total") and number == 0:
+                raise ValueError(f"{prefix}.{field_name} must be positive")
+            if field_name == "fidelity" and number > 1:
+                raise ValueError(f"{prefix}.fidelity exceeds one")
+        times = _sample_vector(pulse.times, f"{prefix}.times")
+        if times.size < 2 or not np.all(times[1:] > times[:-1]):
+            raise ValueError(f"{prefix}.times requires at least two strictly increasing samples")
+        if times[0] < 0 or times[-1] > duration:
+            raise ValueError(f"{prefix}.times outside schedule duration")
+        for channel in channels:
+            samples = _sample_vector(getattr(pulse, channel), f"{prefix}.{channel}")
+            if samples.size != times.size:
+                raise ValueError(f"{prefix}.{channel} must match the time grid")
+        min_spacing = min(min_spacing, float(np.min(np.diff(times))))
+        max_points = max(max_points, times.size)
     return PulseScheduleSummary(
-        n_qubits=schedule.n_qubits,
-        pulse_count=len(schedule.pulses),
-        total_time=float(schedule.total_time),
-        max_points_per_pulse=int(max_points),
-        min_sample_spacing=float(min_spacing),
-        infidelity_bound=float(schedule.infidelity_bound),
+        n_qubits=int(n_qubits),
+        pulse_count=len(pulses),
+        total_time=duration,
+        max_points_per_pulse=max_points,
+        min_sample_spacing=min_spacing,
+        infidelity_bound=bound,
     )
 
 
@@ -149,7 +201,14 @@ def assess_pulse_provider_feasibility(
     schedule: PulseSchedule,
 ) -> PulseFeasibilityDecision:
     """Assess one provider snapshot without submitting pulse jobs."""
-    summary = summarise_pulse_schedule(schedule)
+    return _assess_pulse_summary(provider, summarise_pulse_schedule(schedule))
+
+
+def _assess_pulse_summary(
+    provider: PulseProviderSnapshot, summary: PulseScheduleSummary
+) -> PulseFeasibilityDecision:
+    duration_s = summary.total_time * 1e-6
+    spacing_s = summary.min_sample_spacing * 1e-6
     reasons: list[str] = []
     if provider.n_qubits < summary.n_qubits:
         reasons.append(
@@ -161,16 +220,17 @@ def assess_pulse_provider_feasibility(
         reasons.append(
             f"provider max_pulses={provider.max_pulses} below required {summary.pulse_count}"
         )
+    if provider.max_pulse_duration is not None and provider.max_pulse_duration < duration_s:
+        reasons.append(
+            f"provider max_pulse_duration={provider.max_pulse_duration} s below required {duration_s} s"
+        )
     if (
-        provider.max_pulse_duration is not None
-        and provider.max_pulse_duration < summary.total_time
+        summary.pulse_count
+        and provider.min_time_step is not None
+        and provider.min_time_step > spacing_s
     ):
         reasons.append(
-            f"provider max_pulse_duration={provider.max_pulse_duration} below required {summary.total_time}"
-        )
-    if provider.min_time_step is not None and provider.min_time_step > summary.min_sample_spacing:
-        reasons.append(
-            f"provider min_time_step={provider.min_time_step} exceeds schedule spacing {summary.min_sample_spacing}"
+            f"provider min_time_step={provider.min_time_step} s exceeds schedule spacing {spacing_s} s"
         )
     if not provider.supported_features:
         status: PulseFeasibilityStatus = "unknown"
@@ -195,7 +255,8 @@ def assess_pulse_provider_fleet(
     schedule: PulseSchedule,
 ) -> tuple[PulseFeasibilityDecision, ...]:
     """Assess multiple provider snapshots for the same schedule."""
-    return tuple(assess_pulse_provider_feasibility(provider, schedule) for provider in providers)
+    summary = summarise_pulse_schedule(schedule)
+    return tuple(_assess_pulse_summary(provider, summary) for provider in providers)
 
 
 def pulse_snapshot_from_metadata(metadata: Mapping[str, Any]) -> PulseProviderSnapshot:

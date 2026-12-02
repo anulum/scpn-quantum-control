@@ -193,6 +193,16 @@ Optional pulse time limits are finite positive seconds: NaN, infinity, booleans
 and unrepresentable numbers are rejected before readiness assessment. A `ready`
 result is a metadata feasibility assessment, not hardware execution authority.
 
+The S3 generator and the JSON schedule fields `total_time` and
+`min_sample_spacing` use microseconds. The probe converts both to seconds
+before comparing them with provider limits. For example, 0.2 µs fits a 200 ns
+duration limit. Each hypergeometric or ICI pulse needs at least two strictly
+increasing local times within the schedule and one finite sample per time in
+each channel. Pulse grids may overlap. Empty schedules, including a zero-duration
+idle schedule, have no sample-spacing requirement. The summed infidelity bound
+must be finite and nonnegative and may exceed one. Malformed schedules raise
+`ValueError` before the probe writes either report.
+
 Human-reviewable hardware-job dossiers are exported with:
 
 ```bash

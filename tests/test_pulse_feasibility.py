@@ -10,8 +10,12 @@
 from __future__ import annotations
 
 import json
+import sys
+from dataclasses import replace
+from pathlib import Path
 from typing import NotRequired, TypedDict
 
+import numpy as np
 import pytest
 
 from scpn_quantum_control.bridge.knm_hamiltonian import build_knm_paper27
@@ -23,8 +27,10 @@ from scpn_quantum_control.hardware.pulse_feasibility import (
 )
 from scpn_quantum_control.phase.pulse_shaping import (
     PulseSchedule,
+    build_ici_pulse,
     build_trotter_pulse_schedule,
 )
+from scripts import probe_s3_pulse_feasibility as probe
 
 
 class _SnapshotOverrides(TypedDict, total=False):
@@ -94,6 +100,158 @@ def test_pulse_snapshot_rejects_untrusted_fields_at_both_boundaries(payload: str
         pulse_snapshot_from_metadata(metadata)
 
 
+def _provider() -> PulseProviderSnapshot:
+    return PulseProviderSnapshot(
+        provider="pulse",
+        backend_name="test",
+        n_qubits=4,
+        supports_pulse_control=True,
+        supports_native_xy=False,
+        supported_features=("pulse_control",),
+        max_pulse_duration=1e-6,
+    )
+
+
+@pytest.mark.parametrize(
+    ("field", "invalid"),
+    [
+        ("total_time", float("nan")),
+        ("total_time", float("inf")),
+        ("total_time", -1),
+        ("total_time", True),
+        ("total_time", 10**400),
+        ("infidelity_bound", float("nan")),
+        ("infidelity_bound", -1),
+        ("n_qubits", True),
+        ("n_qubits", 4.5),
+        ("pulses", None),
+        ("pulses", [None]),
+    ],
+)
+def test_invalid_schedule_cannot_produce_a_provider_or_fleet_decision(
+    field: str, invalid: object
+) -> None:
+    """Even an empty fleet validates its input before projecting decisions."""
+    schedule = _schedule()
+    setattr(schedule, field, invalid)
+    with pytest.raises(ValueError, match=field):
+        assess_pulse_provider_feasibility(_provider(), schedule)
+    for providers in ((), (_provider(),)):
+        with pytest.raises(ValueError, match=field):
+            assess_pulse_provider_fleet(providers, schedule)
+
+
+@pytest.mark.parametrize(
+    ("field", "invalid"),
+    [
+        ("times", [0.0, float("nan")]),
+        ("times", [0.0, float("inf")]),
+        ("times", [0.1, 0.1]),
+        ("times", [0.2, 0.1]),
+        ("times", [-0.1, 0.0]),
+        ("times", [0.0, 0.3]),
+        ("times", []),
+        ("times", [0.1]),
+        ("times", [[0.0, 0.1]]),
+        ("envelope", [0.1]),
+        ("envelope", [float("-inf")] * 200),
+        ("envelope", [1j] * 200),
+        ("omega_0", float("nan")),
+        ("gamma_width", 0.0),
+    ],
+)
+def test_provider_validates_every_hypergeometric_pulse(field: str, invalid: object) -> None:
+    """Damage the last real pulse so checking only the first pulse cannot pass."""
+    schedule = _schedule()
+    setattr(schedule.pulses[-1], field, invalid)
+    with pytest.raises(ValueError, match=field):
+        assess_pulse_provider_feasibility(_provider(), schedule)
+
+
+@pytest.mark.parametrize(
+    ("field", "invalid"),
+    [
+        ("omega_p", [float("nan")] * 200),
+        ("omega_s", [1.0]),
+        ("theta", [[0.0]]),
+        ("omega_total", 0.0),
+        ("gamma_decay", float("inf")),
+        ("fidelity", 1.1),
+    ],
+)
+def test_ici_provider_checks_every_channel_and_scalar(field: str, invalid: object) -> None:
+    """A real ICI envelope uses pump, Stokes and mixing-angle samples on one grid."""
+    pulse = build_ici_pulse(0.2, 1.0, 0.1)
+    schedule = replace(_schedule(), pulses=[pulse])
+    assert assess_pulse_provider_feasibility(_provider(), schedule).status == "ready"
+    setattr(pulse, field, invalid)
+    with pytest.raises(ValueError, match=field):
+        assess_pulse_provider_feasibility(_provider(), schedule)
+
+
+def test_provider_compares_seconds_with_microsecond_source_grids() -> None:
+    """Check exact limits and their nearest violating floats in provider seconds."""
+    schedule = _schedule()
+    spacing_s = float(np.min(np.diff(schedule.pulses[0].times))) * 1e-6
+    duration_s = 2e-7
+    provider = replace(_provider(), min_time_step=spacing_s, max_pulse_duration=duration_s)
+    tight = replace(
+        provider,
+        min_time_step=np.nextafter(spacing_s, np.inf),
+        max_pulse_duration=np.nextafter(duration_s, 0.0),
+    )
+    ready, blocked = assess_pulse_provider_fleet((provider, tight), schedule)
+    assert ready.status == "ready"
+    assert ready.schedule.total_time == 0.2
+    assert ready.schedule.infidelity_bound > 1
+    assert blocked.status == "blocked"
+    assert [reason.split("=")[0] for reason in blocked.reasons] == [
+        "provider max_pulse_duration",
+        "provider min_time_step",
+    ]
+    assert not ready.hardware_submission and not blocked.hardware_submission
+    assert (
+        assess_pulse_provider_feasibility(_provider(), replace(schedule, total_time=2.0)).status
+        == "blocked"
+    )
+
+
+def test_empty_and_zero_duration_schedules() -> None:
+    """Idle schedules have no sample-spacing requirement. Populated grids must fit."""
+    idle = build_trotter_pulse_schedule(4, np.zeros((4, 4)), t_step=0.2)
+    provider = replace(_provider(), min_time_step=1.0)
+    for duration in (0.0, 0.2):
+        decision = assess_pulse_provider_feasibility(provider, replace(idle, total_time=duration))
+        assert decision.status == "ready"
+        assert (decision.schedule.pulse_count, decision.schedule.max_points_per_pulse) == (0, 0)
+        assert decision.schedule.min_sample_spacing == duration
+    with pytest.raises(ValueError, match="duration"):
+        assess_pulse_provider_feasibility(provider, replace(_schedule(), total_time=0.0))
+
+
+def test_probe_preserves_previous_reports_on_refusal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Drive the same malformed schedule through the public API and the report writer."""
+    monkeypatch.setattr(sys, "argv", ["probe", "--out-dir", str(tmp_path)])
+    assert probe.main() == 0
+    original = {path: path.read_bytes() for path in tmp_path.iterdir()}
+    report = json.loads(next(tmp_path.glob("*.json")).read_bytes())
+    assert [d["status"] for d in report["decisions"]] == ["ready", "ready", "unknown"]
+    assert not report["hardware_submission"] and not report["provider_session_opened"]
+    assert "ready" in next(tmp_path.glob("*.md")).read_text()
+    malformed = replace(_schedule(), total_time=float("nan"))
+    monkeypatch.setattr(probe, "build_trotter_pulse_schedule", lambda *a, **kw: malformed)
+    for call in (
+        lambda: assess_pulse_provider_feasibility(_provider(), malformed),
+        lambda: assess_pulse_provider_fleet((_provider(),), malformed),
+        probe.main,
+    ):
+        with pytest.raises(ValueError, match="total_time"):
+            call()
+    assert {path: path.read_bytes() for path in tmp_path.iterdir()} == original
+
+
 def test_pulse_provider_ready_when_metadata_satisfies_schedule() -> None:
     """Mark a provider ready when declared limits satisfy the schedule."""
     decision = assess_pulse_provider_feasibility(
@@ -103,7 +261,7 @@ def test_pulse_provider_ready_when_metadata_satisfies_schedule() -> None:
             n_qubits=8,
             supports_pulse_control=True,
             supports_native_xy=False,
-            min_time_step=0.0001,
+            min_time_step=1e-10,
             max_pulse_duration=1.0,
             max_pulses=16,
             supported_features=("pulse_control",),
@@ -176,7 +334,7 @@ def test_pulse_provider_fleet_keeps_native_xy_limits_for_manual_review() -> None
                 n_qubits=8,
                 supports_pulse_control=False,
                 supports_native_xy=True,
-                max_pulse_duration=0.01,
+                max_pulse_duration=1e-8,
                 supported_features=("native_xy",),
             ),
             PulseProviderSnapshot(

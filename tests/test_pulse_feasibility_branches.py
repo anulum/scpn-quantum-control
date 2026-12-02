@@ -9,9 +9,6 @@
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-from typing import cast
-
 import pytest
 
 from scpn_quantum_control.hardware.pulse_feasibility import (
@@ -19,29 +16,23 @@ from scpn_quantum_control.hardware.pulse_feasibility import (
     _optional_int,
     summarise_pulse_schedule,
 )
-from scpn_quantum_control.phase.pulse_shaping import PulseSchedule
+from scpn_quantum_control.phase.pulse_shaping import PulseSchedule, build_hypergeometric_pulse
 
 
 def test_summarise_rejects_non_positive_qubits() -> None:
     """A schedule with a non-positive qubit count is rejected."""
-    schedule = cast(PulseSchedule, SimpleNamespace(n_qubits=0, pulses=()))
+    schedule = PulseSchedule(pulses=(), total_time=0.0, n_qubits=0, infidelity_bound=0.0)
     with pytest.raises(ValueError, match="schedule n_qubits must be positive"):
         summarise_pulse_schedule(schedule)
 
 
 def test_summarise_scans_multiple_sampled_pulses() -> None:
     """Public summary consumes spacing samples from consecutive pulses."""
-    schedule = cast(
-        PulseSchedule,
-        SimpleNamespace(
-            n_qubits=1,
-            pulses=(
-                SimpleNamespace(times=(0.0,)),
-                SimpleNamespace(times=(0.0, 0.25, 1.0)),
-            ),
-            total_time=1.0,
-            infidelity_bound=0.01,
-        ),
+    schedule = PulseSchedule(
+        pulses=tuple(build_hypergeometric_pulse(1.0, 1.0, n_points=n) for n in (3, 5)),
+        n_qubits=1,
+        total_time=1.0,
+        infidelity_bound=0.01,
     )
 
     summary = summarise_pulse_schedule(schedule)
