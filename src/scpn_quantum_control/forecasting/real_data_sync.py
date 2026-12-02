@@ -9,24 +9,28 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import time
 from dataclasses import dataclass, field
+from importlib.resources import files
 from pathlib import Path
 from typing import Any, TypeAlias
 
 import numpy as np
 from numpy.typing import NDArray
 
-from scpn_quantum_control._paths import project_data_root
+from scpn_quantum_control._paths import DATA_ROOT_ENV, project_data_root
 from scpn_quantum_control.applications.power_grid import ieee_5bus_coupling_matrix
 from scpn_quantum_control.bridge.knm_hamiltonian import OMEGA_N_16, build_knm_paper27
 from scpn_quantum_control.hardware.classical import classical_kuramoto_reference
 
 FloatArray: TypeAlias = NDArray[np.float64]
 
-_REPO_ROOT = project_data_root("results/hw_kuramoto_4osc.json")
-_DEFAULT_HARDWARE_TRACE = _REPO_ROOT / "results" / "hw_kuramoto_4osc.json"
+_TRACE_NAME = "hw_kuramoto_4osc.json"
+_TRACE_SOURCE = f"results/{_TRACE_NAME}"
+_TRACE_SHA256 = "d34adb8a04535f5a9e976b2b5c15786d2980023721ea235fa56fdaf4da7645bb"
 
 
 @dataclass(frozen=True)
@@ -112,8 +116,24 @@ def load_hardware_kuramoto_4osc_trace(
     train_size: int = 2,
 ) -> SynchronisationForecastDataset:
     """Load the committed IBM Heron r2 four-oscillator synchronisation trace."""
-    trace_path = Path(path) if path is not None else _DEFAULT_HARDWARE_TRACE
-    payload = json.loads(trace_path.read_text(encoding="utf-8"))
+    if path is None:
+        data_root = os.environ.get(DATA_ROOT_ENV)
+        resource = (
+            Path(data_root).expanduser() / _TRACE_SOURCE
+            if data_root
+            else files(__package__).joinpath("data", _TRACE_NAME)
+        )
+        raw = resource.read_bytes()
+        source = _TRACE_SOURCE
+    else:
+        trace_path = Path(path)
+        raw = trace_path.read_bytes()
+        source = _relative_source_path(trace_path)
+
+    digest = hashlib.sha256(raw).hexdigest()
+    if path is None and digest != _TRACE_SHA256:
+        raise ValueError(f"SHA-256 mismatch for {source}: expected {_TRACE_SHA256}, got {digest}")
+    payload = json.loads(raw.decode("utf-8"))
     steps = payload["time_steps"]
     times = np.asarray([step["t"] for step in steps], dtype=np.float64)
     observed = np.asarray([step["hw_R"] for step in steps], dtype=np.float64)
@@ -125,7 +145,7 @@ def load_hardware_kuramoto_4osc_trace(
         SynchronisationForecastDataset(
             name="ibm_heron_r2_kuramoto_4osc",
             domain="hardware-kuramoto",
-            source_path=_relative_source_path(trace_path),
+            source_path=source,
             times=times,
             observed_order_parameter=observed,
             baseline_order_parameter=exact,
@@ -135,6 +155,7 @@ def load_hardware_kuramoto_4osc_trace(
             train_size=train_size,
             source_kind="qpu_hardware_measurement",
             provenance={
+                "source_sha256": digest,
                 "backend": payload.get("backend"),
                 "processor": payload.get("processor"),
                 "job_id": payload.get("job_id"),
@@ -464,7 +485,7 @@ def _order_parameter(theta: FloatArray) -> float:
 
 def _relative_source_path(path: Path) -> str:
     try:
-        return path.resolve().relative_to(_REPO_ROOT).as_posix()
+        return path.resolve().relative_to(project_data_root(_TRACE_SOURCE)).as_posix()
     except ValueError:
         return path.as_posix()
 

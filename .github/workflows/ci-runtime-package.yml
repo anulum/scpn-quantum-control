@@ -201,6 +201,23 @@ jobs:
           python -c "import scpn_quantum_control; print(scpn_quantum_control.__version__)"
           python -c "from scpn_quantum_control.crypto import spectral_fingerprint; print('OK')"
           python -c "from scpn_quantum_control import knm_to_ansatz; print('OK')"
+      - name: Load the measured trace from the installed wheel
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -I - <<'PY'
+          import os
+          import sysconfig
+          from pathlib import Path
+
+          from scpn_quantum_control.forecasting import load_hardware_kuramoto_4osc_trace
+          from scpn_quantum_control.forecasting import real_data_sync
+
+          os.environ.pop("SCPN_QUANTUM_CONTROL_DATA_ROOT", None)
+          assert Path(real_data_sync.__file__).resolve().is_relative_to(sysconfig.get_path("purelib"))
+          dataset = load_hardware_kuramoto_4osc_trace()
+          assert dataset.observed_order_parameter.tolist() == [0.6478, 0.5883, 0.4891, 0.3757]
+          assert dataset.provenance["shots"] == 10000
+          PY
   install-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 15

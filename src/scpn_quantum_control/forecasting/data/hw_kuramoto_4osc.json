@@ -1,0 +1,51 @@
+{
+  "backend": "ibm_fez",
+  "experiment": "kuramoto_4osc",
+  "job_id": "ibm-run-ae59c470c6422e99",
+  "measurement_bases": [
+    "Z",
+    "X",
+    "Y"
+  ],
+  "metadata": {
+    "depth": 149,
+    "n_qubits": 156,
+    "native_gate_set": "cz (Heron r2)",
+    "total_gates": 250
+  },
+  "n_qubits": 4,
+  "processor": "Heron r2 (156q)",
+  "shots": 10000,
+  "time_steps": [
+    {
+      "abs_err": 0.1537,
+      "exact_R": 0.8015,
+      "hw_R": 0.6478,
+      "rel_err_pct": 19.2,
+      "t": 0.1
+    },
+    {
+      "abs_err": 0.2,
+      "exact_R": 0.7883,
+      "hw_R": 0.5883,
+      "rel_err_pct": 25.4,
+      "t": 0.2
+    },
+    {
+      "abs_err": 0.2778,
+      "exact_R": 0.7669,
+      "hw_R": 0.4891,
+      "rel_err_pct": 36.2,
+      "t": 0.3
+    },
+    {
+      "abs_err": 0.3623,
+      "exact_R": 0.738,
+      "hw_R": 0.3757,
+      "rel_err_pct": 49.1,
+      "t": 0.4
+    }
+  ],
+  "timestamp": "2026-02-28T00:48:40",
+  "wall_time_s": 44.29
+}

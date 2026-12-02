@@ -9,9 +9,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
+from importlib.resources import files
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -31,6 +34,22 @@ def test_hardware_trace_loader_preserves_committed_measurements() -> None:
     """The hardware trace loader keeps the committed measurements and their source."""
     dataset = load_hardware_kuramoto_4osc_trace()
 
+    original = Path(__file__).resolve().parents[1] / dataset.source_path
+    raw = original.read_bytes()
+    assert (
+        files("scpn_quantum_control.forecasting").joinpath("data", original.name).read_bytes()
+        == raw
+    )
+    payload = json.loads(raw)
+    for field, values in (
+        ("t", dataset.times),
+        ("hw_R", dataset.observed_order_parameter),
+        ("exact_R", dataset.baseline_order_parameter),
+    ):
+        np.testing.assert_array_equal(values, [row[field] for row in payload["time_steps"]])
+    for key in ("shots", "backend", "processor", "job_id", "timestamp"):
+        assert dataset.provenance[key] == payload[key]
+    assert dataset.provenance["source_sha256"] == hashlib.sha256(raw).hexdigest()
     assert dataset.name == "ibm_heron_r2_kuramoto_4osc"
     assert dataset.source_kind == "qpu_hardware_measurement"
     assert dataset.source_path == "results/hw_kuramoto_4osc.json"
@@ -39,6 +58,31 @@ def test_hardware_trace_loader_preserves_committed_measurements() -> None:
     np.testing.assert_allclose(dataset.observed_order_parameter[-1], 0.3757)
     assert dataset.holdout_size == 2
     assert dataset.provenance["job_id"] == "ibm-run-ae59c470c6422e99"
+
+
+def test_relocated_default_and_explicit_source(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A declared data root pins the default. Explicit paths can select other traces."""
+    source = Path(__file__).resolve().parents[1] / "results" / "hw_kuramoto_4osc.json"
+    raw = source.read_bytes()
+    target = tmp_path / "results" / source.name
+    target.parent.mkdir()
+    monkeypatch.setenv("SCPN_QUANTUM_CONTROL_DATA_ROOT", str(tmp_path))
+    with pytest.raises(FileNotFoundError):
+        load_hardware_kuramoto_4osc_trace()
+    payload = json.loads(raw)
+    payload["time_steps"][0]["hw_R"] = 0.51
+    payload["job_id"] = "explicit-fixture"
+    target.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        load_hardware_kuramoto_4osc_trace()
+    alternate = load_hardware_kuramoto_4osc_trace(target, train_size=1)
+    assert alternate.observed_order_parameter[0] == 0.51
+    assert alternate.train_size == 1 and alternate.provenance["job_id"] == "explicit-fixture"
+    assert alternate.provenance["source_sha256"] == hashlib.sha256(target.read_bytes()).hexdigest()
+    target.write_bytes(raw)
+    assert load_hardware_kuramoto_4osc_trace().observed_order_parameter[0] == 0.6478
 
 
 def test_hardware_forecast_improves_held_out_mse_without_holdout_fit() -> None:

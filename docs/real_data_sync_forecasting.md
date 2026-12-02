@@ -6,6 +6,19 @@ seeing the held-out samples. It is intentionally small and replayable:
 the default dataset is the committed IBM Heron r2 four-oscillator
 hardware trace in `results/hw_kuramoto_4osc.json`.
 
+The source distribution and wheel include the 936-byte campaign JSON. The
+default loader reads it offline and verifies SHA-256
+`d34adb8a04535f5a9e976b2b5c15786d2980023721ea235fa56fdaf4da7645bb`.
+It keeps the campaign-relative `source_path` and reports the digest of the
+bytes it read in `provenance["source_sha256"]`.
+
+To relocate the same measurement, set `SCPN_QUANTUM_CONTROL_DATA_ROOT` to the
+directory containing `results/hw_kuramoto_4osc.json`. An explicitly configured
+root is authoritative. A missing default raises `FileNotFoundError` and changed
+default bytes raise `ValueError`. To use a different trace, pass its path to
+the loader. That argument takes precedence over the data root and records the
+supplied trace's digest and measurement metadata.
+
 ## Public API
 
 ```python
