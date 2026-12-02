@@ -26,6 +26,7 @@ from .benchmarks.s3_design_protocol import (
     default_s3_design_protocol,
     score_s3_candidates,
 )
+from .hardware._count_integrity import execution_count
 from .hardware_safe_execution import DryRunPlan, dry_run_execution_plan
 
 ACTIVE_SENSING_PRODUCT_SCHEMA: Final[str] = "active_sensing_product.v2"
@@ -229,8 +230,7 @@ def score_expected_information_gain(
     ``I = 0.5 log(1 + shots * variance * sensitivity² / noise_variance)``.
     This is a synthetic local-design score, not empirical hardware evidence.
     """
-    if shots <= 0:
-        raise ValueError("shots must be positive")
+    shots = execution_count(shots, "shots")
     signal_to_noise = (
         float(shots)
         * candidate.prior_variance
@@ -272,7 +272,7 @@ def plan_active_sensing(
     budget = dry_run_execution_plan(
         policy_id,
         n_params=len(candidates),
-        shots_per_evaluation=shots_per_observable,
+        shots_per_evaluation=execution_count(shots_per_observable, "shots_per_observable"),
         shift_terms=1,
         would_submit=request_hardware,
     )
@@ -297,7 +297,7 @@ def plan_active_sensing(
     scores = tuple(
         sorted(
             (
-                score_expected_information_gain(candidate, shots=shots_per_observable)
+                score_expected_information_gain(candidate, shots=budget.shots_per_evaluation)
                 for candidate in candidates
             ),
             key=lambda row: (-row.expected_information_gain_nats, row.observable_id),

@@ -9,8 +9,11 @@
 
 from __future__ import annotations
 
+import json
+from dataclasses import replace
 from typing import Any, cast
 
+import numpy as np
 import pytest
 
 import scpn_quantum_control.qpu_compute_product as qpu_compute_product
@@ -135,6 +138,40 @@ def test_audit_secret_free() -> None:
     assert audit["schema"] == QPU_COMPUTE_AUDIT_SCHEMA
     assert audit["audit_id"] == decision.audit_id
     assert "hardware_safety_audit" in audit
+
+
+@pytest.mark.parametrize("invalid", [True, 1.9, "64", 0])
+def test_compute_plan_preserves_the_shot_contract(invalid: object) -> None:
+    """Construction cannot truncate a count before the composed policy sees it."""
+    with pytest.raises(ValueError, match="shots"):
+        dry_run_compute_plan("dry_run_simulator", shots=cast(Any, invalid))
+
+
+@pytest.mark.parametrize(
+    ("kind", "shots", "ticket", "outcome"),
+    [
+        ("dry_run_simulator", 17, "", "allowed_plan"),
+        ("dry_run_simulator", 1025, "", "refused"),
+        ("ticketed_prep_plan", 2048, "local-ticket", "allowed_plan"),
+        ("ticketed_prep_plan", 64, "", "refused"),
+    ],
+)
+def test_compute_audit_uses_original_enforcement(
+    kind: str, shots: int, ticket: str, outcome: str
+) -> None:
+    """Check the actual request, policy ceiling and ticket state in the nested audit."""
+    decision = dry_run_compute_plan(
+        kind, shots=cast(int, np.int64(shots)), live_execution_ticket=ticket
+    )
+    payload = audit_compute_plan_decision(decision)
+    nested = cast(dict[str, object], payload["hardware_safety_audit"])
+    assert nested["estimated_total_shots"] == 2 * shots
+    assert decision.outcome == nested["outcome"] == outcome
+    assert f":s{shots}:t{2 * shots}:" in str(nested["audit_id"])
+    assert "local-ticket" not in json.dumps(payload, allow_nan=False)
+    assert "hardware_safety_audit" not in audit_compute_plan_decision(
+        replace(decision, hardware_safety_audit=None)
+    )
 
 
 def test_module_exports() -> None:

@@ -9,8 +9,12 @@
 
 from __future__ import annotations
 
+import json
+from dataclasses import replace
+from decimal import Decimal
 from typing import Any, cast
 
+import numpy as np
 import pytest
 
 import scpn_quantum_control.hardware_safe_execution as hardware_safe_execution
@@ -348,7 +352,7 @@ def test_dry_run_and_enforce_dataclass_invariants() -> None:
             reason="r",
             blockers=("b",),
         )
-    with pytest.raises(ValueError, match="dimensions must be positive"):
+    with pytest.raises(ValueError, match="n_params must be positive"):
         DryRunPlan(
             policy_id="x",
             n_params=0,
@@ -363,7 +367,7 @@ def test_dry_run_and_enforce_dataclass_invariants() -> None:
             reason="r",
             blockers=(),
         )
-    with pytest.raises(ValueError, match="evaluations and estimated_total_shots"):
+    with pytest.raises(ValueError, match="evaluations must be positive"):
         DryRunPlan(
             policy_id="x",
             n_params=1,
@@ -764,38 +768,105 @@ def test_iter_policies_without_no_submit_filter() -> None:
     assert {row.policy_id for row in all_rows} == set(list_execution_policy_ids())
 
 
-def test_rate_table_negative_cost_defensive_branch() -> None:
-    """Rate-table branch rejects a negative cost even when earlier <0 is skipped.
+@pytest.mark.parametrize("invalid", [True, np.bool_(False), 1.9, 2.0, "2", float("nan"), -1, 0])
+@pytest.mark.parametrize("field", ["shots_per_evaluation", "n_params", "shift_terms"])
+def test_rejects_invalid_request_dimensions(field: str, invalid: object) -> None:
+    """Refuse malformed quantities before a plan or audit id exists."""
+    args: dict[str, Any] = {"n_params": 1, field: invalid}
+    with pytest.raises(ValueError, match=field):
+        dry_run_execution_plan("default_no_submit", **args)
+    with pytest.raises(ValueError, match=field):
+        enforce_execution_request("default_no_submit", mode="dry_run", **args)
 
-    Uses a comparable that answers False to the first ``< 0`` probe and True to
-    the rate-table-specific probe, so the defensive rate_table check is exercised.
-    """
 
-    class _FlipCost:
-        def __init__(self) -> None:
-            self._n = 0
+@pytest.mark.parametrize(
+    "invalid", [float("nan"), float("inf"), -1.0, True, "0.5", 10**400, Decimal("1e-999")]
+)
+def test_malformed_rates_refused_by_policy_and_imported_registry(invalid: object) -> None:
+    """Invalid rates cannot produce a policy or re-enter through registry import."""
+    policy = get_execution_policy("owner_ticketed_prep")
+    with pytest.raises(ValueError, match="cost_usd_per_shot"):
+        replace(policy, cost_usd_per_shot=cast(Any, invalid))
+    registry = build_hardware_safe_execution_registry()
+    rows = cast(list[dict[str, object]], registry["policies"])
+    next(row for row in rows if row["policy_id"] == policy.policy_id)["cost_usd_per_shot"] = (
+        invalid
+    )
+    with pytest.raises(ValueError, match="cost_usd_per_shot"):
+        assert_hardware_safe_execution_integrity(registry)
 
-        def __lt__(self, other: object) -> bool:
-            del other
-            self._n += 1
-            return self._n > 1
 
-        def __float__(self) -> float:
-            return -1.0
-
-    with pytest.raises(ValueError, match="rate_table requires non-negative"):
-        ExecutionPolicy(
-            policy_id="x",
-            summary="s",
-            no_submit=True,
-            owner_allow_submit=False,
-            max_shots_per_evaluation=10,
-            max_total_shots=100,
-            max_params=4,
-            max_shift_terms=2,
-            cost_model_status="rate_table",
-            cost_usd_per_shot=cast(Any, _FlipCost()),
+def test_counts_remain_exact_through_decisions_and_audit() -> None:
+    """Convert integer scalars before arithmetic and preserve all bits on refusal."""
+    for value in (np.int64(1024), np.uint64(2**64 - 1)):
+        shots = cast(int, value)
+        plan = dry_run_execution_plan("default_no_submit", n_params=1, shots_per_evaluation=shots)
+        decision = enforce_execution_request(
+            "default_no_submit", mode="dry_run", n_params=1, shots_per_evaluation=shots
         )
+        audit = build_audit_record(decision)
+        for record in (plan, decision, audit):
+            row = json.loads(json.dumps(record.to_dict(), allow_nan=False))
+            assert row["estimated_total_shots"] == 2 * int(value)
+            assert row["outcome"] == ("allowed_plan" if int(value) == 1024 else "refused")
+    with pytest.raises(ValueError, match="do not match"):
+        replace(plan, estimated_total_shots=1)
+    with pytest.raises(ValueError, match="estimated_total_shots"):
+        replace(audit, estimated_total_shots=True)
+    with pytest.raises(ValueError, match="estimated_cost_usd"):
+        replace(plan, estimated_cost_usd=float("inf"))
+
+
+def test_policy_import_checks_caps_and_owner_flags() -> None:
+    """Preserve integer limits and refuse boolean surrogates at both boundaries."""
+    policy = default_execution_policy()
+    with pytest.raises(ValueError, match="max_params"):
+        replace(policy, max_params=True)
+    with pytest.raises(ValueError, match="booleans"):
+        replace(policy, owner_allow_submit=cast(Any, "false"))
+    registry = build_hardware_safe_execution_registry()
+    rows = cast(list[dict[str, object]], registry["policies"])
+    rows[0].update(max_params=np.int64(16), extension="retained")
+    checked = assert_hardware_safe_execution_integrity(registry)
+    restored = json.loads(json.dumps(checked, allow_nan=False))["policies"][0]
+    assert restored["max_params"] == 16 and restored["extension"] == "retained"
+
+
+@pytest.mark.parametrize(
+    ("shots", "rate", "expected"),
+    [
+        (3, 0.125, 0.75),
+        (2**53 + 1, 0.375, (3 * (2**53 + 1)) / 4),
+        (10**320, 0.0, 0.0),
+        (10**320, 2.0**-1022, float((2 * 10**320) / (2**1022))),
+        (2, 1e308, None),
+    ],
+)
+def test_rate_table_arithmetic_through_public_paths(
+    monkeypatch: pytest.MonkeyPatch, shots: int, rate: float, expected: float | None
+) -> None:
+    """Install a priced fixture at catalogue lookup and exercise the actual planner and enforcement."""
+    policy = replace(
+        get_execution_policy("owner_ticketed_prep"),
+        max_shots_per_evaluation=shots,
+        max_total_shots=2 * shots,
+        cost_usd_per_shot=rate,
+    )
+    monkeypatch.setattr(hardware_safe_execution, "_POLICY_BY_ID", {policy.policy_id: policy})
+    plan = dry_run_execution_plan(policy.policy_id, n_params=1, shots_per_evaluation=shots)
+    assert plan.estimated_total_shots == 2 * shots
+    assert plan.estimated_cost_usd == expected
+    decision = enforce_execution_request(
+        policy.policy_id, mode="dry_run", n_params=1, shots_per_evaluation=shots
+    )
+    assert decision.allowed is (expected is not None)
+    audit = build_audit_record(decision)
+    assert audit.estimated_total_shots == 2 * shots
+    assert audit.outcome == plan.outcome
+    if expected is None:
+        assert "estimated_cost_usd exceeds the finite range" in audit.reason
+    for record in (policy, plan, decision, audit):
+        json.dumps(record.to_dict(), allow_nan=False)
 
 
 def test_enforce_dry_run_refused_when_plan_over_budget() -> None:
@@ -822,6 +893,7 @@ def test_ticketed_prep_fallback_blockers_when_plan_silent(
         return SimpleNamespace(
             outcome="refused",
             blockers=(),
+            n_params=1,
             shots_per_evaluation=64,
             estimated_total_shots=0,
             reason="silent refuse",

@@ -101,9 +101,12 @@ provider job id.
 
 `audit_compute_plan_decision()` emits a secret-free dictionary under schema
 `qpu_compute_product_audit.v2`. It includes the decision, claim boundary,
-`contains_secrets=False`, and—when a hardware-safety policy id is present—a nested
-hardware-safe audit record. Ticketed audit composition uses a fixed placeholder
-and never copies the caller's ticket into the audit payload.
+`contains_secrets=False`, and the hardware-safety audit captured during enforcement.
+The policy receives the original per-evaluation shot count. For example, a
+17-shot request produces a 34-shot two-evaluation estimate, and a 1,025-shot
+request exceeds the default 1,024-shot ceiling. The nested record preserves
+the decision and omits the ticket text. A manually constructed decision without
+captured evidence omits the nested record.
 
 Treat audit dictionaries as planning evidence. They do not prove provider
 availability, queue admission, device calibration, job submission, execution,

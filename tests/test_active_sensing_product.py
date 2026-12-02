@@ -9,8 +9,9 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -130,6 +131,21 @@ def test_candidate_validation(kwargs: dict[str, Any], message: str) -> None:
         InformationGainCandidate(**kwargs)
 
 
+@pytest.mark.parametrize("invalid", [1.5, True, None])
+def test_active_sensing_requires_a_discrete_budget(invalid: object) -> None:
+    """Both the public score and the observation planner require explicit integer shots."""
+    candidates = demo_information_gain_candidates()
+    with pytest.raises(ValueError, match="shots"):
+        score_expected_information_gain(candidates[0], shots=cast(int, invalid))
+    with pytest.raises(ValueError, match="shots"):
+        plan_active_sensing(
+            candidates,
+            *_problem(),
+            policy_id="ci_dry_run_only",
+            shots_per_observable=cast(int, invalid),
+        )
+
+
 def test_plan_runs_real_budget_and_analytic_design_surfaces() -> None:
     """Allowed plans execute budget, ranking, design, and observer surfaces."""
     k_matrix, omega = _problem()
@@ -138,11 +154,12 @@ def test_plan_runs_real_budget_and_analytic_design_surfaces() -> None:
         k_matrix,
         omega,
         policy_id="ci_dry_run_only",
-        shots_per_observable=128,
+        shots_per_observable=cast(int, np.int64(128)),
     )
 
     assert plan.allowed is True
     assert plan.outcome == "allowed_plan"
+    assert json.loads(json.dumps(plan.to_dict(), allow_nan=False))["observer"]["shots"] == 128
     assert plan.budget.estimated_total_shots == 768
     assert plan.selected is plan.scores[0]
     assert plan.selected is not None

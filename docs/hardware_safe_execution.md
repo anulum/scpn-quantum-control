@@ -58,7 +58,15 @@ uses a zero-cost fixture only; it is not a vendor price claim.
 `dry_run_execution_plan(...)` estimates two-sided parameter-shift work as
 `2 * n_params * shift_terms` evaluations and multiplies by shots per
 evaluation. When shots are omitted, the policy maximum is used. Non-positive
-parameters, shifts, or shots raise `ValueError`.
+parameters, shifts, or shots raise `ValueError`. The planner accepts Python and
+NumPy integer scalars. Booleans, floats and numeric strings raise `ValueError`.
+Arithmetic uses Python integers so the same exact total reaches enforcement and
+its audit record, including when a request exceeds a ceiling.
+
+Rates must be finite, nonnegative and representable as a float. A zero rate
+gives zero cost for any valid shot count. If the estimated cost overflows,
+the planner returns a refused plan with a null cost and a cost blocker.
+Enforcement carries that reason into the audit.
 
 The returned immutable `DryRunPlan` records dimensions, evaluations, total
 shots, optional cost, submit intent, outcome, reason, and blockers. It refuses
@@ -101,8 +109,7 @@ boundary, counts, default identifier, note, and every policy.
 - canonical policy-set drift; and
 - inconsistent blank or policy counts.
 
-The validator returns a shallow dictionary copy. It proves registry structure
-and safety posture, not provider availability or successful execution.
+The validator returns a dictionary with validated policy rows. It preserves extension fields and normalises supported numerical scalars for JSON export.
 
 ## Public API
 

@@ -19,8 +19,13 @@ public catalogue + probe surface.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
+from decimal import Decimal
+from math import isfinite
+from numbers import Real
 from typing import Final, Literal
+
+from .hardware._count_integrity import execution_count
 
 CostModelStatus = Literal["unavailable", "rate_table", "blocked"]
 """Cost-model honesty vocabulary (never invent vendor rate tables)."""
@@ -44,6 +49,19 @@ HARDWARE_SAFE_EXECUTION_CLAIM_BOUNDARY: Final[str] = (
 
 # Fixture rate only for the explicit rate_table demo policy (documented test fixture).
 _FIXTURE_RATE_USD_PER_SHOT: Final[float] = 0.0  # free fixture; real rates are owner data
+
+
+def _finite_amount(value: object, name: str) -> float:
+    """Return a JSON-representable, nonnegative amount."""
+    if isinstance(value, bool) or not isinstance(value, (Real, Decimal)):
+        raise ValueError(f"{name} must be a real number")
+    try:
+        number = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{name} must be finite") from exc
+    if not isfinite(number) or value < 0 or (value != 0 and number == 0):
+        raise ValueError(f"{name} must be non-negative and finite")
+    return number
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,22 +119,21 @@ class ExecutionPolicy:
             raise ValueError("summary must be non-empty")
         if self.cost_model_status not in {"unavailable", "rate_table", "blocked"}:
             raise ValueError(f"unknown cost_model_status: {self.cost_model_status!r}")
-        if self.max_shots_per_evaluation <= 0:
-            raise ValueError("max_shots_per_evaluation must be positive")
-        if self.max_total_shots <= 0:
-            raise ValueError("max_total_shots must be positive")
-        if self.max_params <= 0:
-            raise ValueError("max_params must be positive")
-        if self.max_shift_terms <= 0:
-            raise ValueError("max_shift_terms must be positive")
+        for name in (
+            "max_shots_per_evaluation",
+            "max_total_shots",
+            "max_params",
+            "max_shift_terms",
+        ):
+            object.__setattr__(self, name, execution_count(getattr(self, name), name))
         if self.max_total_shots < self.max_shots_per_evaluation:
             raise ValueError("max_total_shots must be >= max_shots_per_evaluation")
-        if self.cost_usd_per_shot < 0:
-            raise ValueError("cost_usd_per_shot must be non-negative")
-        if self.cost_model_status != "rate_table" and self.cost_usd_per_shot != 0.0:
+        rate = _finite_amount(self.cost_usd_per_shot, "cost_usd_per_shot")
+        object.__setattr__(self, "cost_usd_per_shot", rate)
+        if self.cost_model_status != "rate_table" and rate != 0.0:
             raise ValueError("non-rate_table policies must not declare cost_usd_per_shot")
-        if self.cost_model_status == "rate_table" and self.cost_usd_per_shot < 0:
-            raise ValueError("rate_table requires non-negative cost_usd_per_shot")
+        if not isinstance(self.no_submit, bool) or not isinstance(self.owner_allow_submit, bool):
+            raise ValueError("no_submit and owner_allow_submit must be booleans")
         if not self.no_submit and not self.owner_allow_submit:
             raise ValueError(
                 "no_submit=False requires owner_allow_submit=True (refuse silent spend posture)"
@@ -203,10 +220,26 @@ class DryRunPlan:
             raise ValueError("refused/blocked plans require blockers")
         if any(not item or not item.strip() for item in self.blockers):
             raise ValueError("blockers entries must be non-empty")
-        if self.n_params <= 0 or self.shift_terms <= 0 or self.shots_per_evaluation <= 0:
-            raise ValueError("plan dimensions must be positive")
-        if self.evaluations <= 0 or self.estimated_total_shots <= 0:
-            raise ValueError("evaluations and estimated_total_shots must be positive")
+        for name in (
+            "n_params",
+            "shift_terms",
+            "shots_per_evaluation",
+            "evaluations",
+            "estimated_total_shots",
+        ):
+            object.__setattr__(self, name, execution_count(getattr(self, name), name))
+        if (self.evaluations, self.estimated_total_shots) != _estimate_shots(
+            n_params=self.n_params,
+            shift_terms=self.shift_terms,
+            shots_per_evaluation=self.shots_per_evaluation,
+        ):
+            raise ValueError("evaluations or estimated_total_shots do not match plan dimensions")
+        if self.estimated_cost_usd is not None:
+            object.__setattr__(
+                self,
+                "estimated_cost_usd",
+                _finite_amount(self.estimated_cost_usd, "estimated_cost_usd"),
+            )
 
     def to_dict(self) -> dict[str, object]:
         """Return a JSON-ready mapping for this plan."""
@@ -284,8 +317,11 @@ class EnforceDecision:
             raise ValueError("allowed decisions must use outcome=allowed_plan")
         if not self.allowed and self.outcome == "allowed_plan":
             raise ValueError("refused decisions cannot use outcome=allowed_plan")
-        if self.estimated_total_shots < 0:
-            raise ValueError("estimated_total_shots must be non-negative")
+        object.__setattr__(
+            self,
+            "estimated_total_shots",
+            execution_count(self.estimated_total_shots, "estimated_total_shots", allow_zero=True),
+        )
 
     def to_dict(self) -> dict[str, object]:
         """Return a JSON-ready mapping for this decision."""
@@ -343,6 +379,11 @@ class AuditRecord:
             raise ValueError(f"unknown mode: {self.mode!r}")
         if self.outcome not in {"allowed_plan", "refused", "blocked"}:
             raise ValueError(f"unknown outcome: {self.outcome!r}")
+        object.__setattr__(
+            self,
+            "estimated_total_shots",
+            execution_count(self.estimated_total_shots, "estimated_total_shots", allow_zero=True),
+        )
 
     def to_dict(self) -> dict[str, object]:
         """Return a JSON-ready audit mapping (secret-free by construction)."""
@@ -544,7 +585,12 @@ def _cost_for(policy: ExecutionPolicy, total_shots: int) -> float | None:
     """Return estimated cost when a rate table is present; else ``None``."""
     if policy.cost_model_status != "rate_table":
         return None
-    return float(total_shots) * float(policy.cost_usd_per_shot)
+    # Round the product once. A large count can overflow float even when its cost fits.
+    numerator, denominator = policy.cost_usd_per_shot.as_integer_ratio()
+    try:
+        return (total_shots * numerator) / denominator
+    except OverflowError:
+        return None
 
 
 def dry_run_execution_plan(
@@ -583,17 +629,13 @@ def dry_run_execution_plan(
 
     """
     policy = get_execution_policy(policy_id)
-    if n_params <= 0:
-        raise ValueError("n_params must be positive")
-    if shift_terms <= 0:
-        raise ValueError("shift_terms must be positive")
+    n_params = execution_count(n_params, "n_params")
+    shift_terms = execution_count(shift_terms, "shift_terms")
     shots = (
         policy.max_shots_per_evaluation
         if shots_per_evaluation is None
-        else int(shots_per_evaluation)
+        else execution_count(shots_per_evaluation, "shots_per_evaluation")
     )
-    if shots <= 0:
-        raise ValueError("shots_per_evaluation must be positive")
 
     evaluations, total = _estimate_shots(
         n_params=n_params,
@@ -623,6 +665,8 @@ def dry_run_execution_plan(
         )
 
     cost = _cost_for(policy, total)
+    if policy.cost_model_status == "rate_table" and cost is None:
+        blockers.append("estimated_cost_usd exceeds the finite range")
     if blockers:
         return DryRunPlan(
             policy_id=policy.policy_id,
@@ -765,7 +809,7 @@ def enforce_execution_request(
             reason = "enforce refused dry_run: " + "; ".join(unique_blockers)
 
     audit_id = (
-        f"hse:{policy.policy_id}:{mode}:p{n_params}:s{plan.shots_per_evaluation}:"
+        f"hse:{policy.policy_id}:{mode}:p{plan.n_params}:s{plan.shots_per_evaluation}:"
         f"t{plan.estimated_total_shots}:{'ok' if allowed else 'no'}"
     )
     return EnforceDecision(
@@ -859,6 +903,7 @@ def assert_hardware_safe_execution_integrity(
     seen: set[str] = set()
     blank = 0
     default_found = False
+    validated_rows = []
     for index, row in enumerate(policies):
         if not isinstance(row, Mapping):
             raise ValueError(f"policy row {index} must be a mapping")
@@ -875,18 +920,16 @@ def assert_hardware_safe_execution_integrity(
             default_found = True
             if no_submit is not True:
                 raise ValueError("default_no_submit must have no_submit=True")
-        if no_submit not in {True, False}:
+        if not isinstance(no_submit, bool):
             blank += 1
             continue
-        for field in (
-            "max_shots_per_evaluation",
-            "max_total_shots",
-            "max_params",
-            "max_shift_terms",
-        ):
-            value = row.get(field)
-            if not isinstance(value, int) or value <= 0:
-                raise ValueError(f"policy {pid!r} has invalid {field}")
+        try:
+            policy = ExecutionPolicy(
+                **{f.name: row[f.name] for f in fields(ExecutionPolicy) if f.name in row}
+            )
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"policy {pid!r} has invalid {exc}") from exc
+        validated_rows.append({**row, **policy.to_dict()})
     if blank:
         raise ValueError(f"hardware-safe execution registry has {blank} blank or invalid entries")
     if not default_found:
@@ -902,6 +945,7 @@ def assert_hardware_safe_execution_integrity(
     policy_count = registry.get("policy_count", -1)
     if not isinstance(policy_count, int) or policy_count != len(policies):
         raise ValueError("policy_count does not match policies list length")
+    registry["policies"] = validated_rows
     return registry
 
 

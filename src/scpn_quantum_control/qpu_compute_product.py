@@ -22,8 +22,10 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Final, Literal, cast
 
+from .hardware._count_integrity import execution_count
 from .hardware_safe_execution import (
     HARDWARE_SAFE_EXECUTION_CLAIM_BOUNDARY,
+    AuditRecord,
     EnforceMode,
     build_audit_record,
     enforce_execution_request,
@@ -168,8 +170,7 @@ class ComputePlanRecord:
             )
         if not self.backend_policy or not self.backend_policy.strip():
             raise ValueError("backend_policy must be non-empty")
-        if self.shots < 1:
-            raise ValueError("shots must be >= 1")
+        object.__setattr__(self, "shots", execution_count(self.shots, "shots"))
         if self.live_execution_ticket != self.live_execution_ticket.strip():
             raise ValueError("live_execution_ticket must not have surrounding whitespace")
 
@@ -210,6 +211,8 @@ class ComputePlanDecision:
         Deterministic audit identifier.
     hardware_safety_policy_id
         Hardware-safety policy composed into the decision, if any.
+    hardware_safety_audit
+        Immutable evidence captured from enforcement of this request, when available.
 
     """
 
@@ -222,6 +225,7 @@ class ComputePlanDecision:
     audit_id: str
     hardware_safety_policy_id: str = ""
     claim_boundary: str = QPU_COMPUTE_PRODUCT_CLAIM_BOUNDARY
+    hardware_safety_audit: AuditRecord | None = None
 
     def __post_init__(self) -> None:
         """Validate decision invariants."""
@@ -472,7 +476,7 @@ def construct_compute_plan(
         mode=kind.mode,
         kernel=str(kernel).strip(),
         backend_policy=policy,
-        shots=int(shots),
+        shots=shots,
         hardware_enabled=hw,
         live_execution_ticket=ticket,
         no_submit=kind.no_submit,
@@ -562,7 +566,7 @@ def dry_run_compute_plan(
         hardware_safety_policy,
         mode=hardware_safety_mode,
         n_params=1,
-        shots_per_evaluation=min(plan.shots, 1024),
+        shots_per_evaluation=plan.shots,
         live_execution_ticket=plan.live_execution_ticket,
     )
     if not hardware_safety_audit.allowed:
@@ -585,6 +589,7 @@ def dry_run_compute_plan(
             blockers=unique,
             audit_id=audit_id,
             hardware_safety_policy_id=hardware_safety_policy,
+            hardware_safety_audit=build_audit_record(hardware_safety_audit),
         )
     return ComputePlanDecision(
         plan_kind_id=plan.plan_kind_id,
@@ -599,6 +604,7 @@ def dry_run_compute_plan(
         blockers=(),
         audit_id=audit_id,
         hardware_safety_policy_id=hardware_safety_policy,
+        hardware_safety_audit=build_audit_record(hardware_safety_audit),
     )
 
 
@@ -632,25 +638,8 @@ def audit_compute_plan_decision(decision: ComputePlanDecision) -> dict[str, obje
         "hardware_safety_claim_boundary": HARDWARE_SAFE_EXECUTION_CLAIM_BOUNDARY,
         "contains_secrets": False,
     }
-    # Add the structured hardware-safety audit when a policy is present.
-    if decision.hardware_safety_policy_id:
-        if decision.mode == "would_live":
-            hardware_safety_mode_raw = "would_submit"
-        elif decision.mode == "ticketed_prep":
-            hardware_safety_mode_raw = "ticketed_prep"
-        else:
-            hardware_safety_mode_raw = "dry_run"
-        hardware_safety_decision = enforce_execution_request(
-            decision.hardware_safety_policy_id,
-            mode=cast(EnforceMode, hardware_safety_mode_raw),
-            n_params=1,
-            shots_per_evaluation=64,
-            live_execution_ticket=(
-                "ticket-audit-placeholder" if decision.mode == "ticketed_prep" else ""
-            ),
-        )
-        audit = build_audit_record(hardware_safety_decision)
-        payload["hardware_safety_audit"] = audit.to_dict()
+    if decision.hardware_safety_audit is not None:
+        payload["hardware_safety_audit"] = decision.hardware_safety_audit.to_dict()
     return payload
 
 
