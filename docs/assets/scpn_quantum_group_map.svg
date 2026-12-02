@@ -8,14 +8,14 @@
      SCPN Quantum Control — ecosystem documentation figure -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="733" viewBox="0 0 1000 733" role="img" aria-labelledby="title description">
   <title id="title">Quantum group and project map</title>
-  <desc id="description">The workbench and two numerical libraries are released. Sixteen component destinations are grouped by discipline. Contracts has development tooling. Three of the eight evidence tools have development work. Quantum Lab is a reserved workspace.</desc>
+  <desc id="description">The workbench and two numerical libraries are released. Sixteen component destinations are grouped by discipline. Contracts has development tooling. Four of the nine evidence tools have development work. Quantum Lab is a reserved workspace.</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M 0 0 L 8 4 L 0 8 z" fill="#61768C"/></marker>
   </defs>
   <rect width="1000" height="733" fill="#F5F8FB"/>
   <g font-family="DejaVu Sans, Arial, sans-serif">
     <text x="40" y="53" fill="#14253A" font-size="36" font-weight="700" text-anchor="start">SCPN Quantum Computing Systems</text>
-    <text x="40" y="87" fill="#3D5368" font-size="18" font-weight="400" text-anchor="start">Projects and released libraries · 28 November 2026</text>
+    <text x="40" y="87" fill="#3D5368" font-size="18" font-weight="400" text-anchor="start">Projects and released libraries · 2 December 2026</text>
     <rect x="40" y="113" width="920" height="81" rx="12" fill="#E8F5F1" stroke="#C4D3E1"/>
     <text x="60" y="145" fill="#14253A" font-size="20" font-weight="700" text-anchor="start">SCPN-QUANTUM-CONTROL  ·  1.3.0</text>
     <text x="60" y="172" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">Released workbench for modelling, simulation, compilation, execution and Studio.</text>
@@ -26,7 +26,7 @@
     <text x="530" y="244" fill="#14253A" font-size="20" font-weight="700" text-anchor="start">scpn-quantum-engine  ·  0.3.0</text>
     <text x="530" y="271" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">Released optional Rust kernels.</text>
     <text x="40" y="325" fill="#14253A" font-size="24" font-weight="700" text-anchor="start">Sixteen component destinations</text>
-    <text x="520" y="325" fill="#14253A" font-size="24" font-weight="700" text-anchor="start">Eight supporting tools</text>
+    <text x="520" y="325" fill="#14253A" font-size="24" font-weight="700" text-anchor="start">Nine supporting tools</text>
     <rect x="40" y="347" width="450" height="70" rx="12" fill="#EDF4FC" stroke="#C4D3E1"/>
     <text x="60" y="379" fill="#14253A" font-size="20" font-weight="700" text-anchor="start">Contracts and numerical execution</text>
     <text x="60" y="406" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">CONTRACTS · CORE · AD · SIM</text>
@@ -51,21 +51,24 @@
     <text x="938" y="449" fill="#845809" font-size="16" font-weight="400" text-anchor="end">In development</text>
     <circle cx="535" cy="477" r="5" fill="#28527E"/>
     <text x="551" y="483" fill="#14253A" font-size="17" font-weight="600" text-anchor="start">NOISE-MODEL-WITNESS</text>
-    <text x="938" y="483" fill="#28527E" font-size="16" font-weight="400" text-anchor="end">Planned</text>
+    <text x="938" y="483" fill="#28527E" font-size="16" font-weight="400" text-anchor="end">Local scaffold</text>
     <circle cx="535" cy="511" r="5" fill="#28527E"/>
     <text x="551" y="517" fill="#14253A" font-size="17" font-weight="600" text-anchor="start">VENDOR-CLAIM-RECOMPUTER</text>
-    <text x="938" y="517" fill="#28527E" font-size="16" font-weight="400" text-anchor="end">Planned</text>
+    <text x="938" y="517" fill="#28527E" font-size="16" font-weight="400" text-anchor="end">Local scaffold</text>
     <circle cx="535" cy="545" r="5" fill="#28527E"/>
     <text x="551" y="551" fill="#14253A" font-size="17" font-weight="600" text-anchor="start">DECODER-WITNESS</text>
-    <text x="938" y="551" fill="#28527E" font-size="16" font-weight="400" text-anchor="end">Planned</text>
+    <text x="938" y="551" fill="#28527E" font-size="16" font-weight="400" text-anchor="end">Local scaffold</text>
     <circle cx="535" cy="579" r="5" fill="#28527E"/>
     <text x="551" y="585" fill="#14253A" font-size="17" font-weight="600" text-anchor="start">GRADIENT-WITNESS</text>
-    <text x="938" y="585" fill="#28527E" font-size="16" font-weight="400" text-anchor="end">Planned</text>
+    <text x="938" y="585" fill="#28527E" font-size="16" font-weight="400" text-anchor="end">Local scaffold</text>
     <circle cx="535" cy="613" r="5" fill="#28527E"/>
     <text x="551" y="619" fill="#14253A" font-size="17" font-weight="600" text-anchor="start">CONFORMANCE-WITNESS</text>
-    <text x="938" y="619" fill="#28527E" font-size="16" font-weight="400" text-anchor="end">Planned</text>
+    <text x="938" y="619" fill="#28527E" font-size="16" font-weight="400" text-anchor="end">Local scaffold</text>
+    <circle cx="535" cy="641" r="5" fill="#845809"/>
+    <text x="551" y="647" fill="#14253A" font-size="17" font-weight="600">QUANTIZATION-WITNESS</text>
+    <text x="938" y="647" fill="#845809" font-size="16" text-anchor="end">In development</text>
     <text x="40" y="680" fill="#3D5368" font-size="16" font-weight="400" text-anchor="start">Component names carry the SCPN-QC prefix.</text>
-    <text x="40" y="704" fill="#3D5368" font-size="16" font-weight="400" text-anchor="start">CONTRACTS is in development. The other 15 are planned.</text>
+    <text x="40" y="704" fill="#3D5368" font-size="16" font-weight="400" text-anchor="start">CONTRACTS is in development; 15 local scaffolds.</text>
     <text x="510" y="684" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">QUANTUM_LAB is a reserved workspace.</text>
   </g>
 </svg>

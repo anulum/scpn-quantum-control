@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later
+     Commercial license available
+     © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+     © Code 2020–2026 Miroslav Šotek. All rights reserved.
+     ORCID: 0009-0009-3560-0851
+     Contact: www.anulum.li | protoscience@anulum.li
+     SCPN Quantum Control — ecosystem documentation figure -->
+
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="562" viewBox="0 0 1000 562" role="img" aria-labelledby="title desc"><title id="title">From design to independent measurement</title><desc id="desc">Two paths share a design identity. The model predicts an observable and the facility measures it. Independent comparison links both branches.</desc><rect width="1000" height="562" fill="#faf8f3"/><g font-family="DejaVu Sans, sans-serif" fill="#282c2f"><text x="38" y="56" font-size="32" font-weight="bold">One design revision, two sources of evidence</text><text x="38" y="90" font-size="18">Planned superconducting-device workflow</text>
+<rect x="38" y="117" width="924" height="74" rx="7" fill="#efe7db"/><text x="58" y="161" font-size="16" font-weight="bold" fill="#76401c">DESIGN INPUT</text><text x="247" y="147" font-size="21" font-weight="bold">Device requirements and revision</text><text x="247" y="172" font-size="16">Budget · stack · geometry · labelled modes</text>
+<rect x="38" y="209" width="924" height="74" rx="7" fill="#f3ede4"/><text x="58" y="253" font-size="16" font-weight="bold" fill="#76401c">MODEL PATH</text><text x="247" y="239" font-size="21" font-weight="bold">Field extraction → quantum model</text><text x="247" y="264" font-size="16">Solver settings · basis · predicted transitions</text>
+<rect x="38" y="301" width="924" height="74" rx="7" fill="#e5edf0"/><text x="58" y="345" font-size="16" font-weight="bold" fill="#76401c">DEVICE PATH</text><text x="247" y="331" font-size="21" font-weight="bold">Fabrication → cooldown → acquisition</text><text x="247" y="356" font-size="16">Die and package · calibration epoch · raw counts</text>
+<rect x="38" y="393" width="924" height="74" rx="7" fill="#e6ede8"/><text x="58" y="437" font-size="16" font-weight="bold" fill="#76401c">COMPARISON</text><text x="247" y="423" font-size="21" font-weight="bold">Independent checks and measured residuals</text><text x="247" y="448" font-size="16">Units · identity · uncertainty · prospective score</text>
+<text x="38" y="515" font-size="17">A failed comparison retains its sources. A proposed change returns to the design owner.</text></g></svg>

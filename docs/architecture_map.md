@@ -15,7 +15,7 @@ claim.**
 
 ## Group and project overview
 
-![SCPN Quantum Computing Systems: the existing workbench, sixteen planned components, eight supporting tools and shared ecosystem interfaces.](assets/scpn_quantum_group_map.svg)
+![SCPN Quantum Computing Systems: the existing workbench, sixteen planned components, nine supporting tools and shared ecosystem interfaces.](assets/scpn_quantum_group_map.svg)
 
 The [ecosystem map](ecosystem.md) describes each project and its current status.
 The 10.0.0 transition is planned; the sixteen components are not separate

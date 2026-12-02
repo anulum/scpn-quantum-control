@@ -43,8 +43,8 @@
     <text x="372" y="493" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">validity limits.</text>
     <rect x="670" y="410" width="290" height="100" rx="12" fill="#FFFFFF" stroke="#C4D3E1"/>
     <text x="690" y="442" fill="#14253A" font-size="18" font-weight="700" text-anchor="start">Neuromorphic Computing</text>
-    <text x="690" y="469" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">Spike and state encodings,</text>
-    <text x="690" y="493" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">evidence and lineage.</text>
+    <text x="690" y="469" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">CIRCUIT designs and modes,</text>
+    <text x="690" y="493" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">spike encodings and provenance.</text>
     <rect x="40" y="569" width="435" height="87" rx="12" fill="#FFFFFF" stroke="#C4D3E1"/>
     <text x="60" y="601" fill="#14253A" font-size="20" font-weight="700" text-anchor="start">Reactor Systems</text>
     <text x="60" y="628" fill="#3D5368" font-size="17" font-weight="400" text-anchor="start">Equilibrium-derived inputs and offline analysis.</text>

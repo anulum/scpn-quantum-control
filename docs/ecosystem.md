@@ -15,13 +15,13 @@ simulation through to the exact evidence behind a result. Start with
 for callable interfaces, or the [hardware status ledger](hardware_status_ledger.md)
 to find the evidence behind a reported experiment.
 
-**Status reviewed 28 November 2026.** SCPN-QUANTUM-CONTROL is the permanent
-public workbench. The planned 10.0.0 transition gives 16 component destinations
-and eight supporting tools distinct responsibilities. Those names describe
+**Portfolio updated 2 December 2026.** SCPN-QUANTUM-CONTROL is the permanent
+public workbench. The portfolio plan gives 16 component destinations
+and nine supporting tools distinct responsibilities. Those names describe
 delivery boundaries. The current package, its independently released suppliers
 and projects under development are listed below.
 
-![Group project map. The released workbench, oscillator library and native engine sit above sixteen component destinations and eight evidence tools. Contracts and three tools have development material. Quantum Lab is reserved.](assets/scpn_quantum_group_map.svg)
+![Group project map. The released workbench, oscillator library and native engine sit above sixteen component destinations and nine evidence tools. Contracts and four tools have development material. Quantum Lab is reserved.](assets/scpn_quantum_group_map.svg)
 
 [Full-size group map](assets/scpn_quantum_group_map.svg)
 
@@ -29,8 +29,9 @@ and projects under development are listed below.
 
 A **released** project or package has a public distribution. **In development**
 means the project has source or development tooling without a released
-standalone product. A **planned name** has an assigned responsibility and may
-have a reserved project area. Related workbench features can be available even
+standalone product. A **local scaffold** has repository structure and development tooling while its
+domain implementation still awaits qualification. A **planned name** reserves a
+project identity. Related workbench features can be available even
 when their future standalone destination is planned.
 
 ### Workbench, released libraries and workspace
@@ -42,10 +43,10 @@ when their future standalone destination is planned.
 | [scpn-quantum-engine](https://pypi.org/project/scpn-quantum-engine/0.3.0/) | Optional Rust implementation of numerical kernels, with Python reference paths in the supported workbench profiles. | **Released**, 0.3.0. Independent distribution maintained alongside the workbench. |
 | QUANTUM_LAB | Reserved workspace for quantum research. | **Planned name**. No assigned product version. |
 
-The 26 group project entries comprise the workbench, the 16 component
-destinations, the eight tools and QUANTUM_LAB. The two independently released
-libraries are distributed separately from source maintained alongside the
-workbench. They sit outside the 16-plus-eight transition count.
+The group has **26 registered repositories**: the Workbench, 16 component
+destinations and nine tools. QUANTUM_LAB is a separate reservation.
+The two released libraries above are distributions maintained alongside the
+Workbench. Counting distributions as repositories would count their source twice.
 
 ### Sixteen component destinations
 
@@ -57,23 +58,23 @@ milestones. Component versions will be set at their own releases.
 | Destination | Responsibility | Version and status |
 | --- | --- | --- |
 | SCPN-QC-CONTRACTS | Versioned parameter, result, semantic and evidence contracts. | **In development**. Development tooling and an interface inventory exist. No domain package version. |
-| SCPN-QC-CORE | Generic Kuramoto-XY model and Hamiltonian computation, configuration and resource budgets. | **Planned name**. No standalone version. |
-| SCPN-QC-AD | Automatic differentiation, transform contracts, batching and optimisation. | **Planned name**. No standalone version. |
-| SCPN-QC-SIM | Classical and quantum dynamics, open systems, tensor networks and co-simulation. | **Planned name**. No standalone version. |
-| SCPN-QC-COMPILER | Model and circuit frontends, intermediate representations, interchange and code generation. | **Planned name**. No standalone version. |
-| SCPN-QC-QNODE | Quantum tapes, gradient execution and interfaces to numerical and machine-learning frameworks. | **Planned name**. No standalone version. |
-| SCPN-QC-HAL | Provider-neutral workloads, capabilities, jobs, results and optional provider adapters. | **Planned name**. No standalone version. |
-| SCPN-QC-MITIGATION | Methods for reducing specified noise effects and reporting their limits. | **Planned name**. No standalone version. |
-| SCPN-QC-QEC | Quantum error correction and fault-tolerant resource reporting. | **Planned name**. No standalone version. |
-| SCPN-QC-CONTROL | Feedback, co-design, chimera and topology-aware control. | **Planned name**. No standalone version. |
-| SCPN-QC-ANALYSIS | Observables, synchronisation, topology and result interpretation. | **Planned name**. No standalone version. |
-| SCPN-QC-LEARN | Forecasting, kernels, surrogates and quantum variational learning. | **Planned name**. No standalone version. |
-| SCPN-QC-APPS | Domain application adapters, quantum randomness, cryptography and sensing. | **Planned name**. No standalone version. |
-| SCPN-QC-BENCH | Benchmark workloads, comparison harnesses and run reproduction. | **Planned name**. No standalone version. |
-| SCPN-QC-STUDIO | Visual model, circuit, result and evidence workflows through the shared Studio platform. | **Planned name**. No standalone version. [Quantum Studio](studio_workbench.md) is available in the workbench. |
-| SCPN-QC-RESEARCH | Paper-specific models, data and experimental SCPN adapters. | **Planned name**. No standalone version. |
+| SCPN-QC-CORE | Generic Kuramoto-XY model and Hamiltonian computation, configuration and resource budgets. | **Local scaffold**. Domain implementation planned. No standalone version. |
+| SCPN-QC-AD | Automatic differentiation, transform contracts, batching and optimisation. | **Local scaffold**. Domain implementation planned. No standalone version. |
+| SCPN-QC-SIM | Classical and quantum dynamics, open systems, tensor networks and co-simulation. | **Local scaffold**. Domain implementation planned. No standalone version. |
+| SCPN-QC-COMPILER | Model and circuit frontends, intermediate representations, interchange and code generation. | **Local scaffold**. Domain implementation planned. No standalone version. |
+| SCPN-QC-QNODE | Quantum tapes, gradient execution and interfaces to numerical and machine-learning frameworks. | **Local scaffold**. Domain implementation planned. No standalone version. |
+| SCPN-QC-HAL | Provider-neutral workloads, capabilities, jobs, results and optional provider adapters. | **Local scaffold**. Domain implementation planned. No standalone version. |
+| SCPN-QC-MITIGATION | Methods for reducing specified noise effects and reporting their limits. | **Local scaffold**. Domain implementation planned. No standalone version. |
+| SCPN-QC-QEC | Quantum error correction and fault-tolerant resource reporting. | **Local scaffold**. Domain implementation planned. No standalone version. |
+| SCPN-QC-CONTROL | Feedback, co-design, chimera and topology-aware control. | **Local scaffold**. Domain implementation planned. No standalone version. |
+| SCPN-QC-ANALYSIS | Observables, synchronisation, topology and result interpretation. | **Local scaffold**. Domain implementation planned. No standalone version. |
+| SCPN-QC-LEARN | Forecasting, kernels, surrogates and quantum variational learning. | **Local scaffold**. Domain implementation planned. No standalone version. |
+| SCPN-QC-APPS | Domain application adapters, quantum randomness, cryptography and sensing. | **Local scaffold**. Domain implementation planned. No standalone version. |
+| SCPN-QC-BENCH | Benchmark workloads, comparison harnesses and run reproduction. | **Local scaffold**. Domain implementation planned. No standalone version. |
+| SCPN-QC-STUDIO | Visual model, circuit, result and evidence workflows through the shared Studio platform. | **Local scaffold**. Domain implementation planned. No standalone version. [Quantum Studio](studio_workbench.md) is available in the workbench. |
+| SCPN-QC-RESEARCH | Paper-specific models, data and experimental SCPN adapters. | **Local scaffold**. Domain implementation planned. No standalone version. |
 
-### Eight supporting tools
+### Nine supporting tools
 
 These sibling tools have separate acceptance criteria and consume declared
 interfaces. A witness reports the scope it evaluated and retains the inputs
@@ -83,12 +84,13 @@ needed to check that report.
 | --- | --- | --- |
 | QPU-RESULT-PACK | Capture or import raw outcomes, retain provenance and derive reviewable summaries. | **In development**. Repository foundations and scoped development surfaces exist. No standalone release version. |
 | TRANSPILE-WITNESS | Compare circuit semantics, layout and global phase against scoped verification engines. | **In development**. Source paths exercise QCEC and PyZX. The full certificate workflow has no standalone release version. |
-| NOISE-MODEL-WITNESS | Compare model predictions and replay observations for matched circuits and shot identities, with uncertainty and calibration scope. | **Planned name**. No standalone version. |
+| NOISE-MODEL-WITNESS | Compare model predictions and replay observations for matched circuits and shot identities, with uncertainty and calibration scope. | **Local scaffold**. Domain implementation planned. No standalone version. |
 | MITIGATION-WITNESS | Assess declared mitigation panels against independent known answers, uncertainty and a matching calibration window. | **In development**. Development metadata is 0.1.0.dev0. The complete witness operations and command-line release are pending. |
-| VENDOR-CLAIM-RECOMPUTER | Recompute a published benchmark claim such as quantum volume or logical error from declared definitions and original data. | **Planned name**. No standalone version. |
-| DECODER-WITNESS | Compare decoder results on released shot data with stated noise conditions, lossless adapters and uncertainty. | **Planned name**. No standalone version. |
-| GRADIENT-WITNESS | Compare software derivatives with analytic, parameter-shift and finite-difference references over declared cases. | **Planned name**. No standalone version. |
-| CONFORMANCE-WITNESS | Check specific interchange, adapter and provenance clauses against their normative definitions and actual entry points. | **Planned name**. No standalone version. |
+| VENDOR-CLAIM-RECOMPUTER | Recompute a published benchmark claim such as quantum volume or logical error from declared definitions and original data. | **Local scaffold**. Domain implementation planned. No standalone version. |
+| DECODER-WITNESS | Compare decoder results on released shot data with stated noise conditions, lossless adapters and uncertainty. | **Local scaffold**. Domain implementation planned. No standalone version. |
+| GRADIENT-WITNESS | Compare software derivatives with analytic, parameter-shift and finite-difference references over declared cases. | **Local scaffold**. Domain implementation planned. No standalone version. |
+| CONFORMANCE-WITNESS | Check specific interchange, adapter and provenance clauses against their normative definitions and actual entry points. | **Local scaffold**. Domain implementation planned. No standalone version. |
+| QUANTIZATION-WITNESS | Independently recompute a circuit design’s transition frequency from identified physical parameters and compare it with a supplied spectrum. | **In development**. The first local analytic profile covers one lossless LC mode. Multi-mode quantization, measured spectroscopy and a standalone release are future gates. |
 
 The workbench already ships an [offline verifier for named hardware result
 packs](hardware_result_packs.md). That existing interface has its own documented
@@ -115,6 +117,54 @@ VENDOR-CLAIM-RECOMPUTER checks a published claim against its declared protocol.
    conclusions and authority to operate require their own evidence.
 
 ![A model and compiled circuit branch to simulator or classical reference and to a separately authorised device. Both routes retain provenance in a result pack before a scoped witness and independent review.](assets/quantum_evidence_flow.svg)
+
+## From device specification to an as-built quantum device
+
+A device designer starts with a target transition, coupling, loss or timing budget.
+The intended system follows this requirement through design, fabrication, commissioning,
+experiment and independent comparison. A superconducting LC resonator is the first
+bounded reference. Its ideal transition is `1 / (2π√(LC))` in Hz. A claim in rad/s
+requires conversion before comparison. The exact design bytes, mode assignment and
+units travel with both the candidate and the independent result.
+
+![Device lifecycle from system requirements through design, fabrication and calibration to a held-out prediction and an independently reviewed result.](assets/quantum_device_lifecycle.svg)
+
+| Stage | Accountable producers and consumers | Evidence needed to join the stages |
+| --- | --- | --- |
+| Requirements and chip layout | Device architect, CIRCUIT-CORE, TECHNOLOGY and PHYSICAL | Identified design revision, material stack and allowed process, ports, coordinates, operating range and data rights. |
+| Electromagnetic extraction and quantization | CIRCUIT-FIELDS and DEVICES supply extracted parameters. Quantum SIM builds the candidate. QUANTIZATION-WITNESS checks its spectrum independently. | Mode and port map, solver and mesh convergence, physical units, basis and truncation. Check a known mode and its degeneracy conventions. |
+| Fabrication, assembly and commissioning | CIRCUIT-MANUFACTURING, ASSEMBLY, LAB and the authorized facility | Design-to-die/package/cooldown identity, rework history, instrument and channel map, certificate and calibration validity. Restricted process data stays with its custodian. |
+| Compilation and execution | COMPILER, CONTROL and HAL | Bind program, target, pulse limits, calibration epoch and operator budget. The operator owns admission, cancellation and retries. |
+| Measurement and independent interpretation | HAL, QPU-RESULT-PACK, ANALYSIS, witnesses and Studio | Preserve raw counts, register order, actual shots and calibration. Report discrepancies, uncertainty, missing suppliers and reproducible withdrawal. |
+| Prediction and proposed redesign | LEARN, BENCH, CONTROL and device designers | Freeze a forecast or abstention before the target measurement. A proposed experiment or revision returns to its owning approval path. |
+
+![Concept illustration of a superconducting resonator and two ways to obtain its transition frequency.](assets/quantum_quantization_witness.png)
+
+The CIRCUIT collaboration starts with read-only design artifacts. The first
+bilateral gate requires a redistributable design, an independently readable field
+export and two readers that agree on mode identity, units and a known reference.
+Foundry release, commissioning records and spectroscopy each need their own
+qualified source. Future modality profiles need their own physical conventions:
+optical modes and loss for photonics, motion and drive frames for ions and atoms,
+and voltage-to-energy calibration for semiconductor spin devices.
+
+### What a quantum world model must predict
+
+The first observable is the probability that the measured output parity differs
+from the prepared parity for a specified four-qubit IQM layout, circuit depth and
+initial sector. One calibration epoch is one evaluation unit. The following
+historical comparison used 12 epochs, 24 jobs and 589,824 main-arm shots. At each
+of the 11 eligible epochs both predictors used only earlier counts for the same
+depth and sector. One used the last epoch, the other pooled the available past.
+
+![Rolling historical binomial log loss in nats per shot for two simple predictors over eleven calibration epochs.](assets/quantum_epoch_prediction.svg)
+
+Lower log loss is better. Mean loss across the 11 evaluation epochs was **0.670916**
+for the preceding-epoch predictor and **0.668939** for pooled history. The curves
+describe a retrospective baseline on this campaign. An independently timestamped
+forecast, unopened observations, uncertainty and equal measurement cost are the
+next test of a learned model. Transfer to another layout needs a separately held-out
+layout. [Calibration-epoch protocol](campaigns/iqm_dla_window_variability_epoch_amendment_2026-09-04.md)
 
 ## Contracts across groups
 
@@ -197,7 +247,7 @@ acceptance contracts. The stable workbench decision gates component extraction.
 
 ![Transition gates. The workbench track runs from maintained releases through reviewed ownership and a stable baseline to individually approved component releases. Supporting tool qualification runs in parallel with its own supplier and recovery gates.](assets/quantum_development_gates.svg)
 
-The 10.0.0 transition is a planned milestone. Continue using the current
+The 10.0.0 transition is a planned Workbench milestone. Continue using the current
 [installation](installation.md) and [API](api.md) instructions. The workbench's
 current licence is AGPL-3.0-or-later, with a commercial licence route. See
 the [licensing FAQ](licensing_faq.md).

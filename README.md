@@ -1,6 +1,6 @@
 # scpn-quantum-control
 
-![header](figures/header.png)
+![Four-qubit experiment with separate simulation, hardware and evidence paths.](docs/assets/repo_header.png)
 
 [![CI](https://github.com/anulum/scpn-quantum-control/actions/workflows/ci.yml/badge.svg)](https://github.com/anulum/scpn-quantum-control/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/anulum/scpn-quantum-control/branch/main/graph/badge.svg)](https://codecov.io/gh/anulum/scpn-quantum-control)
@@ -73,7 +73,7 @@ than implied coverage.
 
 SCPN-QUANTUM-CONTROL remains the permanent public development workbench.
 The planned **10.0.0 architecture transition** names **16 focused components
-and eight supporting tools**, 24 responsibilities in total. The components
+and nine supporting tools**, 25 responsibilities in total. The components
 are planned extractions; the tools are under development or at the design
 stage. This map does not announce independent releases or require migration.
 The current workbench remains at source version **1.3.0**, beta.
