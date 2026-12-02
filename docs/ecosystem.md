@@ -170,6 +170,12 @@ forecast, unopened observations, uncertainty and equal measurement cost are the
 next test of a learned model. Transfer to another layout needs a separately held-out
 layout. [Calibration-epoch protocol](campaigns/iqm_dla_window_variability_epoch_amendment_2026-09-04.md)
 
+Reproduce the historical result from this repository with
+`python scripts/replay_garnet_parity_forecasts.py` in the standard sibling checkout.
+ANALYSIS verifies the original counts, calibration snapshots and submission journals.
+LEARN receives only prior counts and target identifiers. BENCH checks the four-cell
+forecasts and reports paired losses, coverage and sensitivity to individual epochs.
+
 A second local forecast follows a different observable across entire cooldowns.
 SIM supplies the planned line occupation at the qubit frequency. LEARN freezes
 the excited-outcome probabilities before acquisition. BENCH scores the learned
