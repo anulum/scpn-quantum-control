@@ -12,10 +12,12 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import time
+import platform
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from importlib.resources import files
 from pathlib import Path
+from time import perf_counter_ns
 from typing import Any, TypeAlias
 
 import numpy as np
@@ -229,51 +231,71 @@ def run_real_data_sync_forecast_benchmark(
     min_improvement_fraction: float = 0.10,
 ) -> SynchronisationForecastBenchmarkResult:
     """Run train-window calibration and held-out synchronisation forecasting."""
+    return _run_forecast(
+        load_hardware_kuramoto_4osc_trace if dataset is None else dataset,
+        min_improvement_fraction,
+    )
+
+
+def _run_forecast(
+    source: SynchronisationForecastDataset | Callable[[], SynchronisationForecastDataset],
+    min_improvement_fraction: float,
+) -> SynchronisationForecastBenchmarkResult:
     if min_improvement_fraction < 0.0 or not np.isfinite(min_improvement_fraction):
         raise ValueError("min_improvement_fraction must be finite and non-negative")
-    case = _validate_dataset(dataset or load_hardware_kuramoto_4osc_trace())
+    start = perf_counter_ns()
+    if callable(source):
+        case = source()
+        acquired = perf_counter_ns()
+    else:
+        case = source
+        acquired = start
+    case = _validate_dataset(case)
+    validated = perf_counter_ns()
     observed = case.observed_order_parameter
     baseline_values, baseline_backend = _baseline_values(case)
 
-    start = time.perf_counter()
+    resolved = perf_counter_ns()
     baseline_train_mse, baseline_holdout_mse, baseline_holdout_mae = _split_metrics(
         observed,
         baseline_values,
         case.train_size,
     )
-    baseline_elapsed_ms = (time.perf_counter() - start) * 1000.0
-    baseline = ForecastModelRun(
-        name="physical_baseline",
-        backend=baseline_backend,
-        predictions=baseline_values,
-        elapsed_ms=baseline_elapsed_ms,
-        train_mse=baseline_train_mse,
-        holdout_mse=baseline_holdout_mse,
-        holdout_mae=baseline_holdout_mae,
-        metadata={"uses_training_observations": False},
-    )
-
-    start = time.perf_counter()
+    baseline_scored = perf_counter_ns()
     scale, offset = _fit_train_window_affine(
         baseline_values[: case.train_size],
         observed[: case.train_size],
     )
+    fitted = perf_counter_ns()
     calibrated_values = np.clip(scale * baseline_values + offset, 0.0, 1.0)
+    predicted = perf_counter_ns()
     calibrated_train_mse, calibrated_holdout_mse, calibrated_holdout_mae = _split_metrics(
         observed,
         calibrated_values,
         case.train_size,
     )
-    calibrated_elapsed_ms = (time.perf_counter() - start) * 1000.0
+    scored = perf_counter_ns()
+    baseline = ForecastModelRun(
+        name="physical_baseline",
+        backend=baseline_backend,
+        predictions=baseline_values,
+        elapsed_ms=(baseline_scored - resolved) / 1_000_000,
+        train_mse=baseline_train_mse,
+        holdout_mse=baseline_holdout_mse,
+        holdout_mae=baseline_holdout_mae,
+        metadata={"uses_training_observations": False, "elapsed_scope": "baseline_score"},
+    )
+
     calibrated = ForecastModelRun(
         name="train_window_affine_sync_calibration",
         backend="numpy.linalg.lstsq",
         predictions=calibrated_values,
-        elapsed_ms=calibrated_elapsed_ms,
+        elapsed_ms=(scored - baseline_scored) / 1_000_000,
         train_mse=calibrated_train_mse,
         holdout_mse=calibrated_holdout_mse,
         holdout_mae=calibrated_holdout_mae,
         metadata={
+            "elapsed_scope": "fit_predict_calibrated_score",
             "scale": scale,
             "offset": offset,
             "uses_training_observations": True,
@@ -297,6 +319,30 @@ def run_real_data_sync_forecast_benchmark(
         passes=passes,
         summary=summary,
         provenance={
+            "timing": {
+                "version": 1,
+                "clock": "perf_counter_ns",
+                "host_system": platform.system(),
+                "host_machine": platform.machine(),
+                "dataset_mode": "loaded_in_call" if callable(source) else "supplied",
+                "baseline_mode": (
+                    "implicit_solver" if case.baseline_order_parameter is None else "precomputed"
+                ),
+                "phases_ns": {
+                    "acquire": acquired - start,
+                    "validate": validated - acquired,
+                    "resolve_baseline": resolved - validated,
+                    "baseline_score": baseline_scored - resolved,
+                    "fit": fitted - baseline_scored,
+                    "predict": predicted - fitted,
+                    "calibrated_score": scored - predicted,
+                },
+                "totals_ns": {
+                    "baseline": baseline_scored - start,
+                    "calibrated": (resolved - start) + (scored - baseline_scored),
+                    "paired": scored - start,
+                },
+            },
             "fit_window": [0, case.train_size],
             "holdout_window": [case.train_size, int(case.times.size)],
             "metric": "mean squared error on Kuramoto order parameter R(t)",
@@ -310,16 +356,12 @@ def run_real_data_sync_forecast_suite(
     min_improvement_fraction: float = 0.10,
 ) -> list[SynchronisationForecastBenchmarkResult]:
     """Run the real-data synchronisation forecasting benchmark suite."""
-    datasets = [load_hardware_kuramoto_4osc_trace()]
-    if include_topology_replay:
-        datasets.append(load_ieee5bus_sync_forecast_case())
-    return [
-        run_real_data_sync_forecast_benchmark(
-            dataset,
-            min_improvement_fraction=min_improvement_fraction,
-        )
-        for dataset in datasets
+    results = [
+        run_real_data_sync_forecast_benchmark(min_improvement_fraction=min_improvement_fraction)
     ]
+    if include_topology_replay:
+        results.append(_run_forecast(load_ieee5bus_sync_forecast_case, min_improvement_fraction))
+    return results
 
 
 @dataclass(frozen=True)

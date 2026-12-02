@@ -62,6 +62,39 @@ $$
      {\mathrm{MSE}_\mathrm{base}} \ge 0.10.
 $$
 
+## Timing the comparison
+
+Each result exposes version 1 of `provenance["timing"]`. Both the Python
+suite and the CLI time preparation of each case inside its benchmark.
+The monotonic performance clock reports integer nanoseconds. The host OS
+and machine architecture are recorded in the timing object. The model
+records identify the baseline and calibration backends.
+
+| Field in `phases_ns` | Work inside the interval |
+|---|---|
+| `acquire` | In `loaded_in_call` mode, the full dataset loader including its own validation. For IEEE 5-bus this includes constructing both reference trajectories. In `supplied` mode, preparation happened outside the call and the recorded cost is zero. |
+| `validate` | The benchmark checks the dataset at its input boundary. |
+| `resolve_baseline` | Read a precomputed baseline or run the implicit trajectory solver. `baseline_mode` identifies which occurred. |
+| `baseline_score` | Score the physical prediction on the training and held-out observations. |
+| `fit` | Fit the affine parameters on the training window. |
+| `predict` | Apply the fitted parameters and clip the forecast to the physical interval. |
+| `calibrated_score` | Score the calibrated prediction on both windows. |
+
+For `totals_ns`, the shared cost is `acquire + validate + resolve_baseline`.
+The baseline total adds its score to the shared cost. The calibrated total
+adds fit, prediction and its own score to the same shared cost. The paired
+total is the sum of all seven phases and counts the shared work once.
+Timing ends after scoring, before pass/fail evaluation, report construction,
+JSON encoding, or process I/O. Interpreter startup and historical QPU
+execution fall outside this clock.
+
+Older readers can still use each model's `elapsed_ms`. Its scope appears
+in `metadata.elapsed_scope`. The baseline field covers scoring alone.
+The calibrated field covers fit, prediction and calibrated scoring. For
+a runtime comparison use the named totals with matching input and
+preparation modes, backend and host. Report first-call and repeat-call
+measurements separately.
+
 ## Data Sources
 
 | Dataset | Source kind | Target trace | Physical baseline |

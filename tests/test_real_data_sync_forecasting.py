@@ -13,12 +13,15 @@ import hashlib
 import json
 import subprocess
 import sys
+from dataclasses import replace
 from importlib.resources import files
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
 
+import scpn_quantum_control.forecasting.real_data_sync as forecast
 from scpn_quantum_control.forecasting import (
     ForecastModelRun,
     SynchronisationForecastBenchmarkResult,
@@ -138,6 +141,10 @@ def test_suite_runs_hardware_and_topology_cases() -> None:
     ]
     assert all(result.passes for result in suite)
     assert all(result.as_dict()["passes"] for result in suite)
+    for result in suite:
+        timing = result.as_dict()["provenance"]["timing"]
+        assert timing["dataset_mode"] == "loaded_in_call"
+        assert timing["totals_ns"]["paired"] == sum(timing["phases_ns"].values())
 
 
 def test_result_serialisation_contains_plain_json_values() -> None:
@@ -219,3 +226,60 @@ def test_cli_hardware_only_outputs_json() -> None:
     assert payload["suite"] == "real_data_sync_forecasting"
     assert payload["passes"] is True
     assert payload["results"][0]["dataset"]["source_kind"] == "qpu_hardware_measurement"
+
+
+@pytest.mark.parametrize("mode", ["loaded", "supplied", "implicit"])
+def test_public_timing_charges_real_operations_once(
+    mode: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dataset = load_hardware_kuramoto_4osc_trace()
+    if mode == "implicit":
+        dataset = replace(dataset, baseline_order_parameter=None)
+    ticks = 0
+
+    def charge(owner: Any, name: str, *costs: int) -> None:
+        operation = getattr(owner, name)
+        charges = iter(costs)
+
+        def measured(*args: Any, **kwargs: Any) -> Any:
+            nonlocal ticks
+            value = operation(*args, **kwargs)
+            ticks += next(charges)
+            return value
+
+        monkeypatch.setattr(owner, name, measured)
+
+    monkeypatch.setattr(forecast, "perf_counter_ns", lambda: ticks)
+    charge(forecast, "load_hardware_kuramoto_4osc_trace", 101)
+    # Loader validation is inside acquisition. Benchmark validation is separate.
+    charge(forecast, "_validate_dataset", 2, 2)
+    charge(forecast, "_baseline_values", 3)
+    charge(forecast, "_integrate_kuramoto_r", 103)
+    charge(forecast, "_split_metrics", 5, 17)
+    charge(forecast, "_fit_train_window_affine", 7)
+    charge(np, "clip", 11)
+    result = run_real_data_sync_forecast_benchmark(None if mode == "loaded" else dataset)
+    timing = result.as_dict()["provenance"]["timing"]
+    acquisition = 103 if mode == "loaded" else 0
+    baseline_cost = 106 if mode == "implicit" else 3
+    shared = acquisition + 2 + baseline_cost
+    assert timing["dataset_mode"] == ("loaded_in_call" if mode == "loaded" else "supplied")
+    assert timing["baseline_mode"] == ("implicit_solver" if mode == "implicit" else "precomputed")
+    assert timing["phases_ns"] == {
+        "acquire": acquisition,
+        "validate": 2,
+        "resolve_baseline": baseline_cost,
+        "baseline_score": 5,
+        "fit": 7,
+        "predict": 11,
+        "calibrated_score": 17,
+    }
+    assert timing["totals_ns"] == {
+        "baseline": shared + 5,
+        "calibrated": shared + 35,
+        "paired": ticks,
+    }
+    assert ticks == shared + 40
+    assert result.baseline.elapsed_ms == 5 / 1_000_000
+    assert result.calibrated.elapsed_ms == 35 / 1_000_000
+    assert result.dataset.provenance == dataset.provenance
