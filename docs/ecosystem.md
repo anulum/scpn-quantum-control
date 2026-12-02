@@ -191,6 +191,10 @@ The lagged-readout model produced mean log loss 0.672317 versus 0.668939 for poo
 
 ![Paired historical log loss. Epoch 4 contributes the largest increase. The lower panel expands epochs 5 through 12.](assets/garnet_lag_readout_loss.svg)
 
+The original count files also have dated local custody evidence. Each of the eleven scored forecasts had a complete training history by its cutoff, covering 66 earlier source–target pairs. Both the counts and the preceding calibration qualify across all 44 scored cells and 540,672 shots. The narrowest documented margin was 1 h 51 min, between custody of epoch 6 counts and the epoch 7 cutoff. Replaying those eleven pooled forecasts reproduced every registered prediction byte and mean log loss 0.668939. Forecast issuance remains a historical reconstruction.
+
+![Hours between documented custody of each previous count file and its first eligible forecast cutoff. The minimum is 1.85 hours for source epoch 6.](assets/garnet_count_custody_margin.svg)
+
 A second local forecast follows a different observable across entire cooldowns.
 SIM supplies the planned line occupation at the qubit frequency. LEARN freezes
 the excited-outcome probabilities before acquisition. BENCH scores the learned
