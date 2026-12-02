@@ -176,6 +176,13 @@ ANALYSIS verifies the original counts, calibration snapshots and submission jour
 LEARN receives only prior counts and target identifiers. BENCH checks the four-cell
 forecasts and reports paired losses, coverage and sensitivity to individual epochs.
 
+Use `--mixed` on the same command to compare a four-cell binomial model with both
+baselines. Its 90% predictive intervals cover 42 of the 44 observed fractions.
+The mean log loss was 0.668934, close to 0.668939 from pooling all prior epochs.
+The paired difference changes sign when individual epochs are omitted.
+
+![Four depth and sector panels show observed fractions, predictive means and 90% intervals for eleven archived Garnet epochs. Two depth-eight observations exceed their upper limits.](assets/garnet_parity_predictive_intervals.svg)
+
 A second local forecast follows a different observable across entire cooldowns.
 SIM supplies the planned line occupation at the qubit frequency. LEARN freezes
 the excited-outcome probabilities before acquisition. BENCH scores the learned
