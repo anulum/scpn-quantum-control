@@ -22,6 +22,9 @@ from scpn_quantum_control.phase.pulse_shaping import HypergeometricPulse, ICIPul
 PulseFeasibilityStatus = Literal["ready", "blocked", "manual_review", "unknown"]
 PulseLimitsSource = Literal["design", "provider_metadata"]
 
+S3_PULSE_FAMILY = "hypergeometric_trotter_step"
+S3_READY_REASON = "provider metadata satisfies S3 pulse schedule requirements"
+
 PULSE_DESIGN_CLAIM_BOUNDARY = (
     "design feasibility only: timing grid, amplitude, slew and connectivity were "
     "checked against the declared limits; this is not a device-executable or "
@@ -241,7 +244,7 @@ def _assess_pulse_summary(
         status = "blocked"
     else:
         status = "ready"
-        reasons.append("provider metadata satisfies S3 pulse schedule requirements")
+        reasons.append(S3_READY_REASON)
     return PulseFeasibilityDecision(
         provider=provider,
         status=status,

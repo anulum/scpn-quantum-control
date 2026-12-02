@@ -211,7 +211,12 @@ scpn-bench s3-hardware-dossiers
 
 These dossiers document the promoted ansatz and pulse follow-up routes, QPU
 budget state, prerequisites, falsification boundaries, and reproducibility
-artefacts. They do not authorise execution.
+artefacts. The importer checks each recorded target against the report’s no-submit
+and no-session flags, shared schedule family, sample counts, and timing in
+microseconds. A stored `ready` label records a historical metadata assessment.
+Regenerate the probe with current provider limits to assess feasibility again.
+If either input fails validation, both previously exported files keep their
+original bytes.
 
 ## S6 Quantum-Kuramoto Package Boundary
 

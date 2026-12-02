@@ -20,6 +20,7 @@ from typing import Any
 
 from scpn_quantum_control.bridge.knm_hamiltonian import build_knm_paper27
 from scpn_quantum_control.hardware.pulse_feasibility import (
+    S3_PULSE_FAMILY,
     assess_pulse_provider_fleet,
     pulse_snapshot_from_metadata,
 )
@@ -129,7 +130,7 @@ def main() -> int:
         "script": "scripts/probe_s3_pulse_feasibility.py",
         "hardware_submission": False,
         "provider_session_opened": False,
-        "schedule_family": "hypergeometric_trotter_step",
+        "schedule_family": S3_PULSE_FAMILY,
         "decisions": [decision.to_dict() for decision in decisions],
         "claim_boundary": (
             "This is a metadata-only feasibility probe. It does not calibrate pulses, "
