@@ -183,9 +183,13 @@ The paired difference changes sign when individual epochs are omitted.
 
 ![Four depth and sector panels show observed fractions, predictive means and 90% intervals for eleven archived Garnet epochs. Two depth-eight observations exceed their upper limits.](assets/garnet_parity_predictive_intervals.svg)
 
-Each Garnet snapshot covers 20 qubits. The frozen four-qubit layout uses three CZ fidelities and four mean readout errors. For every scored epoch, archival receipts establish that all seven measurements from the immediately preceding epoch were available by the forecast cutoff. The target epoch's seven measurements have later receipts. Provider publication and effective times are unknown. The count-only benchmark remains the reference while the predictive value of prior calibration is assessed.
+Each Garnet snapshot covers 20 qubits. The frozen four-qubit layout uses three CZ fidelities and four mean readout errors. For every scored epoch, archival receipts establish that all seven measurements from the immediately preceding epoch were available by the forecast cutoff. The target epoch's seven measurements have later receipts. Provider publication and effective times are unknown. A chronological replay tested the prior calibration’s mean readout error as a predictor.
 
 ![Historical availability matrix. Epoch 1 supplies warm-up. All earlier source epochs are available by each later target cutoff, and no target-epoch snapshot has a qualifying receipt.](assets/garnet_calibration_availability.svg)
+
+The lagged-readout model produced mean log loss 0.672317 versus 0.668939 for pooled historical counts (lower is better). The model fell back exactly to pooled counts in the first two scored epochs. Its first fitted slope, trained on two epochs, produced the largest loss increase. Each of the eleven forecasts ran in an isolated filesystem before its target label was opened for scoring. Pooled counts remain the reference. Reproduce the comparison on Linux with bubblewrap using `python scripts/replay_garnet_lag.py` from the Workbench.
+
+![Paired historical log loss. Epoch 4 contributes the largest increase. The lower panel expands epochs 5 through 12.](assets/garnet_lag_readout_loss.svg)
 
 A second local forecast follows a different observable across entire cooldowns.
 SIM supplies the planned line occupation at the qubit frequency. LEARN freezes
