@@ -18,6 +18,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from scpn_quantum_control.analysis.transverse_order import DEFAULT_AMPLITUDE_FLOOR
 from scpn_quantum_control.differentiable import GradientResult
 from scpn_quantum_control.hardware import pennylane_adapter as pl_mod
 
@@ -246,7 +247,7 @@ def test_runner_amplitude_floor_follows_shots_or_explicit_value(mock_pl: _MockQm
     del mock_pl
     K = np.eye(2, dtype=np.float64)
     omega = np.ones(2)
-    assert pl_mod.PennyLaneRunner(K, omega).amplitude_floor == pl_mod.DEFAULT_AMPLITUDE_FLOOR
+    assert pl_mod.PennyLaneRunner(K, omega).amplitude_floor == DEFAULT_AMPLITUDE_FLOOR
     sampled = pl_mod.PennyLaneRunner(K, omega, shots=200)
     assert sampled.amplitude_floor == pytest.approx(3.0 * np.sqrt(2.0 / 200))
     explicit = pl_mod.PennyLaneRunner(K, omega, shots=200, amplitude_floor=0.05)
@@ -287,6 +288,7 @@ def test_runner_run_vqe(mock_pl: _MockQml) -> None:
     result = runner.run_vqe(ansatz_depth=1, maxiter=3, seed=42)
     assert isinstance(result, pl_mod.PennyLaneResult)
     assert result.n_qubits == 2
+    assert result.order_parameter is not None
     assert 0.0 <= result.order_parameter <= 1.0
     assert result.order_parameter != 0.0
     assert any(op == "rot" for op, _payload in mock_pl.operations)
@@ -370,6 +372,7 @@ def test_vqe_order_parameter_is_measured_from_ansatz(mock_pl: _MockQml) -> None:
 
     result = runner.run_vqe(ansatz_depth=1, maxiter=1, seed=0)
 
+    assert result.order_parameter is not None
     assert np.isfinite(result.order_parameter)
     assert 0.0 <= result.order_parameter <= 1.0
     assert result.order_parameter != 0.0
@@ -399,4 +402,5 @@ def test_pipeline_knm_to_pennylane(mock_pl: _MockQml) -> None:
     assert isinstance(result.energy, float)
 
     print(f"\n  PIPELINE Knm→PennyLane (3q, mock): {dt:.1f} ms")
-    print(f"  E={result.energy:.4f}, R={result.order_parameter:.4f}")
+    order = "withheld" if result.order_parameter is None else f"{result.order_parameter:.4f}"
+    print(f"  E={result.energy:.4f}, R={order}")

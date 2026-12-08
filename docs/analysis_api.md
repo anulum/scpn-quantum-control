@@ -400,17 +400,31 @@ from scpn_quantum_control.analysis.entanglement_entropy import (
 
 **Rust acceleration:** Hamiltonian construction via `build_xy_hamiltonian_dense` (Qiskit-free).
 
-### `entanglement_spectrum` — Full Entanglement Spectrum
+### `entanglement_spectrum` — Entanglement Spectrum and Entropy Scaling
 
-Computes the full entanglement spectrum (all Schmidt coefficients) and estimates the
-CFT central charge from the entropy scaling.
+Takes the exact Kuramoto-XY ground state, traces out the second half of the chain over the
+physical qubits (qubit `q` is bit `q`, little-endian), and reports the eigenvalues of the
+reduced density matrix ρ_A (the entanglement spectrum, the squares of the Schmidt
+amplitudes), the half-chain entropy in bits, and the entropy against subsystem size.
 
 ```python
 from scpn_quantum_control.analysis.entanglement_spectrum import (
-    entanglement_spectrum,
-    cft_central_charge,
+    entanglement_entropy_half_chain,
+    entanglement_spectrum_half_chain,
+    entropy_vs_subsystem_size,
+    fit_cft_central_charge,
+    entanglement_analysis,
+    entropy_vs_coupling_scan,
 )
 ```
+
+`fit_cft_central_charge(sizes, entropies, n_total, *, entropy_unit="nats")` fits
+S(l) = (c/3) ln((n/π) sin(πl/n)) + const. Entropies in bits need `entropy_unit="bits"`;
+`entanglement_analysis` and `entropy_vs_coupling_scan` pass it, since their entropies are in
+bits. The fit returns `None` when fewer than three sizes are given or the sizes give fewer
+than two distinct chord lengths, and `entropy_vs_coupling_scan` keeps `None` in
+`cft_central_charge` instead of zero. The fit is a finite-size diagnostic, not a
+determination of a universality class.
 
 ### `pairing_correlator` — Richardson Pairing $\langle S^+_i S^-_j\rangle$
 
@@ -604,8 +618,15 @@ structure, or IIT composition/exclusion calculation.
 from scpn_quantum_control.analysis.quantum_phi import (
     compute_quantum_phi,
     PhiResult,
+    partial_trace,
 )
 ```
+
+`partial_trace(rho, keep, n_qubits)` keeps the listed physical qubits (qubit `q` is bit `q`
+of the basis index, little-endian) and returns the reduced matrix little-endian over `keep` in
+the given order, so `keep=[0, 2]` and `keep=[2, 0]` differ by the swap of the two retained
+qubits. Repeated, out-of-range, boolean or non-integer entries, a wrong shape and non-finite
+values are refused.
 
 `IntegratedInformationPhi` is the dashboard-facing wrapper. When supplied with
 `coupling_matrix` and `natural_frequencies`, it fails closed unless

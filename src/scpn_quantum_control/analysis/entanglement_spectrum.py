@@ -111,7 +111,8 @@ def fit_cft_central_charge(
     (Calabrese & Cardy 2004). The logarithm is natural, so entropies given in bits
     (``entropy_unit="bits"``) are converted to nats before the fit. The chord coordinate
     is the periodic-chain one; the fit is a finite-size diagnostic, not a determination of a
-    universality class.
+    universality class. Fewer than three sizes, or sizes that give fewer than two distinct chord
+    lengths, return ``None``.
     """
     if entropy_unit not in ("bits", "nats"):
         raise ValueError('entropy_unit must be "bits" or "nats"')
@@ -135,6 +136,9 @@ def fit_cft_central_charge(
     # Chord length: x(l) = (n/π) sin(πl/n)
     x = (n_total / np.pi) * np.sin(np.pi * sizes / n_total)
     log_x = np.log(x)
+    if float(np.ptp(log_x)) <= 1e-12:
+        # Repeated sizes or mirrored sizes l and n - l give one chord length: the slope is undefined.
+        return None
 
     # Linear fit: S = (c/3) × log(x) + const
     A = np.vstack([log_x, np.ones_like(log_x)]).T

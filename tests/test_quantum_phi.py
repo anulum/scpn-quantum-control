@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 import numpy as np
 import pytest
 from qiskit.quantum_info import DensityMatrix, random_density_matrix
@@ -169,6 +171,13 @@ class TestPartialTracePhysicalQubits:
         """Repeated or out-of-range qubits, bad counts and bad shapes are refused."""
         with pytest.raises(ValueError, match=message):
             partial_trace(np.eye(rho_dim, dtype=np.complex128) / rho_dim, keep, n)
+
+    @pytest.mark.parametrize("keep", [[True], [0.9], ["0"]])
+    def test_rejects_non_integer_or_boolean_keep(self, keep: list[object]) -> None:
+        """Retained qubits are integer indices; booleans, floats and strings are refused."""
+        rho = np.eye(4, dtype=np.complex128) / 4
+        with pytest.raises(ValueError, match="integer qubit indices"):
+            partial_trace(rho, cast("list[int]", keep), 2)
 
     def test_rejects_non_finite_rho(self) -> None:
         """A non-finite density matrix is refused."""

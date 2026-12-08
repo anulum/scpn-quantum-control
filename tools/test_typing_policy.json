@@ -872,6 +872,7 @@
         "tests/test_translation_symmetry.py",
         "tests/test_translation_symmetry_branches.py",
         "tests/test_translation_symmetry_contracts.py",
+        "tests/test_transverse_order.py",
         "tests/test_trotter_error.py",
         "tests/test_trotter_upde.py",
         "tests/test_universality.py",

@@ -10,12 +10,14 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
     single-qubit cut selected physical qubit 2: a Bell pair on q0–q1 gave 0 bits of entanglement instead of 1, its
     mirror on q1–q2 gave 1 instead of 0, and `keep=[0, 2]` equalled `keep=[2, 0]`.
   - `keep` now names physical qubits, and the reduced matrix is little-endian over `keep` in the given order.
-    Repeated or out-of-range qubits, wrong shapes and non-finite values are refused. Mutual information, the
-    entanglement entropy and spectrum, the topological observer and the SSGF costs inherit the correction.
+    Repeated, out-of-range, boolean or non-integer qubits, wrong shapes and non-finite values are refused.
+    Mutual information, the entanglement entropy and spectrum, the topological observer and the SSGF costs
+    inherit the correction.
   - The central-charge fit used natural logarithms on entropies in bits, which inflated `c` by `1/ln 2`
     (an exact `c = 1` curve gave 1.4427). `fit_cft_central_charge` takes `entropy_unit` (`"nats"` by default,
-    `"bits"` converted) and its callers declare bits. An unavailable fit stays `None` in
-    `entropy_vs_coupling_scan` instead of becoming 0.
+    `"bits"` converted) and its callers declare bits. Sizes that give fewer than two distinct chord lengths
+    (repeated sizes, or `l` with `n - l`) return `None`. An unavailable fit stays `None` in
+    `entropy_vs_coupling_scan` instead of becoming 0, so its return type is `dict[str, list[float | None]]`.
 
 - Fixed: a quantum state with no local transverse coherence was scored as perfectly synchronised.
   - The synchronisation order of `entanglement_percolation`, `critical_concordance`, `lindblad_ness`,
@@ -32,9 +34,22 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
     (`crossing`, `already_above_at_entry`, `no_crossing`, `indeterminate`). The phase-order derivative probe
     of `critical_concordance` gives a coupling only on a fully supported, non-flat scan with one steepest
     point; a flat scan no longer selects its first point.
-  - Migration: phase-order fields are now `float | None` (scalars) or NaN-bearing arrays with a support mask;
-    new fields carry the vector order. `noise_resilience` is `None` when no row has both phase orders. The
-    PennyLane runner sets its amplitude floor from the shot count unless one is given.
+  - Scan onsets refuse a supported row whose value is not finite, and the derivative probe's tie tolerance is
+    relative to the peak, so a resolved single peak below one is selected rather than read as a tie.
+  - Migration (breaking for typed callers; the reason for 1.4.0):
+    - `ConcordanceResult`: the phase-order derivative coupling may be `None`, with a reason field; new support
+      mask and vector-order array.
+    - `PercolationScanResult` and `AnisotropyScanResult`: `R_values` is NaN where unsupported; new
+      `R_supported` and `vector_order_values`; the percolation scan reports `k_sync_status`.
+    - `NESSResult`: `R_ness`, `R_ideal` and `gap_R` are `float | None`; new `vector_order_ness`,
+      `vector_order_ideal`, `vector_gap`. `NESSScanResult`: NaN-bearing arrays, vector arrays, and
+      `noise_resilience: float | None` (`None` when no row has both phase orders).
+    - `MpembaResult`: new `R_near_supported`, `R_far_supported`, `vector_order_near`, `vector_order_far`.
+    - `PennyLaneResult`: `order_parameter: float | None` and new `vector_order`; the runner takes
+      `amplitude_floor`, set from the shot count unless given.
+    - Removed private helpers: `entanglement_percolation._order_parameter_from_state`,
+      `critical_concordance._R_from_ground_state`, `lindblad_ness._R_from_statevector`,
+      `quantum_mpemba._R_from_density_matrix`. Use `analysis.transverse_order` instead.
 
 - The result inspector admits a 100 000-point trajectory, so the trajectory budget is met.
   - The sample ceiling rises from 65 536 to 131 072 and the import ceiling from 2 MiB to 64 MiB. The old byte

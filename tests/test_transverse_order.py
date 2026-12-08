@@ -218,6 +218,13 @@ class TestThresholdOnset:
         with pytest.raises(ValueError, match="finite"):
             threshold_onset(self.K, np.zeros(4), np.ones(4, bool), float("nan"))
 
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf")])
+    def test_rejects_non_finite_supported_value(self, bad: float) -> None:
+        """A supported row must carry a finite value; NaN never reads as below the threshold."""
+        values = np.array([bad, 0.8, 0.9, 0.9])
+        with pytest.raises(ValueError, match="supported values must be finite"):
+            threshold_onset(self.K, values, np.ones(4, bool), 0.5)
+
 
 class TestOrderedGrid:
     """Scan grids must be finite and strictly increasing."""
@@ -264,6 +271,20 @@ class TestDerivativeOnset:
         k = np.array([0.0, 1.0, 2.0])
         onset = derivative_onset(k, np.array([0.0, 1.0, 0.0]), np.ones(3, bool), 1e-6)
         assert (onset.k, onset.reason) == (None, "tied")
+
+    def test_small_single_peak_is_selected_not_tied(self) -> None:
+        """A resolved single peak far below one is selected; the tie tolerance is relative."""
+        values = 1e-14 / (1.0 + np.exp(-4.0 * (self.K - 2.0)))
+        onset = derivative_onset(self.K, values, np.ones(9, bool), 1e-18)
+        assert (onset.k, onset.reason) == (2.0, "selected")
+
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf")])
+    def test_rejects_non_finite_supported_value(self, bad: float) -> None:
+        """A supported non-finite value is refused instead of selecting the first grid point."""
+        values = np.linspace(0.0, 1.0, 9)
+        values[1] = bad
+        with pytest.raises(ValueError, match="supported values must be finite"):
+            derivative_onset(self.K, values, np.ones(9, bool), 1e-6)
 
     def test_unsupported_and_short_scans(self) -> None:
         """An unsupported row or fewer than three points give no onset."""

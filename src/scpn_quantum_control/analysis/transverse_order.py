@@ -280,7 +280,8 @@ def threshold_onset(
     Raises
     ------
     ValueError
-        If the grid is malformed, the arrays differ in length, or the threshold is not finite.
+        If the grid is malformed, the arrays differ in length, a supported value is not finite,
+        or the threshold is not finite.
 
     """
     k = require_ordered_grid(k_values)
@@ -288,6 +289,8 @@ def threshold_onset(
     s = np.asarray(supported, dtype=np.bool_)
     if v.shape != k.shape or s.shape != k.shape:
         raise ValueError("values and support must match the scan grid")
+    if not bool(np.all(np.isfinite(v[s]))):
+        raise ValueError("supported values must be finite")
     if not np.isfinite(float(threshold)):
         raise ValueError("threshold must be finite")
     for idx in range(k.size):
@@ -353,7 +356,8 @@ def derivative_onset(
     Raises
     ------
     ValueError
-        If the grid is malformed, the arrays differ in length, or the floor is not positive.
+        If the grid is malformed, the arrays differ in length, a supported value is not finite,
+        or the floor is not positive.
 
     """
     k = require_ordered_grid(k_values)
@@ -361,6 +365,8 @@ def derivative_onset(
     s = np.asarray(supported, dtype=np.bool_)
     if v.shape != k.shape or s.shape != k.shape:
         raise ValueError("values and support must match the scan grid")
+    if not bool(np.all(np.isfinite(v[s]))):
+        raise ValueError("supported values must be finite")
     floor = float(resolution_floor)
     if not np.isfinite(floor) or floor <= 0.0:
         raise ValueError("resolution_floor must be a positive finite number")
@@ -372,7 +378,8 @@ def derivative_onset(
     peak = float(np.max(slope))
     if peak <= floor:
         return DerivativeOnset(k=None, reason="flat")
-    if int(np.sum(slope >= peak - 1e-12 * max(1.0, peak))) > 1:
+    # A relative tie tolerance stays positive for every peak above a positive floor.
+    if int(np.sum(slope >= peak * (1.0 - 1e-12))) > 1:
         return DerivativeOnset(k=None, reason="tied")
     return DerivativeOnset(k=float(k[int(np.argmax(slope))]), reason="selected")
 

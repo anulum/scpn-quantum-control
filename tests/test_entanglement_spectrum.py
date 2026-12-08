@@ -217,6 +217,11 @@ class TestCentralChargeUnits:
                 self.SIZES, self._exact_curve_nats(), self.N_TOTAL, entropy_unit="dits"
             )
 
+    def test_one_chord_length_gives_no_fit(self) -> None:
+        """Repeated or mirrored sizes (l and n - l) give one chord length, so no slope exists."""
+        sizes = np.array([2.0, 8.0, 2.0])
+        assert fit_cft_central_charge(sizes, np.array([0.3, 0.3, 0.3]), self.N_TOTAL) is None
+
     def test_scan_keeps_an_unavailable_fit_absent(self) -> None:
         """With fewer than three subsystem sizes no fit exists, and the scan records None, not 0."""
         result = entropy_vs_coupling_scan(OMEGA_N_16[:4], k_base_values=np.array([0.5, 1.0]))

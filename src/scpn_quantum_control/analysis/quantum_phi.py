@@ -122,12 +122,15 @@ def partial_trace(
     Raises
     ------
     ValueError
-        If ``n_qubits`` is not positive, ``keep`` repeats a qubit or names one outside
-        ``0 .. n_qubits - 1``, ``rho`` has the wrong shape, or it contains a non-finite value.
+        If ``n_qubits`` is not positive, ``keep`` holds a non-integer or boolean entry, repeats a
+        qubit or names one outside ``0 .. n_qubits - 1``, ``rho`` has the wrong shape, or it
+        contains a non-finite value.
 
     """
     if isinstance(n_qubits, bool) or not isinstance(n_qubits, int) or n_qubits < 1:
         raise ValueError("n_qubits must be a positive integer")
+    if any(isinstance(q, bool) or not isinstance(q, (int, np.integer)) for q in keep):
+        raise ValueError("keep must list integer qubit indices")
     kept = [int(q) for q in keep]
     if len(set(kept)) != len(kept) or any(q < 0 or q >= n_qubits for q in kept):
         raise ValueError("keep must list distinct qubits in 0 .. n_qubits - 1")
