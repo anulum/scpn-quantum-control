@@ -1,8 +1,8 @@
 {
  "schema": "tracked_file_size_ceiling_v1",
  "threshold_bytes": 1048576,
- "total_files": 18,
- "total_mebibytes": 51,
+ "total_files": 20,
+ "total_mebibytes": 56,
  "files": {
   "data/iqm_layout_transfer_per_size/fake_counts_2026-07-26.json": 2,
   "data/iqm_layout_transfer_per_size/iqm_layout_transfer_per_size_circuits_2026-07-26.qpy": 3,
@@ -19,6 +19,8 @@
   "data/scpn_fim_hamiltonian/fim_ibm_repeated_followup_live_readiness_2026-05-05.csv": 5,
   "data/scpn_fim_hamiltonian/fim_ibm_repeated_followup_live_readiness_2026-05-05.json": 5,
   "docs/assets/anulum_logo.png": 2,
+  "docs/assets/quantum_quantization_witness.png": 2,
+  "docs/assets/repo_header.png": 3,
   "docs/assets/scpn_quantum_group_map.jpg": 2,
   "docs/assets/scpn_quantum_group_map.png": 2,
   "tests/fixtures/public_export_identity_snapshot.json": 3

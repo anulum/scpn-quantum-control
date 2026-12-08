@@ -232,6 +232,7 @@ def test_cli_hardware_only_outputs_json() -> None:
 def test_public_timing_charges_real_operations_once(
     mode: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Charge each real operation once: shared phases count towards both totals, scoring towards one."""
     dataset = load_hardware_kuramoto_4osc_trace()
     if mode == "implicit":
         dataset = replace(dataset, baseline_order_parameter=None)
@@ -287,6 +288,7 @@ def test_public_timing_charges_real_operations_once(
 
 @pytest.mark.parametrize("train_size", [1, 2])
 def test_report_identifies_offset_only_backend(train_size: int) -> None:
+    """An offset-only fit over a one- or two-point window reports the numpy.mean backend it uses."""
     dataset = load_hardware_kuramoto_4osc_trace(train_size=train_size)
     reference = np.full_like(dataset.observed_order_parameter, 0.5)
     result = run_real_data_sync_forecast_benchmark(
