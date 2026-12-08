@@ -222,7 +222,7 @@ different evidence. A successful native codec does not resolve a dependency
 advisory, establish cloud authentication or prove physical hardware operation.
 
 Three currently unpatched upstream advisories have narrowly scoped codec-CI
-dispositions reviewed on 15 and 18 November 2026 and valid through 7 December 2026: D-Wave's `diskcache` dependency
+dispositions reviewed on 15 and 18 November and 8 December 2026 and valid through 7 January 2027: D-Wave's `diskcache` dependency
 (CVE-2025-69872), and Strangeworks' `python-jose` (CVE-2026-85394) and `ecdsa`
 (CVE-2024-23342) dependencies. These fixtures read no untrusted persistent cache,
 authenticate no cloud client, verify no external JWT and perform no signing,

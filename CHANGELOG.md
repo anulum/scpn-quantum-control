@@ -17,6 +17,9 @@ and CI sharding. Breaking for some callers: Python 3.12 or newer is required, an
 as listed below. It supersedes the planned 1.3.1. Scientific and hardware claim boundaries remain tied to their
 recorded evidence.
 
+- Security: the dependency locks take the patched releases: filelock 4.3.3 in the development, CI, Julia-tier and
+  QuEra SDK locks; semver 3.2.1 in the Julia-tier and QuEra SDK locks; serde_json 1.0.157 (RUSTSEC-2026-0649, -0650
+  and -0659) in every Rust lock; and pin-project-lite 0.2.19, replacing a yanked release, in the engine lock.
 - Fixed: offset-only affine forecast fits report the `numpy.mean` backend they actually use.
 - Fixed: real-data synchronisation benchmarks account for forecast work shared between phases, and their provenance
   records each phase's duration in nanoseconds.
@@ -545,10 +548,11 @@ recorded evidence.
 
 - The three narrowly scoped provider advisory exceptions (D-Wave `diskcache`
   CVE-2025-69872; Strangeworks `python-jose` CVE-2026-85394 and `ecdsa`
-  CVE-2024-23342) were reviewed again on 10, 15 and 18 November 2026, the last
-  time independently, with the same cohort scope: still no fixed upstream release, and the codec tree
-  imports none of them. They are valid through 7 December 2026, and the
-  audit refuses them from 8 December. This is a renewal, not a repair;
+  CVE-2024-23342) were reviewed again on 10, 15 and 18 November and on
+  8 December 2026, independently on 18 November, with the same cohort
+  scope: still no fixed upstream release, and the codec tree imports
+  none of them. They are valid through 7 January 2027, and the audit refuses
+  them from 8 January 2027. This is a renewal, not a repair;
   every other finding still blocks.
 
 - The CPU framework overlay installer pins every package the base environment

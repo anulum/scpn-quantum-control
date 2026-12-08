@@ -27,7 +27,7 @@ hatchling==1.31.0
 types-defusedxml==0.7.0.20260504
 types-PyYAML==6.0.12.20260815
 # Patched transitive cache and binary-codec dependencies.
-filelock==4.2.4
+filelock==4.3.3
 msgpack==1.2.3
 # Docs
 mkdocs==1.6.1

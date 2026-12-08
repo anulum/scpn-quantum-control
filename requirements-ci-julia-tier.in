@@ -6,4 +6,4 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — Julia CI dependency input
 juliacall==0.9.35
-filelock==4.2.4
+filelock==4.3.3
