@@ -12,7 +12,40 @@ Full detailed changelog: [CHANGELOG.md](https://github.com/anulum/scpn-quantum-c
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-08
+
+### Fixed
+
+- A state with no local transverse coherence is no longer scored as perfectly
+  synchronised: the phase order is withheld where no site has a local phase, and
+  the transverse-vector order is reported for every state.
+- Reduced states are taken over the named physical qubits, little-endian, so
+  mutual information, entanglement entropy and spectrum use the right cut.
+- The central-charge fit converts entropies in bits before its fit; it no longer
+  inflates the central charge by `1/ln 2`.
+- Hardware safety: S3 pulse schedules are validated and provider limits compared
+  in seconds; plans keep exact shot counts; dossier exports validate readiness
+  and stage atomically.
+- Local jobs no longer fail on many-core hosts, and the local job service no
+  longer answers 500 when a client reads while it writes.
+
+### Added
+
+- Studio: 100 000-point trajectory admission, dated calibration snapshots with
+  their drift, measured performance budgets, chart decimation that keeps each
+  bucket's extremes, and keyboard-accessible scrolling tables.
+- Atlas: bounded queries, snapshot extraction and comparison, claim comparisons
+  under compatible assumptions, capability gaps from explicit mappings, evidence
+  lineage, and one selection shared with the Studio stages.
+- The measured four-oscillator forecast trace ships in the wheel, checked by
+  SHA-256; offline replays of the historical Garnet experiments.
+
 ### Changed
+
+- Breaking: Python 3.12 or newer is required. Phase-order fields are optional
+  (`float | None`) or NaN-bearing arrays with a support mask, and new fields
+  carry the vector order; the full migration list is in CHANGELOG.md.
+- Qiskit 2.6.2 in the runtime pins and every lock.
 
 - CI partitions the complete admitted test inventory across four workers per
   Python interpreter, shares existing ABI-matched native wheels and uses

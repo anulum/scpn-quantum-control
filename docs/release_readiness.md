@@ -334,6 +334,24 @@ Before tagging:
 12. Push the commit and wait for CI before creating a release tag. The tag
     workflow re-runs the Wheel content gate against the publication artifacts.
 
+## 1.4.0 scope
+
+The `1.4.0` minor release packages the changes recorded since `1.3.0`. Its
+corrective centre is the synchronisation order of six analysis modules and the
+PennyLane runner, the physical-qubit order of reduced states and the entropy
+unit of the central-charge fit; their result types change, so typed callers must
+handle an absent phase order. It also carries the Studio and Atlas work, the
+local-job and hardware-safety fixes, the bundled forecast trace, the offline
+Garnet replays, Program AD and compiler extensions, the Python 3.12 floor and
+the Qiskit 2.6.2 pins. The CHANGELOG names every change and the four removed
+private helpers. The release makes no new hardware, quantum-advantage or
+universality-class claim.
+
+Before tagging this version, require the complete remote CI result for the exact
+release SHA. Version carriers, source documentation, the capability snapshot and
+the Studio federation manifest must agree. Build and validate the wheel and
+sdist; the publication workflow repeats the wheel gate.
+
 ## 1.3.0 native differentiation and Studio scope
 
 The `1.3.0` minor release packages the changes recorded since `1.2.0`:

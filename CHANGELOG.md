@@ -4,6 +4,36 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-08
+
+This minor release packages everything recorded since 1.3.0. Its centre is the correction of how the synchronisation
+and entanglement estimators read quantum states: the phase order is withheld where no site has a local phase, a
+transverse-vector order is reported for every state, reduced states are taken over the named physical qubits, and
+the central-charge fit converts entropies in bits. It also carries the Studio and Atlas work (trajectory admission,
+local-job fixes, calibration snapshots and drift, Atlas snapshots, comparisons and lineage), the hardware-safety and
+forecasting fixes (S3 pulse schedules in provider seconds, exact shot budgets, dossier readiness, the bundled
+four-oscillator trace), offline Garnet replays, Program AD and compiler extensions, dependency and toolchain updates,
+and CI sharding. Breaking for some callers: Python 3.12 or newer is required, and the estimator result types change
+as listed below. It supersedes the planned 1.3.1. Scientific and hardware claim boundaries remain tied to their
+recorded evidence.
+
+- Fixed: offset-only affine forecast fits report the `numpy.mean` backend they actually use.
+- Fixed: real-data synchronisation benchmarks account for forecast work shared between phases, and their provenance
+  records each phase's duration in nanoseconds.
+- Added: the measured four-oscillator forecast trace ships in the wheel and is checked by SHA-256 when it is loaded.
+- Fixed: S3 hardware dossier exports validate the retained readiness record and stage their files atomically.
+- Fixed: hardware plans keep exact positive shot counts instead of clamping them to 1024, and keep the original
+  enforcement evidence.
+- Fixed: S3 pulse schedules are validated, provider limits are compared in seconds, and hypergeometric and ICI pulse
+  grids are checked.
+- Added: offline replays of the historical Garnet parity benchmark, its mixed-model interval coverage and the lagged
+  readout experiment, whose predictions run in a read-only bubblewrap namespace; tests cover both replay scripts,
+  which now write their records as UTF-8.
+- Documentation: maps of Garnet count custody, calibration availability by forecast epoch, the cooldown world-model
+  evaluation, the held-out IQ calibration handoff, decoder timing, the control-side frequency spacing check, the
+  cryogenic input line, device design and verification, and an updated Quantum group map. The README artwork carries
+  the house metadata set and no tool name.
+
 - Fixed: the reduced state of a subsystem was taken over the wrong qubits.
   - `analysis.quantum_phi.partial_trace` read `keep` as tensor axes, while every state in the package is
     little-endian over physical qubits (qubit `q` is bit `q` of the index). With three qubits the first

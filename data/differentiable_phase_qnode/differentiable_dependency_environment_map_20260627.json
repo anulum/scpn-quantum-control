@@ -122,11 +122,11 @@
         "data/differentiable_phase_qnode/external_validation_environment_manifest_20260616.json"
       ],
       "evidence_sha256": [
-        "02de8a01fc25158c29aeab5f55edd023727980459ad169668c5b2a29cfdb1b5e",
+        "586bdcde4ece52596067cf9587da3b21cdfc09e1258ce760b1397609cb661e20",
         "49d15fc1ce62a45129e8892f1f1f3033cabba2061f1b047b2cafb68338725433",
         "d98f0abd12f128786702bb7f5ce632c7ef9570dd9ba193252564ca03580958b0",
         "e8d56ec80b3e809a4f1dbd8f17a36be5a189a2ca2c9f85625185bdd3a568d4bf",
-        "38ec47fb0e8a85dfe1fbc4e179e051ce8236ca39b24098f9676d186f24c5926c"
+        "161cc87b0e8af1d9b6f1259d6e946e868a31086f9e87d0ad0bc7cd4ca1366f67"
       ],
       "evidence_status": "locked",
       "blockers": [],
@@ -328,7 +328,7 @@
         "src/scpn_quantum_control/phase/torch_maturity.py"
       ],
       "evidence_sha256": [
-        "02de8a01fc25158c29aeab5f55edd023727980459ad169668c5b2a29cfdb1b5e",
+        "586bdcde4ece52596067cf9587da3b21cdfc09e1258ce760b1397609cb661e20",
         "bbc9d36825b9965fabaac9fe152c67549fc305507037d05fb0094dc767a55b2e",
         "b103d89b86a5a8bd9ebe2946622be84165d40b2cc6603a4d5241bb7eb1845136"
       ],
