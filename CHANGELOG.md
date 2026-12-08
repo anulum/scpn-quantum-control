@@ -20,6 +20,9 @@ recorded evidence.
 - Security: the dependency locks take the patched releases: filelock 4.3.3 in the development, CI, Julia-tier and
   QuEra SDK locks; semver 3.2.1 in the Julia-tier and QuEra SDK locks; serde_json 1.0.157 (RUSTSEC-2026-0649, -0650
   and -0659) in every Rust lock; and pin-project-lite 0.2.19, replacing a yanked release, in the engine lock.
+- Changed: CI uses setup-node 7.2.0 and the CodeQL actions 4.39.5; the engine lock takes anyhow 1.0.105 and clap
+  4.6.10, and the Studio WASM kernel lock sha2 0.11.3. The Rust crate row of the dependency environment map lists
+  the locked anyhow, clap and serde_json versions.
 - Fixed: offset-only affine forecast fits report the `numpy.mean` backend they actually use.
 - Fixed: real-data synchronisation benchmarks account for forecast work shared between phases, and their provenance
   records each phase's duration in nanoseconds.

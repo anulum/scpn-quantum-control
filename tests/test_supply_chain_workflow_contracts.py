@@ -46,7 +46,7 @@ def test_dependency_update_actions_use_the_reviewed_release_commits() -> None:
     )
     stale = _workflow(".github/workflows/stale.yml")
 
-    codeql_sha = "33d7b85da1a04171e211befe2c739303b9a4c066"
+    codeql_sha = "915412ff23e8b7659517e607487dbeae018f2934"
     pnpm_sha = "73e46992e05b19abd31f2f3c20e0e7370d762115"
     assert codeql.count(codeql_sha) == 2
     assert scorecard.count(codeql_sha) == 1
