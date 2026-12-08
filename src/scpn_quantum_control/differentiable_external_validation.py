@@ -85,11 +85,11 @@ DEFAULT_ARTIFACT_BUNDLE_INPUTS: tuple[tuple[str, str], ...] = (
         "Differentiable baseline category scorecard reviewer summary",
     ),
     (
-        "data/differentiable_phase_qnode/differentiable_competitive_baseline_refresh_20261011.json",
+        "data/differentiable_phase_qnode/differentiable_competitive_baseline_refresh_20261208.json",
         "Differentiable competitive-baseline freshness artefact",
     ),
     (
-        "data/differentiable_phase_qnode/differentiable_competitive_baseline_refresh_20261011.md",
+        "data/differentiable_phase_qnode/differentiable_competitive_baseline_refresh_20261208.md",
         "Differentiable competitive-baseline freshness reviewer summary",
     ),
     (

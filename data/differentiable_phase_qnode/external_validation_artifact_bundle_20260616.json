@@ -46,16 +46,16 @@
       "size_bytes": 9720
     },
     {
-      "path": "data/differentiable_phase_qnode/differentiable_competitive_baseline_refresh_20261011.json",
+      "path": "data/differentiable_phase_qnode/differentiable_competitive_baseline_refresh_20261208.json",
       "role": "Differentiable competitive-baseline freshness artefact",
-      "sha256": "4d11c8d672f7acd5ae4b223d721e26965475e2c3293ec5b6deb67d2895ed750f",
-      "size_bytes": 10189
+      "sha256": "b2e77edd23bf2f3dc0c192c8c72bd9122b60e13797e7c34fbed9c2d2adde223e",
+      "size_bytes": 10199
     },
     {
-      "path": "data/differentiable_phase_qnode/differentiable_competitive_baseline_refresh_20261011.md",
+      "path": "data/differentiable_phase_qnode/differentiable_competitive_baseline_refresh_20261208.md",
       "role": "Differentiable competitive-baseline freshness reviewer summary",
-      "sha256": "1b3e45159f9c368443bb3f31686cb8f41b0745b4759fab99617e8f2507ad1292",
-      "size_bytes": 3064
+      "sha256": "0d09826814d0244e3abdbe344c83892aa493b19225dc3633aea43a62caf5633b",
+      "size_bytes": 3074
     },
     {
       "path": "data/differentiable_phase_qnode/differentiable_rust_python_inventory_20260620.json",
