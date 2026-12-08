@@ -71,7 +71,7 @@ def replay(archive: Path, repositories: Path, *, mixed: bool = False) -> bytes:
             (directory / (stem + ".label.json")).write_bytes(label)
         if mixed:
             receipts = directory / "registered-mixed.json"
-            receipts.write_text(json.dumps(registrations))
+            receipts.write_text(json.dumps(registrations), encoding="utf-8")
             return run("BENCH", "scpn_qc_bench.garnet_mixed_score", str(directory), str(receipts))
         return run("BENCH", "scpn_qc_bench.garnet_score", str(directory))
 

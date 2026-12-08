@@ -147,7 +147,7 @@ def replay(archive: Path, repositories: Path, directory: Path) -> bytes:
             }
             receipt.update(target_epoch=epoch, forecast_sha256=hashlib.sha256(result).hexdigest())
             (directory / (stem + ".registration.json")).write_text(
-                json.dumps(receipt, sort_keys=True) + "\n"
+                json.dumps(receipt, sort_keys=True) + "\n", encoding="utf-8"
             )
         label = component(
             "ANALYSIS", "scpn_qc_analysis.garnet_parity", str(archive), str(epoch), "--label"

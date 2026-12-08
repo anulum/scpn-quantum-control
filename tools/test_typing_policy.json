@@ -756,6 +756,7 @@
         "tests/test_real_data_sync_forecasting.py",
         "tests/test_real_eeg_plv_validation_dataset.py",
         "tests/test_regression_baselines.py",
+        "tests/test_replay_garnet_scripts.py",
         "tests/test_report_decisive_advantage_gate.py",
         "tests/test_report_s2_scaling_claim_boundary.py",
         "tests/test_run_decisive_advantage_benchmark.py",
