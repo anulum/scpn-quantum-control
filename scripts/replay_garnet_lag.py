@@ -15,7 +15,7 @@ import hashlib
 import json
 import os
 import shutil
-import subprocess  # nosec B404 - local benchmark commands with fixed argument vectors
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -25,7 +25,7 @@ MODULES = ("_forecast_wire.py", "garnet_forecast.py", "garnet_lag.py")
 
 
 def _run(argv: list[str], env: dict[str, str], cwd: Path) -> bytes:
-    proc = subprocess.run(argv, env=env, cwd=cwd, capture_output=True, check=False)  # nosec B603
+    proc = subprocess.run(argv, env=env, cwd=cwd, capture_output=True, check=False)
     if proc.returncode:
         raise ValueError((proc.stderr or proc.stdout).decode(errors="replace").strip())
     return proc.stdout

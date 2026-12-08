@@ -13,7 +13,7 @@ import argparse
 import hashlib
 import json
 import os
-import subprocess  # nosec B404 - run the repository's fixed module entry points
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -38,7 +38,7 @@ def replay(archive: Path, repositories: Path, *, mixed: bool = False) -> bytes:
             }
             if "SYSTEMROOT" in os.environ:
                 env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
-            proc = subprocess.run(  # nosec B603 - fixed interpreter and module, separate argv
+            proc = subprocess.run(
                 [sys.executable, "-S", "-P", "-m", module, *args],
                 env=env,
                 cwd=directory,
