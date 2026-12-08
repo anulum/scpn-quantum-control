@@ -124,6 +124,7 @@ def partial_trace(
     ValueError
         If ``n_qubits`` is not positive, ``keep`` repeats a qubit or names one outside
         ``0 .. n_qubits - 1``, ``rho`` has the wrong shape, or it contains a non-finite value.
+
     """
     if isinstance(n_qubits, bool) or not isinstance(n_qubits, int) or n_qubits < 1:
         raise ValueError("n_qubits must be a positive integer")

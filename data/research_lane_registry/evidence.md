@@ -1,8 +1,8 @@
 # Research-lane registry evidence
 
 - Schema: `scpn.research-lane-registry.v1`
-- Content digest: `efab08390a94bd1bab688d17b960a527413a507ef2461910d75a1e089a556343`
-- Inventory: **PASS** (76 registered / 76 discovered)
+- Content digest: `7e027b665ab385d8822aa8b6ab1dfc8f3b8ee32f9fbeee287bf2acf58bec49be`
+- Inventory: **PASS** (77 registered / 77 discovered)
 - Boundary: catalogue metadata only; registry membership does not grant productisation, differentiability, control, hardware, advantage, criticality, topology, consciousness, clinical, or publication claims.
 
 | Module | Maturity | Diff hook | Claim status | Promotion route | Evidence |
@@ -73,6 +73,7 @@
 | `scpn_quantum_control.analysis.theory_hook_promotion` | product_candidate | none | evidence_bounded | — | `data/theory_hook_promotion/evidence.json` |
 | `scpn_quantum_control.analysis.thermodynamic_witness` | prototype | diagnostic_only | diagnostic_only | — | — |
 | `scpn_quantum_control.analysis.translation_symmetry` | prototype | diagnostic_only | diagnostic_only | — | — |
+| `scpn_quantum_control.analysis.transverse_order` | prototype | diagnostic_only | diagnostic_only | — | — |
 | `scpn_quantum_control.analysis.two_colour_schedule` | product_candidate | none | diagnostic_only | — | — |
 | `scpn_quantum_control.analysis.vortex_binding` | research | diagnostic_only | research_only | — | — |
 | `scpn_quantum_control.analysis.witness_discovery` | prototype | diagnostic_only | diagnostic_only | — | — |

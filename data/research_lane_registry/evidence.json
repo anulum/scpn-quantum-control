@@ -1,21 +1,21 @@
 {
   "claim_boundary": "catalogue metadata only; registry membership does not grant productisation, differentiability, control, hardware, advantage, criticality, topology, consciousness, clinical, or publication claims",
   "claim_status_counts": {
-    "diagnostic_only": 26,
+    "diagnostic_only": 27,
     "evidence_bounded": 17,
     "refuse_only": 3,
     "research_only": 30
   },
-  "content_digest": "efab08390a94bd1bab688d17b960a527413a507ef2461910d75a1e089a556343",
+  "content_digest": "7e027b665ab385d8822aa8b6ab1dfc8f3b8ee32f9fbeee287bf2acf58bec49be",
   "diff_hook_counts": {
     "bounded_composition": 5,
     "candidate_requires_evidence": 5,
     "deferred_owner_gate": 1,
-    "diagnostic_only": 47,
+    "diagnostic_only": 48,
     "none": 18
   },
   "inventory": {
-    "discovered_count": 76,
+    "discovered_count": 77,
     "discovered_modules": [
       "scpn_quantum_control.analysis.adaptive_fim_evidence",
       "scpn_quantum_control.analysis.adaptive_fim_feedback",
@@ -83,6 +83,7 @@
       "scpn_quantum_control.analysis.theory_hook_promotion",
       "scpn_quantum_control.analysis.thermodynamic_witness",
       "scpn_quantum_control.analysis.translation_symmetry",
+      "scpn_quantum_control.analysis.transverse_order",
       "scpn_quantum_control.analysis.two_colour_schedule",
       "scpn_quantum_control.analysis.vortex_binding",
       "scpn_quantum_control.analysis.witness_discovery",
@@ -97,7 +98,7 @@
     "missing_modules": [],
     "orphaned_records": [],
     "passed": true,
-    "registered_count": 76,
+    "registered_count": 77,
     "registered_modules": [
       "scpn_quantum_control.analysis.adaptive_fim_evidence",
       "scpn_quantum_control.analysis.adaptive_fim_feedback",
@@ -165,6 +166,7 @@
       "scpn_quantum_control.analysis.theory_hook_promotion",
       "scpn_quantum_control.analysis.thermodynamic_witness",
       "scpn_quantum_control.analysis.translation_symmetry",
+      "scpn_quantum_control.analysis.transverse_order",
       "scpn_quantum_control.analysis.two_colour_schedule",
       "scpn_quantum_control.analysis.vortex_binding",
       "scpn_quantum_control.analysis.witness_discovery",
@@ -179,10 +181,10 @@
   },
   "maturity_counts": {
     "product_candidate": 18,
-    "prototype": 29,
+    "prototype": 30,
     "research": 29
   },
-  "record_count": 76,
+  "record_count": 77,
   "records": [
     {
       "claim_status": "evidence_bounded",
@@ -1105,6 +1107,19 @@
       "registry_grants_productisation": false,
       "registry_grants_publication_claim": false,
       "summary": "Homogeneous-chain momentum-sector utilities."
+    },
+    {
+      "claim_status": "diagnostic_only",
+      "diff_hook": "diagnostic_only",
+      "evidence_refs": [],
+      "family": "analysis",
+      "maturity": "prototype",
+      "module": "scpn_quantum_control.analysis.transverse_order",
+      "promotion_targets": [],
+      "registry_grants_control": false,
+      "registry_grants_productisation": false,
+      "registry_grants_publication_claim": false,
+      "summary": "Local transverse coherences; phase order only where every site has a local phase."
     },
     {
       "claim_status": "diagnostic_only",

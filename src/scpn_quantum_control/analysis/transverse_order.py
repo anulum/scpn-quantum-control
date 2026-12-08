@@ -57,6 +57,7 @@ class TransverseOrder:
         ``|mean(z_q / |z_q|)|`` over all sites when every site is supported, else ``None``.
     vector_order : float
         ``|mean(z_q)|``, defined for every state.
+
     """
 
     coherences: NDArray[np.complex128]
@@ -92,6 +93,7 @@ def local_coherences(state: NDArray[np.complex128], n_qubits: int) -> NDArray[np
     ValueError
         If ``n_qubits`` is not positive, the shape does not match ``2**n_qubits``, or the state
         contains a non-finite value.
+
     """
     if isinstance(n_qubits, bool) or not isinstance(n_qubits, int) or n_qubits < 1:
         raise ValueError("n_qubits must be a positive integer")
@@ -141,6 +143,7 @@ def transverse_order(
     ------
     ValueError
         If ``amplitude_floor`` is negative or not finite, or the state is malformed.
+
     """
     return order_from_coherences(
         local_coherences(state, n_qubits), amplitude_floor=amplitude_floor
@@ -173,6 +176,7 @@ def order_from_coherences(
     ------
     ValueError
         If the coherences are empty, not one-dimensional or not finite, or the floor is invalid.
+
     """
     floor = float(amplitude_floor)
     if not np.isfinite(floor) or floor < 0.0:
@@ -212,6 +216,7 @@ class ThresholdOnset:
         precedes the first row above it), ``already_above_at_entry`` (the first row is above,
         so the onset is left-censored), ``no_crossing`` (every row is supported and none is
         above) or ``indeterminate`` (an unsupported row comes before any row above).
+
     """
 
     k: float | None
@@ -236,6 +241,7 @@ def require_ordered_grid(k_values: NDArray[np.float64]) -> NDArray[np.float64]:
     ValueError
         If the array is not one-dimensional and non-empty, has a non-finite entry, or is not
         strictly increasing.
+
     """
     k = np.asarray(k_values, dtype=np.float64)
     if k.ndim != 1 or k.size == 0:
@@ -275,6 +281,7 @@ def threshold_onset(
     ------
     ValueError
         If the grid is malformed, the arrays differ in length, or the threshold is not finite.
+
     """
     k = require_ordered_grid(k_values)
     v = np.asarray(values, dtype=np.float64)
@@ -307,6 +314,7 @@ class DerivativeOnset:
         Scan coordinate of the unique largest ``|d value / d k|``, or ``None``.
     reason : str
         One of :data:`DERIVATIVE_ONSET_REASONS`.
+
     """
 
     k: float | None
@@ -346,6 +354,7 @@ def derivative_onset(
     ------
     ValueError
         If the grid is malformed, the arrays differ in length, or the floor is not positive.
+
     """
     k = require_ordered_grid(k_values)
     v = np.asarray(values, dtype=np.float64)
@@ -380,6 +389,7 @@ def as_nan(value: float | None) -> float:
     -------
     float
         The value, or ``nan`` for ``None``.
+
     """
     return float("nan") if value is None else float(value)
 
@@ -406,6 +416,7 @@ def coordinate_of_smallest(
     ------
     ValueError
         If the arrays differ in shape.
+
     """
     k = np.asarray(k_values, dtype=np.float64)
     v = np.asarray(values, dtype=np.float64)

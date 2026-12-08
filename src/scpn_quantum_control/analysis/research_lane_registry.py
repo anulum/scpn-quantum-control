@@ -765,6 +765,13 @@ _RESEARCH_LANES = tuple(
                 _DO,
             ),
             _lane(
+                "analysis.transverse_order",
+                "Local transverse coherences; phase order only where every site has a local phase.",
+                _P,
+                _D,
+                _DO,
+            ),
+            _lane(
                 "analysis.two_colour_schedule",
                 "Exact width-two scheduling audit for a 1-D XY chain.",
                 _C,
