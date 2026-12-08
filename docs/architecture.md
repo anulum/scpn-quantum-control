@@ -920,7 +920,7 @@ preparation and `bridge/` for Hamiltonian access.
 graph TD
     bridge["bridge/ (15)\nK_nm → quantum objects"]
     phase["phase/ (125)\nTime evolution"]
-    analysis["analysis/ (71)\nSync probes + governed registries"]
+    analysis["analysis/ (72)\nSync probes + governed registries"]
     control["control/ (14)\nQuantum control"]
     qsnn["qsnn/ (7)\nQuantum SNN"]
     identity["identity/ (6)\nIdentity analysis"]

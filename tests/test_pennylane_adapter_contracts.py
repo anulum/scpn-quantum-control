@@ -241,6 +241,29 @@ def test_runner_rejects_invalid_shots_before_device_dispatch(
     assert mock_pl.device_calls == []
 
 
+def test_runner_amplitude_floor_follows_shots_or_explicit_value(mock_pl: _MockQml) -> None:
+    """The floor is the analytic default, the sampled radius, or the caller's explicit value."""
+    del mock_pl
+    K = np.eye(2, dtype=np.float64)
+    omega = np.ones(2)
+    assert pl_mod.PennyLaneRunner(K, omega).amplitude_floor == pl_mod.DEFAULT_AMPLITUDE_FLOOR
+    sampled = pl_mod.PennyLaneRunner(K, omega, shots=200)
+    assert sampled.amplitude_floor == pytest.approx(3.0 * np.sqrt(2.0 / 200))
+    explicit = pl_mod.PennyLaneRunner(K, omega, shots=200, amplitude_floor=0.05)
+    assert explicit.amplitude_floor == 0.05
+
+
+@pytest.mark.parametrize("floor", [-1.0, float("nan"), float("inf")])
+def test_runner_rejects_invalid_amplitude_floor_before_device_dispatch(
+    mock_pl: _MockQml,
+    floor: float,
+) -> None:
+    """A negative or non-finite amplitude floor is refused before any device is created."""
+    with pytest.raises(ValueError, match="amplitude_floor"):
+        pl_mod.PennyLaneRunner(np.eye(2, dtype=np.float64), np.ones(2), amplitude_floor=floor)
+    assert mock_pl.device_calls == []
+
+
 def test_runner_run_trotter(mock_pl: _MockQml) -> None:
     """A Trotter run returns a result for its size and device."""
     K = np.array([[0, 0.5], [0.5, 0]])
