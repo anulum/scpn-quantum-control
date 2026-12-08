@@ -23,6 +23,9 @@ recorded evidence.
 - Changed: CI uses setup-node 7.2.0 and the CodeQL actions 4.39.5; the engine lock takes anyhow 1.0.105 and clap
   4.6.10, and the Studio WASM kernel lock sha2 0.11.3. The Rust crate row of the dependency environment map lists
   the locked anyhow, clap and serde_json versions.
+- Fixed: the optional framework overlay installs torch from the PyTorch CPU index without its dependencies, then
+  the dependencies torch declares from PyPI under the base-environment constraints. The CPU index mirrors filelock
+  only up to 4.2.4, below the patched 4.3.3, so the single-index install could not resolve.
 - Fixed: offset-only affine forecast fits report the `numpy.mean` backend they actually use.
 - Fixed: real-data synchronisation benchmarks account for forecast work shared between phases, and their provenance
   records each phase's duration in nanoseconds.

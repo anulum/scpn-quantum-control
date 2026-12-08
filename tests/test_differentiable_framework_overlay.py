@@ -23,6 +23,7 @@ import scpn_quantum_control.differentiable_framework_overlay as overlay_module
 from scpn_quantum_control.differentiable_framework_overlay import (
     BASE_ENVIRONMENT_CONSTRAINTS_NAME,
     CPU_FRAMEWORK_WHEELS,
+    PYTORCH_CPU_INDEX_URL,
     FrameworkOverlayManifest,
     base_environment_constraints,
     build_framework_overlay_manifest,
@@ -210,6 +211,69 @@ def test_framework_overlay_install_pins_the_base_environment(
         assert command[at + 1] == str(constraints)
     at = manifest.install_command.index("--constraint")
     assert manifest.install_command[at + 1] == str(constraints)
+
+
+def test_framework_overlay_installs_torch_alone_from_the_cpu_index(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Torch comes from the CPU index alone; its declared dependencies come from PyPI under the base pins.
+
+    Parameters
+    ----------
+    tmp_path
+        Owned overlay root.
+    monkeypatch
+        Replaces the pip subprocess.
+
+    """
+    overlay = tmp_path / "overlay"
+    calls: list[tuple[str, ...]] = []
+
+    def fake_run(command: tuple[str, ...], *, check: bool) -> None:
+        assert check
+        calls.append(command)
+        if "torch" in command:
+            dist = overlay / "torch-2.15.0+cpu.dist-info"
+            dist.mkdir(parents=True, exist_ok=True)
+            (dist / "METADATA").write_text(
+                "Name: torch\nVersion: 2.15.0+cpu\n"
+                "Requires-Dist: filelock\n"
+                "Requires-Dist: typing-extensions>=4.10.0\n"
+                'Requires-Dist: setuptools; python_version >= "3.12"\n'
+                'Requires-Dist: opt-einsum>=3.3; extra == "opt-einsum"\n'
+                "Requires-Dist:\n",
+                encoding="utf-8",
+            )
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    install_framework_overlay(overlay)
+
+    constraints = str(overlay / BASE_ENVIRONMENT_CONSTRAINTS_NAME)
+    base, torch, dependencies = calls
+    assert "torch" not in base
+    assert torch[torch.index("--index-url") + 1] == PYTORCH_CPU_INDEX_URL
+    assert "--no-deps" in torch
+    assert "--index-url" not in dependencies
+    assert dependencies[dependencies.index("--constraint") + 1] == constraints
+    assert dependencies[dependencies.index(constraints) + 1 :] == (
+        "filelock",
+        "typing-extensions>=4.10.0",
+        'setuptools; python_version >= "3.12"',
+    )
+
+
+def test_torch_requirements_need_the_installed_metadata(tmp_path: Path) -> None:
+    """Without a torch METADATA file there is nothing to install from PyPI.
+
+    Parameters
+    ----------
+    tmp_path
+        Owned overlay root.
+
+    """
+    assert overlay_module._installed_torch_requirements(tmp_path) == ()
+    (tmp_path / "torch-2.15.0+cpu.dist-info").mkdir()
+    assert overlay_module._installed_torch_requirements(tmp_path) == ()
 
 
 def test_base_environment_constraints_skip_packages_inside_the_overlay(

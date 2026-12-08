@@ -254,11 +254,46 @@ def base_environment_constraints(overlay_path: Path) -> tuple[str, ...]:
     return tuple(sorted(pins.values(), key=str.lower))
 
 
+def _installed_torch_requirements(overlay_path: Path) -> tuple[str, ...]:
+    """Return the runtime requirements declared by the torch installed in the overlay.
+
+    Parameters
+    ----------
+    overlay_path
+        Overlay target holding the torch distribution.
+
+    Returns
+    -------
+    tuple[str, ...]
+        ``Requires-Dist`` entries of the torch metadata in their declared order,
+        without the entries that belong to an optional extra; pip evaluates the
+        remaining environment markers. Empty when torch is not installed there.
+
+    """
+    for dist_info in sorted(overlay_path.glob("torch-*.dist-info")):
+        metadata = dist_info / "METADATA"
+        if not metadata.is_file():
+            continue
+        requirements = []
+        for line in metadata.read_text(encoding="utf-8", errors="replace").splitlines():
+            if not line.startswith("Requires-Dist:"):
+                continue
+            requirement = line.split(":", maxsplit=1)[1].strip()
+            if requirement and not re.search(r"\bextra\s*==", requirement):
+                requirements.append(requirement)
+        return tuple(requirements)
+    return ()
+
+
 def install_framework_overlay(overlay_path: Path) -> FrameworkOverlayManifest:
     """Install the CPU-only optional-framework overlay and return its manifest.
 
     The base environment's installed versions are written next to the overlay
     and passed to pip as constraints, so the overlay never replaces them.
+    Torch comes from the PyTorch CPU index without its dependencies, because
+    that index mirrors only some releases of them (filelock stops at 4.2.4,
+    below the patched base pin); its declared dependencies are then installed
+    from PyPI under the same constraints.
     """
     target = _validated_overlay_install_path(overlay_path)
     target.mkdir(parents=True, exist_ok=True)
@@ -285,10 +320,15 @@ def install_framework_overlay(overlay_path: Path) -> FrameworkOverlayManifest:
         *pinned,
         "--index-url",
         PYTORCH_CPU_INDEX_URL,
+        "--no-deps",
         "torch",
     )
     subprocess.run(base_command, check=True)  # nosec B603
     subprocess.run(torch_command, check=True)  # nosec B603
+    torch_requirements = _installed_torch_requirements(target)
+    if torch_requirements:
+        dependency_command = (sys.executable, "-m", "pip", "install", *pinned, *torch_requirements)
+        subprocess.run(dependency_command, check=True)
     verification = verify_framework_overlay_path(target)
     return build_framework_overlay_manifest(
         overlay_path=target,
