@@ -28,12 +28,22 @@ from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
-from qiskit.quantum_info import SparsePauliOp, Statevector
 
 from ..bridge.knm_hamiltonian import knm_to_dense_matrix, knm_to_hamiltonian
 from ..dense_budget import require_dense_eigensolver_workspace
 from .entanglement_percolation import concurrence_map_exact, fiedler_eigenvalue
 from .qfi_criticality import _qfi_from_eigendecomposition
+from .transverse_order import (
+    DEFAULT_AMPLITUDE_FLOOR,
+    as_nan,
+    derivative_onset,
+    require_ordered_grid,
+    transverse_order,
+)
+
+#: Default resolution floor for the phase-order derivative: a scan whose largest absolute
+#: derivative does not exceed it is flat and has no derivative onset.
+DEFAULT_DERIVATIVE_FLOOR = 1e-6
 
 
 @dataclass
@@ -50,24 +60,15 @@ class ConcordanceResult:
     k_c_from_gap: float | None  # K where gap is minimum
     k_c_from_qfi: float | None  # K where QFI peaks
     k_c_from_fiedler: float | None  # K where Fiedler first > 0
-    k_c_from_R_deriv: float | None  # K where dR/dK is maximum
+    k_c_from_R_deriv: float | None  # K where |dR/dK| is maximum, when a derivative onset exists
 
     concordance_spread: float | None  # std of all K_c estimates
 
+    R_supported: NDArray[np.bool_]  # True where every site's local phase is supported
 
-def _R_from_ground_state(psi: NDArray[np.complex128], n: int) -> float:
-    """Order parameter R from ground state."""
-    sv = Statevector(np.ascontiguousarray(psi))
-    phases = np.zeros(n)
-    for k in range(n):
-        x_str = ["I"] * n
-        x_str[k] = "X"
-        y_str = ["I"] * n
-        y_str[k] = "Y"
-        ex = float(sv.expectation_value(SparsePauliOp("".join(reversed(x_str)))).real)
-        ey = float(sv.expectation_value(SparsePauliOp("".join(reversed(y_str)))).real)
-        phases[k] = np.arctan2(ey, ex)
-    return float(abs(np.mean(np.exp(1j * phases))))
+    vector_order_values: NDArray[np.float64]  # |mean(<X_q> + i<Y_q>)| at each K, always defined
+
+    k_c_from_R_deriv_reason: str  # selected, unsupported_rows, too_few_points, flat or tied
 
 
 def critical_concordance(
@@ -77,14 +78,26 @@ def critical_concordance(
     concurrence_threshold: float = 1e-4,
     *,
     max_dense_gib: float | None = None,
+    amplitude_floor: float = DEFAULT_AMPLITUDE_FLOOR,
+    derivative_floor: float = DEFAULT_DERIVATIVE_FLOOR,
 ) -> ConcordanceResult:
     """Run all probes across K and extract K_c from each.
 
     K_topology: normalized coupling matrix (max=1), scaled by k_range values.
     max_dense_gib: optional GiB budget for exact dense probe workspaces.
+    amplitude_floor: amplitude at or below which a local phase is not supported.
+    derivative_floor: positive resolution floor of the phase-order derivative.
+
+    The phase-order derivative probe uses only a fully supported scan of at least three points
+    whose largest absolute derivative exceeds ``derivative_floor`` and is attained at exactly one
+    point; otherwise ``k_c_from_R_deriv`` is ``None`` and ``k_c_from_R_deriv_reason`` names why.
+    A flat or unsupported scan therefore never contributes a derivative onset.
     """
+    if not np.isfinite(float(derivative_floor)) or float(derivative_floor) <= 0.0:
+        raise ValueError("derivative_floor must be a positive finite number")
     if k_range is None:
         k_range = np.linspace(0.5, 5.0, 15, dtype=np.float64)
+    k_range = require_ordered_grid(k_range)
 
     n = len(omega)
     n_k = len(k_range)
@@ -94,7 +107,9 @@ def critical_concordance(
         label="critical concordance dense eigensolver workspace",
     )
 
-    R_vals = np.zeros(n_k)
+    R_vals = np.full(n_k, np.nan)
+    R_ok = np.zeros(n_k, dtype=np.bool_)
+    vector_vals = np.zeros(n_k)
     qfi_vals = np.zeros(n_k)
     gap_vals = np.zeros(n_k)
     fiedler_vals = np.zeros(n_k)
@@ -108,7 +123,10 @@ def critical_concordance(
         psi0 = eigenvectors[:, 0]
 
         # R
-        R_vals[idx] = _R_from_ground_state(psi0, n)
+        order = transverse_order(psi0, n, amplitude_floor=amplitude_floor)
+        R_vals[idx] = as_nan(order.phase_order)
+        R_ok[idx] = order.phase_order is not None
+        vector_vals[idx] = order.vector_order
 
         # QFI + gap
         mq, gap, _tq = _qfi_from_eigendecomposition(K, eigenvalues, eigenvectors)
@@ -133,11 +151,10 @@ def critical_concordance(
             k_c_fiedler = float(k_range[i])
             break
 
-    # R derivative: where dR/dK is maximum
-    k_c_R = None
-    if len(k_range) > 2:
-        dR = np.gradient(R_vals, k_range)
-        k_c_R = float(k_range[int(np.argmax(np.abs(dR)))])
+    # Phase-order derivative: only on a fully supported, non-flat scan with one maximum
+    onset = derivative_onset(k_range, R_vals, R_ok, derivative_floor)
+    k_c_R = onset.k
+    deriv_reason = onset.reason
 
     # Concordance: spread of K_c estimates
     estimates = [v for v in [k_c_gap, k_c_qfi, k_c_fiedler, k_c_R] if v is not None]
@@ -155,4 +172,7 @@ def critical_concordance(
         k_c_from_fiedler=k_c_fiedler,
         k_c_from_R_deriv=k_c_R,
         concordance_spread=spread,
+        R_supported=R_ok,
+        vector_order_values=vector_vals,
+        k_c_from_R_deriv_reason=deriv_reason,
     )

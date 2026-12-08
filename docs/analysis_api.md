@@ -175,6 +175,43 @@ The returned `entanglement_depth` is a certified lower bound from this witness:
 certified. The R witness alone does not certify stronger multipartite depth;
 that requires separate k-producibility bounds or a dedicated depth witness.
 
+### `transverse_order` — Local Phase Support and Order Estimators
+
+The synchronisation order of a quantum state is read from the local transverse
+coherences $z_q = \langle X_q \rangle + i \langle Y_q \rangle$ of the physical qubits
+(qubit $q$ is bit $q$ of the basis index). A local phase $\arg z_q$ exists only where
+$|z_q|$ is resolved, so two estimators are kept apart:
+
+- **phase order** $|\overline{z_q/|z_q|}|$ over all sites, reported only when every
+  site's amplitude exceeds the declared floor and otherwise absent with the
+  unsupported sites named;
+- **transverse-vector order** $|\overline{z_q}|$, defined for every state and exactly zero
+  when every local coherence vanishes.
+
+An excitation-number eigenstate (the vacuum, or a fixed-excitation entangled state such
+as $(|01\rangle + |10\rangle)/\sqrt{2}$) has no local phase: its phase order is absent and its
+vector order is zero. The Kuramoto-XY Hamiltonian and amplitude damping both conserve this
+structure, so exact ground states and steady states of those models carry no local phase.
+
+```python
+from scpn_quantum_control.analysis.transverse_order import (
+    transverse_order,
+    order_from_coherences,
+    threshold_onset,
+    derivative_onset,
+)
+```
+
+`transverse_order(state, n_qubits, *, amplitude_floor=1e-9)` → `TransverseOrder` with
+`coherences`, `amplitude_floor`, `phase_supported`, `phase_order` (`float` or `None`),
+`vector_order` and the property `unsupported_sites`. `order_from_coherences` takes measured
+coherences instead of a state. `threshold_onset(k_values, values, supported, threshold)` →
+`ThresholdOnset` with `k` and `status` (`crossing`, `already_above_at_entry`,
+`no_crossing`, `indeterminate`). `derivative_onset(k_values, values, supported,
+resolution_floor)` → `DerivativeOnset` with `k` and `reason` (`selected`,
+`unsupported_rows`, `too_few_points`, `flat`, `tied`). Scan grids must be finite and
+strictly increasing.
+
 ### `critical_concordance` — Multi-Probe $K_c$ Agreement
 
 Runs a finite-size dense exact coupling scan and compares where the order
@@ -188,10 +225,12 @@ from scpn_quantum_control.analysis.critical_concordance import (
 )
 ```
 
-`critical_concordance(omega, K_topology, k_range=None, concurrence_threshold=1e-4, *, max_dense_gib=None)` returns `ConcordanceResult` with
-fields: `k_values`, `R_values`, `qfi_values`, `gap_values`, `fiedler_values`,
-`n_entangled_pairs`, `k_c_from_gap`, `k_c_from_qfi`, `k_c_from_fiedler`,
-`k_c_from_R_deriv`, and `concordance_spread`.
+`critical_concordance(omega, K_topology, k_range=None, concurrence_threshold=1e-4, *, max_dense_gib=None, amplitude_floor=1e-9, derivative_floor=1e-6)` returns `ConcordanceResult` with
+fields: `k_values`, `R_values` (phase order, NaN where unsupported), `qfi_values`,
+`gap_values`, `fiedler_values`, `n_entangled_pairs`, `k_c_from_gap`, `k_c_from_qfi`,
+`k_c_from_fiedler`, `k_c_from_R_deriv`, `concordance_spread`, `R_supported`,
+`vector_order_values` and `k_c_from_R_deriv_reason`. The phase-order derivative probe
+contributes a coupling only on a fully supported, non-flat scan with one steepest point.
 
 ---
 
@@ -260,10 +299,11 @@ from scpn_quantum_control.analysis.entanglement_percolation import (
 )
 ```
 
-`percolation_scan(omega, K_topology, k_range=None, concurrence_threshold=1e-4, R_threshold=0.5, *, max_dense_gib=None)` →
+`percolation_scan(omega, K_topology, k_range=None, concurrence_threshold=1e-4, R_threshold=0.5, *, max_dense_gib=None, amplitude_floor=1e-9)` →
 `PercolationScanResult` with: `k_values`, `fiedler_values`,
-`max_concurrence`, `mean_concurrence`, `n_entangled_pairs`, `R_values`,
-`k_percolation`, and `k_sync`.
+`max_concurrence`, `mean_concurrence`, `n_entangled_pairs`, `R_values` (phase order,
+NaN where unsupported), `k_percolation`, `k_sync`, `R_supported`, `vector_order_values` and
+`k_sync_status` (see `threshold_onset`).
 
 ### `berry_phase` — Berry Connection and Fidelity Susceptibility
 
@@ -733,7 +773,9 @@ from scpn_quantum_control.analysis.xxz_phase_diagram import (
 ```
 
 `anisotropy_phase_diagram(omega, K_topology, delta_range=None, k_range=None, *, max_dense_gib=None)` → `PhaseDiagramResult`
-with: `delta_values`, `k_c_values`, `gap_min_values`, and `scans`.
+with: `delta_values`, `k_c_values`, `gap_min_values`, and `scans`. Each scan
+(`AnisotropyScanResult`) carries `R_values` (phase order, NaN where unsupported),
+`R_supported` and `vector_order_values` beside the gaps.
 
 ---
 
@@ -751,9 +793,11 @@ from scpn_quantum_control.analysis.quantum_mpemba import (
 )
 ```
 
-`mpemba_experiment(omega, K, K_base=1.0, gamma=0.1, t_max=5.0, n_steps=50)` →
-`MpembaResult` with: `times`, `fidelity_ground`, `fidelity_plus` (|+⟩^N),
-`mpemba_detected` (True if |+⟩ thermalizes faster).
+`mpemba_experiment(omega, K_topology, K_base, gamma=0.1, t_max=5.0, n_steps=30, *, max_dense_gib=None, amplitude_floor=1e-9)` →
+`MpembaResult` with: `times`, `fidelity_near`, `fidelity_far` (|+⟩^N start), `R_near` and
+`R_far` (phase order, NaN where unsupported), `initial_distance_near`,
+`initial_distance_far`, `has_mpemba`, `crossing_time`, `R_near_supported`,
+`R_far_supported`, `vector_order_near` and `vector_order_far`.
 
 ### `lindblad_ness` — Non-Equilibrium Steady State
 
@@ -767,8 +811,15 @@ from scpn_quantum_control.analysis.lindblad_ness import (
 )
 ```
 
-`ness_vs_coupling(K, omega, gamma=0.1, K_base_range=None, n_K=15)` → `NESSResult`
-with: `K_values`, `R_ness` (order parameter of NESS), `purity_ness`, `entropy_ness`.
+`compute_ness(omega, K_topology, K_base, gamma=0.1, t_relax=50.0, *, max_dense_gib=None, amplitude_floor=1e-9)` → `NESSResult`
+with: `K_base`, `rho_ness`, `R_ness` and `R_ideal` (phase orders, `None` where unsupported),
+`purity`, `gap_R` (`None` unless both exist), `vector_order_ness`, `vector_order_ideal` and
+`vector_gap`.
+
+`ness_vs_coupling(omega, K_topology, k_range=None, gamma=0.1, *, max_dense_gib=None, amplitude_floor=1e-9)` →
+`NESSScanResult` with: `k_values`, `R_ness`, `R_ideal` and `gap_R` (NaN where unsupported),
+`purity`, `noise_resilience` (`None` when no row has both phase orders), `vector_order_ness`,
+`vector_order_ideal` and `vector_gap`.
 
 ---
 

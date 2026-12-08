@@ -4,8 +4,8 @@ This static catalog makes every ordinary Python module and every public
 module-level class or function discoverable without importing optional
 provider, accelerator, or scientific dependencies.
 
-- **902 modules** across **42 package families**
-- **4871 documented public module-level symbols**
+- **903 modules** across **42 package families**
+- **4881 documented public module-level symbols**
 - **883 root-package exports** governed by the stable API surface
 
 The catalog is an inventory, not a stability or product claim. Start with
@@ -714,6 +714,16 @@ Translation symmetry exploitation for homogeneous Kuramoto-XY chains.
 [Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/analysis/translation_symmetry.py) · Public symbols: **4**
 
 **Functions:** `is_translation_invariant()`, `momentum_sectors()`, `momentum_sector_dimensions()`, `eigh_with_translation()`
+
+### `scpn_quantum_control.analysis.transverse_order`
+
+Local transverse coherence, local phase support and the two synchronisation order estimators.
+
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/analysis/transverse_order.py) · Public symbols: **9**
+
+**Classes:** `TransverseOrder`, `ThresholdOnset`, `DerivativeOnset`
+
+**Functions:** `local_coherences()`, `transverse_order()`, `order_from_coherences()`, `require_ordered_grid()`, `threshold_onset()`, `derivative_onset()`
 
 ### `scpn_quantum_control.analysis.two_colour_schedule`
 
@@ -3141,9 +3151,9 @@ U(1) Wilson loop measurement on the Kuramoto-XY coupling graph.
 
 Shared strict count coercion utilities for hardware adapters.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/hardware/_count_integrity.py) · Public symbols: **6**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/hardware/_count_integrity.py) · Public symbols: **7**
 
-**Functions:** `strict_non_negative_count()`, `strict_integer_value()`, `strict_binary_bitstring_key()`, `strict_fixed_width_bitstring_key()`, `strict_provider_job_id()`, `strict_shot_conservation()`
+**Functions:** `execution_count()`, `strict_non_negative_count()`, `strict_integer_value()`, `strict_binary_bitstring_key()`, `strict_fixed_width_bitstring_key()`, `strict_provider_job_id()`, `strict_shot_conservation()`
 
 ### `scpn_quantum_control.hardware._experiment_helpers`
 

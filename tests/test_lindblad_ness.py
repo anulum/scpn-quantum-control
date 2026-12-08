@@ -52,14 +52,22 @@ class TestComputeNESS:
         assert result.purity >= 1.0 / 4.0 - 0.01
         assert result.purity <= 1.0 + 0.01
 
-    def test_R_bounded(self) -> None:
-        """The steady and ideal order parameters lie in [0, 1]."""
+    def test_structural_zero_has_no_phase_order(self) -> None:
+        """XY dynamics with amplitude damping keep the vacuum free of local coherence.
+
+        Both phase orders are absent (never a unit phasor), the gap is absent, and the
+        transverse-vector orders are exactly zero.
+        """
         n = 2
         T = _ring_topology(n)
         omega = OMEGA_N_16[:n]
         result = compute_ness(omega, T, K_base=2.0, gamma=0.1)
-        assert 0 <= result.R_ness <= 1.0 + 1e-10
-        assert 0 <= result.R_ideal <= 1.0 + 1e-10
+        assert result.R_ness is None
+        assert result.R_ideal is None
+        assert result.gap_R is None
+        assert result.vector_order_ness == pytest.approx(0.0, abs=1e-12)
+        assert result.vector_order_ideal == pytest.approx(0.0, abs=1e-12)
+        assert result.vector_gap == pytest.approx(0.0, abs=1e-12)
 
     def test_strong_noise_destroys_order(self) -> None:
         """Strong noise → high purity loss, NESS far from ground state."""
@@ -110,14 +118,15 @@ class TestNESSVsCoupling:
         assert isinstance(result, NESSScanResult)
         assert len(result.k_values) == 2
 
-    def test_noise_resilience_in_range(self) -> None:
-        """The noise-resilience coupling lies in the scanned range."""
+    def test_noise_resilience_absent_without_phase_orders(self) -> None:
+        """No row has both phase orders, so no noise-resilience coupling is reported."""
         n = 2
         T = _ring_topology(n)
         omega = OMEGA_N_16[:n]
         k_range = np.array([0.5, 1.5, 3.0])
         result = ness_vs_coupling(omega, T, k_range=k_range, gamma=0.1)
-        assert result.noise_resilience in k_range
+        assert result.noise_resilience is None
+        assert np.all(np.isnan(result.gap_R))
 
     def test_all_values_finite(self) -> None:
         """Every scanned value is finite."""
@@ -125,9 +134,12 @@ class TestNESSVsCoupling:
         T = _ring_topology(n)
         omega = OMEGA_N_16[:n]
         result = ness_vs_coupling(omega, T, k_range=np.array([1.0, 2.0, 3.0]), gamma=0.2)
-        assert np.all(np.isfinite(result.R_ness))
-        assert np.all(np.isfinite(result.R_ideal))
+        assert np.all(np.isnan(result.R_ness))
+        assert np.all(np.isnan(result.R_ideal))
         assert np.all(np.isfinite(result.purity))
+        np.testing.assert_allclose(result.vector_order_ness, 0.0, atol=1e-12)
+        np.testing.assert_allclose(result.vector_order_ideal, 0.0, atol=1e-12)
+        np.testing.assert_allclose(result.vector_gap, 0.0, atol=1e-12)
 
     def test_scan_propagates_dense_budget_gate(self) -> None:
         """The scan refuses a superoperator above the dense budget."""
@@ -158,7 +170,9 @@ class TestNESSPhysicalInvariants:
         T = _ring_topology(n)
         omega = OMEGA_N_16[:n]
         result = compute_ness(omega, T, K_base=2.0, gamma=1e-6)
-        np.testing.assert_allclose(result.R_ness, result.R_ideal, atol=0.1)
+        assert result.R_ness is None
+        assert result.R_ideal is None
+        assert result.vector_order_ness == pytest.approx(result.vector_order_ideal, abs=1e-12)
 
     def test_purity_decreases_with_noise(self) -> None:
         """More noise → lower purity (generally)."""
@@ -176,7 +190,8 @@ class TestNESSPhysicalInvariants:
         omega = OMEGA_N_16[:n]
         for gamma in [0.01, 0.1, 1.0, 5.0]:
             result = compute_ness(omega, T, K_base=1.0, gamma=gamma)
-            assert np.isfinite(result.R_ness)
+            assert result.R_ness is None
+            assert result.vector_order_ness == pytest.approx(0.0, abs=1e-12)
 
 
 # ---------------------------------------------------------------------------

@@ -16,6 +16,7 @@ import pytest
 from numpy.typing import NDArray
 
 from scpn_quantum_control.analysis import xxz_phase_diagram as xxz_module
+from scpn_quantum_control.analysis.transverse_order import TransverseOrder, transverse_order
 from scpn_quantum_control.analysis.xxz_phase_diagram import (
     AnisotropyScanResult,
     PhaseDiagramResult,
@@ -173,11 +174,18 @@ class TestScanGapProperties:
         omega = OMEGA_N_16[:2]
         seen_budgets = []
 
+        aligned = transverse_order(np.full(4, 0.5, dtype=np.complex128), 2)
+
         def fake_properties(
-            K: object, omega_arg: object, delta: object, *, max_dense_gib: float
-        ) -> tuple[float, float, float]:  # noqa: ARG001
+            K: object,
+            omega_arg: object,
+            delta: object,
+            *,
+            max_dense_gib: float,
+            amplitude_floor: float,
+        ) -> tuple[float, TransverseOrder, float]:  # noqa: ARG001
             seen_budgets.append(max_dense_gib)
-            return 0.5, 0.25, -1.0
+            return 0.5, aligned, -1.0
 
         monkeypatch.setattr(xxz_module, "_ground_state_properties", fake_properties)
 
@@ -191,6 +199,9 @@ class TestScanGapProperties:
 
         assert seen_budgets == [0.25, 0.25, 0.25]
         assert np.allclose(result.gaps, 0.5)
+        assert np.all(result.R_supported)
+        np.testing.assert_allclose(result.R_values, 1.0)
+        np.testing.assert_allclose(result.vector_order_values, 1.0)
 
     def test_phase_diagram_propagates_dense_budget(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """The diagram passes the dense budget on."""
@@ -211,8 +222,10 @@ class TestScanGapProperties:
                 delta=delta,
                 k_values=np.asarray(k_range),
                 gaps=np.array([0.5, 0.25]),
-                R_values=np.array([0.1, 0.2]),
+                R_values=np.array([0.1, np.nan]),
                 k_c_from_gap=2.0,
+                R_supported=np.array([True, False]),
+                vector_order_values=np.array([0.1, 0.0]),
             )
 
         monkeypatch.setattr(xxz_module, "scan_coupling_at_delta", fake_scan)

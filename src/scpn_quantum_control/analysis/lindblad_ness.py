@@ -30,7 +30,13 @@ from scipy.linalg import expm
 
 from ..bridge.knm_hamiltonian import knm_to_dense_matrix, knm_to_hamiltonian
 from ..dense_budget import require_dense_allocation
-from .quantum_mpemba import _R_from_density_matrix
+from .transverse_order import (
+    DEFAULT_AMPLITUDE_FLOOR,
+    as_nan,
+    coordinate_of_smallest,
+    require_ordered_grid,
+    transverse_order,
+)
 
 
 @dataclass
@@ -39,10 +45,13 @@ class NESSResult:
 
     K_base: float
     rho_ness: NDArray[np.complex128]
-    R_ness: float
-    R_ideal: float
+    R_ness: float | None  # phase order of the NESS; None where a local phase is unsupported
+    R_ideal: float | None  # phase order of the ground state; None where unsupported
     purity: float  # Tr(ρ²) — 1 for pure, 1/d for maximally mixed
-    gap_R: float  # R_ideal - R_ness
+    gap_R: float | None  # R_ideal - R_ness, None unless both exist
+    vector_order_ness: float  # |mean(<X_q> + i<Y_q>)| of the NESS
+    vector_order_ideal: float  # |mean(<X_q> + i<Y_q>)| of the ground state
+    vector_gap: float  # vector_order_ideal - vector_order_ness
 
 
 @dataclass
@@ -50,11 +59,14 @@ class NESSScanResult:
     """NESS scan across coupling strength."""
 
     k_values: NDArray[np.float64]
-    R_ness: NDArray[np.float64]
-    R_ideal: NDArray[np.float64]
+    R_ness: NDArray[np.float64]  # NaN where the NESS phase order is unsupported
+    R_ideal: NDArray[np.float64]  # NaN where the ground-state phase order is unsupported
     purity: NDArray[np.float64]
-    gap_R: NDArray[np.float64]  # R_ideal - R_ness at each K
-    noise_resilience: float  # K where gap_R is minimized
+    gap_R: NDArray[np.float64]  # R_ideal - R_ness at each K; NaN unless both exist
+    noise_resilience: float | None  # K where |gap_R| is minimal over supported rows, else None
+    vector_order_ness: NDArray[np.float64]
+    vector_order_ideal: NDArray[np.float64]
+    vector_gap: NDArray[np.float64]  # vector_order_ideal - vector_order_ness at each K
 
 
 def _lindblad_superoperator(
@@ -82,23 +94,6 @@ def _lindblad_superoperator(
     return L_total
 
 
-def _R_from_statevector(psi: NDArray[np.complex128], n: int) -> float:
-    """R from pure state."""
-    from qiskit.quantum_info import SparsePauliOp, Statevector
-
-    sv = Statevector(np.ascontiguousarray(psi))
-    phases = np.zeros(n)
-    for k in range(n):
-        x_str = ["I"] * n
-        x_str[k] = "X"
-        y_str = ["I"] * n
-        y_str[k] = "Y"
-        ex = float(sv.expectation_value(SparsePauliOp("".join(reversed(x_str)))).real)
-        ey = float(sv.expectation_value(SparsePauliOp("".join(reversed(y_str)))).real)
-        phases[k] = np.arctan2(ey, ex)
-    return float(abs(np.mean(np.exp(1j * phases))))
-
-
 def compute_ness(
     omega: NDArray[np.float64],
     K_topology: NDArray[np.float64],
@@ -107,6 +102,7 @@ def compute_ness(
     t_relax: float = 50.0,
     *,
     max_dense_gib: float | None = None,
+    amplitude_floor: float = DEFAULT_AMPLITUDE_FLOOR,
 ) -> NESSResult:
     """Compute NESS at a single coupling strength.
 
@@ -114,6 +110,10 @@ def compute_ness(
     full Hamiltonian, a full density matrix, and a vectorised Lindblad
     superoperator of shape ``(4**n, 4**n)``. ``max_dense_gib`` gates that
     rank-4 allocation before any dense Hilbert object is built.
+
+    The phase orders ``R_ness`` and ``R_ideal`` are ``None`` when any site's local transverse
+    coherence is at or below ``amplitude_floor``; the transverse-vector orders are always
+    reported. A zero transverse vector is never scored as a synchronised phase.
     """
     n = len(omega)
     require_dense_allocation(
@@ -138,13 +138,16 @@ def compute_ness(
     rho_ness = (rho_ness + rho_ness.conj().T) / 2
     rho_ness /= np.trace(rho_ness)
 
-    R_ness = _R_from_density_matrix(rho_ness, n)
+    ness_order = transverse_order(rho_ness, n, amplitude_floor=amplitude_floor)
     purity = float(np.real(np.trace(rho_ness @ rho_ness)))
 
     # Ideal: ground state R
     eigenvalues, eigenvectors = np.linalg.eigh(H_mat)
     psi_gs = eigenvectors[:, 0]
-    R_ideal = _R_from_statevector(psi_gs, n)
+    ideal_order = transverse_order(psi_gs, n, amplitude_floor=amplitude_floor)
+    R_ness = ness_order.phase_order
+    R_ideal = ideal_order.phase_order
+    gap_R = None if R_ness is None or R_ideal is None else R_ideal - R_ness
 
     return NESSResult(
         K_base=K_base,
@@ -152,7 +155,10 @@ def compute_ness(
         R_ness=R_ness,
         R_ideal=R_ideal,
         purity=purity,
-        gap_R=R_ideal - R_ness,
+        gap_R=gap_R,
+        vector_order_ness=ness_order.vector_order,
+        vector_order_ideal=ideal_order.vector_order,
+        vector_gap=ideal_order.vector_order - ness_order.vector_order,
     )
 
 
@@ -163,16 +169,25 @@ def ness_vs_coupling(
     gamma: float = 0.1,
     *,
     max_dense_gib: float | None = None,
+    amplitude_floor: float = DEFAULT_AMPLITUDE_FLOOR,
 ) -> NESSScanResult:
-    """Scan NESS across coupling strength."""
+    """Scan NESS across coupling strength.
+
+    Phase-order arrays hold NaN where the phase order is unsupported. ``noise_resilience`` is
+    the coupling of minimal ``|gap_R|`` among rows where both phase orders exist, or ``None``
+    when no such row exists. The transverse-vector arrays are defined at every row.
+    """
     if k_range is None:
         k_range = np.linspace(0.5, 5.0, 15, dtype=np.float64)
+    k_range = require_ordered_grid(k_range)
 
     n_k = len(k_range)
-    R_ness = np.zeros(n_k)
-    R_ideal = np.zeros(n_k)
+    R_ness = np.full(n_k, np.nan)
+    R_ideal = np.full(n_k, np.nan)
     purity = np.zeros(n_k)
-    gap = np.zeros(n_k)
+    gap = np.full(n_k, np.nan)
+    v_ness = np.zeros(n_k)
+    v_ideal = np.zeros(n_k)
 
     for idx, kb in enumerate(k_range):
         result = compute_ness(
@@ -181,14 +196,17 @@ def ness_vs_coupling(
             float(kb),
             gamma,
             max_dense_gib=max_dense_gib,
+            amplitude_floor=amplitude_floor,
         )
-        R_ness[idx] = result.R_ness
-        R_ideal[idx] = result.R_ideal
+        R_ness[idx] = as_nan(result.R_ness)
+        R_ideal[idx] = as_nan(result.R_ideal)
+        gap[idx] = as_nan(result.gap_R)
         purity[idx] = result.purity
-        gap[idx] = result.gap_R
+        v_ness[idx] = result.vector_order_ness
+        v_ideal[idx] = result.vector_order_ideal
 
-    # Noise resilience: K where gap is minimized
-    resilience_k = float(k_range[int(np.argmin(np.abs(gap)))])
+    # Noise resilience: K where |gap| is minimal among rows where both phase orders exist
+    resilience_k = coordinate_of_smallest(k_range, gap)
 
     return NESSScanResult(
         k_values=k_range,
@@ -197,4 +215,7 @@ def ness_vs_coupling(
         purity=purity,
         gap_R=gap,
         noise_resilience=resilience_k,
+        vector_order_ness=v_ness,
+        vector_order_ideal=v_ideal,
+        vector_gap=v_ideal - v_ness,
     )

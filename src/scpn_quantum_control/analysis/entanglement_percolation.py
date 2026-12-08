@@ -36,6 +36,13 @@ from qiskit.quantum_info import DensityMatrix, Statevector, partial_trace
 
 from ..bridge.knm_hamiltonian import knm_to_dense_matrix, knm_to_hamiltonian
 from ..dense_budget import require_dense_allocation
+from .transverse_order import (
+    DEFAULT_AMPLITUDE_FLOOR,
+    as_nan,
+    require_ordered_grid,
+    threshold_onset,
+    transverse_order,
+)
 
 
 @dataclass
@@ -47,9 +54,12 @@ class PercolationScanResult:
     max_concurrence: NDArray[np.float64]  # max pairwise concurrence at each K
     mean_concurrence: NDArray[np.float64]  # mean pairwise concurrence at each K
     n_entangled_pairs: NDArray[np.float64]  # number of entangled pairs at each K
-    R_values: NDArray[np.float64]  # Kuramoto order parameter at each K
+    R_values: NDArray[np.float64]  # phase order at each K; NaN where a local phase is unsupported
     k_percolation: float | None  # K where entanglement graph first percolates
-    k_sync: float | None  # K where R first exceeds threshold
+    k_sync: float | None  # K where the phase order first exceeds the threshold (see k_sync_status)
+    R_supported: NDArray[np.bool_]  # True where every site's local phase is supported
+    vector_order_values: NDArray[np.float64]  # |mean(<X_q> + i<Y_q>)| at each K, always defined
+    k_sync_status: str  # one of transverse_order.ONSET_STATUSES
 
 
 def _concurrence_2qubit(rho_mat: NDArray[np.complex128]) -> float:
@@ -61,23 +71,6 @@ def _concurrence_2qubit(rho_mat: NDArray[np.complex128]) -> float:
     eigvals = np.sort(np.abs(np.linalg.eigvals(product)))[::-1]
     sqrt_eigvals = np.sqrt(np.maximum(eigvals, 0))
     return float(max(0, sqrt_eigvals[0] - sqrt_eigvals[1] - sqrt_eigvals[2] - sqrt_eigvals[3]))
-
-
-def _order_parameter_from_state(psi: NDArray[np.complex128], n: int) -> float:
-    """R = |mean(exp(i*theta_k))| from statevector."""
-    sv = Statevector(np.ascontiguousarray(psi))
-    phases = np.zeros(n)
-    for k in range(n):
-        x_op = ["I"] * n
-        x_op[k] = "X"
-        y_op = ["I"] * n
-        y_op[k] = "Y"
-        from qiskit.quantum_info import SparsePauliOp
-
-        ex = float(sv.expectation_value(SparsePauliOp("".join(reversed(x_op)))).real)
-        ey = float(sv.expectation_value(SparsePauliOp("".join(reversed(y_op)))).real)
-        phases[k] = np.arctan2(ey, ex)
-    return float(abs(np.mean(np.exp(1j * phases))))
 
 
 def concurrence_map_exact(
@@ -122,15 +115,25 @@ def percolation_scan(
     R_threshold: float = 0.5,
     *,
     max_dense_gib: float | None = None,
+    amplitude_floor: float = DEFAULT_AMPLITUDE_FLOOR,
 ) -> PercolationScanResult:
     """Scan entanglement percolation and sync order parameter across K.
 
     K_topology: normalized coupling matrix (max=1), scaled by k_range values.
     concurrence_threshold: minimum concurrence to count a pair as entangled.
-    R_threshold: R value to define sync onset.
+    R_threshold: phase-order value that defines the synchronisation onset.
+    amplitude_floor: amplitude at or below which a local phase is not supported.
+
+    A ground state whose local transverse coherences vanish (for example the vacuum, or a
+    fixed-excitation entangled state) has no local phase: its phase order is NaN with
+    ``R_supported`` false, and ``vector_order_values`` reports zero. The onset ``k_sync`` is
+    taken only over a finite, strictly increasing grid; ``k_sync_status`` says whether it is a
+    crossing, already above at the first point, absent, or indeterminate because an unsupported
+    point comes first.
     """
     if k_range is None:
         k_range = np.linspace(0.1, 5.0, 20, dtype=np.float64)
+    k_range = require_ordered_grid(k_range)
 
     n = len(omega)
     n_k = len(k_range)
@@ -145,10 +148,11 @@ def percolation_scan(
     max_conc = np.zeros(n_k)
     mean_conc = np.zeros(n_k)
     n_pairs = np.zeros(n_k)
-    R_vals = np.zeros(n_k)
+    R_vals = np.full(n_k, np.nan)
+    R_ok = np.zeros(n_k, dtype=np.bool_)
+    vector_vals = np.zeros(n_k)
 
     k_perc = None
-    k_sync = None
 
     for idx, kb in enumerate(k_range):
         K = float(kb) * K_topology
@@ -167,13 +171,15 @@ def percolation_scan(
         mean_conc[idx] = float(np.mean(upper[upper > 0])) if np.any(upper > 0) else 0.0
         n_pairs[idx] = float(np.sum(upper > concurrence_threshold))
 
-        # Order parameter
-        R_vals[idx] = _order_parameter_from_state(psi0, n)
+        order = transverse_order(psi0, n, amplitude_floor=amplitude_floor)
+        R_vals[idx] = as_nan(order.phase_order)
+        R_ok[idx] = order.phase_order is not None
+        vector_vals[idx] = order.vector_order
 
         if k_perc is None and fiedler[idx] > 1e-10:
             k_perc = float(kb)
-        if k_sync is None and R_vals[idx] > R_threshold:
-            k_sync = float(kb)
+
+    onset = threshold_onset(k_range, R_vals, R_ok, R_threshold)
 
     return PercolationScanResult(
         k_values=k_range,
@@ -183,5 +189,8 @@ def percolation_scan(
         n_entangled_pairs=n_pairs,
         R_values=R_vals,
         k_percolation=k_perc,
-        k_sync=k_sync,
+        k_sync=onset.k,
+        R_supported=R_ok,
+        vector_order_values=vector_vals,
+        k_sync_status=onset.status,
     )

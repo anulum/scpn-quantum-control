@@ -4,6 +4,25 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Fixed: a quantum state with no local transverse coherence was scored as perfectly synchronised.
+  - The synchronisation order of `entanglement_percolation`, `critical_concordance`, `lindblad_ness`,
+    `xxz_phase_diagram`, `quantum_mpemba` and the PennyLane runner took each local phase as
+    `atan2(<Y_q>, <X_q>)`, so a zero transverse vector became a unit phasor: the vacuum reported an order of 1
+    and a percolation scan reported a synchronisation onset at zero coupling.
+  - The new module `analysis.transverse_order` computes the local coherences `<X_q> + i<Y_q>` of the physical
+    qubits and keeps two estimators apart: the phase order, reported only when every site's amplitude exceeds
+    a declared floor and otherwise absent (`None`, or NaN in scan arrays with a support mask), and the
+    transverse-vector order `|mean(<X_q> + i<Y_q>)|`, defined for every state.
+  - Exact ground states and amplitude-damped steady states of the Kuramoto-XY model conserve excitation
+    number, so they carry no local phase: their phase order is now absent and their vector order is zero.
+  - Scan onsets are taken over finite, strictly increasing grids and report how they were reached
+    (`crossing`, `already_above_at_entry`, `no_crossing`, `indeterminate`). The phase-order derivative probe
+    of `critical_concordance` gives a coupling only on a fully supported, non-flat scan with one steepest
+    point; a flat scan no longer selects its first point.
+  - Migration: phase-order fields are now `float | None` (scalars) or NaN-bearing arrays with a support mask;
+    new fields carry the vector order. `noise_resilience` is `None` when no row has both phase orders. The
+    PennyLane runner sets its amplitude floor from the shot count unless one is given.
+
 - The result inspector admits a 100 000-point trajectory, so the trajectory budget is met.
   - The sample ceiling rises from 65 536 to 131 072 and the import ceiling from 2 MiB to 64 MiB. The old byte
     ceiling was the real limit: the CLI writes indented JSON, about 320–345 bytes a sample, so 2 MiB held about

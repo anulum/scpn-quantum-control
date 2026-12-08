@@ -81,10 +81,16 @@ class TestMpembaExperiment:
         T = _ring_topology(n)
         omega = OMEGA_N_16[:n]
         result = mpemba_experiment(omega, T, K_base=2.0, gamma=0.2, t_max=2.0, n_steps=8)
-        assert np.all(result.R_near >= 0)
-        assert np.all(result.R_near <= 1.0 + 1e-10)
-        assert np.all(result.R_far >= 0)
-        assert np.all(result.R_far <= 1.0 + 1e-10)
+        # The near branch starts in an XY eigenstate: no local phase at any time.
+        assert not np.any(result.R_near_supported)
+        assert np.all(np.isnan(result.R_near))
+        np.testing.assert_allclose(result.vector_order_near, 0.0, atol=1e-12)
+        # The far branch starts in |+>^n: fully aligned phases, then a decaying vector.
+        assert np.all(result.R_far_supported)
+        assert result.R_far[0] == pytest.approx(1.0)
+        assert result.vector_order_far[0] == pytest.approx(1.0)
+        assert np.all((result.R_far >= 0.0) & (result.R_far <= 1.0 + 1e-10))
+        assert result.vector_order_far[-1] < result.vector_order_far[0]
 
     def test_crossing_time_if_mpemba(self) -> None:
         """If Mpemba detected, crossing time should be positive."""
@@ -185,8 +191,9 @@ def test_mpemba_R_near_bounded() -> None:
     T = _ring_topology(n)
     omega = OMEGA_N_16[:n]
     result = mpemba_experiment(omega, T, K_base=2.0, gamma=0.2, t_max=2.0, n_steps=8)
-    assert np.all(result.R_near >= 0)
-    assert np.all(result.R_near <= 1.0 + 1e-10)
+    np.testing.assert_array_equal(np.isnan(result.R_near), ~result.R_near_supported)
+    supported = result.R_near[result.R_near_supported]
+    assert np.all((supported >= 0.0) & (supported <= 1.0 + 1e-10))
 
 
 def test_mpemba_4qubit() -> None:

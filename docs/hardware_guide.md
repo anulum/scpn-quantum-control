@@ -724,7 +724,8 @@ from scpn_quantum_control.hardware.pennylane_adapter import PennyLaneRunner
 
 runner = PennyLaneRunner(K, omega, device="default.qubit")
 result = runner.run_trotter(t=0.5, reps=2)
-# result: PennyLaneResult(energy, order_parameter, n_qubits, device_name, statevector)
+# result: PennyLaneResult(energy, order_parameter, statevector, device_name, n_qubits, vector_order)
+# order_parameter is None when a measured local phase is not resolved above the amplitude floor
 ```
 
 Device strings are trimmed before dispatch. Malformed native-gate payloads are

@@ -75,15 +75,27 @@ class TestCriticalConcordance:
         result = critical_concordance(omega, T, k_range=np.linspace(0.5, 5.0, 8))
         assert result.k_c_from_gap is not None
 
-    def test_R_derivative_k_c(self) -> None:
-        """The order-parameter derivative gives a critical coupling in range."""
+    def test_unsupported_phase_order_gives_no_derivative_onset(self) -> None:
+        """XY ground states have no local phase, so the phase-order probe gives no K_c.
+
+        The derivative is never taken over undefined phases, and the reason is reported.
+        """
         n = 3
         T = _ring_topology(n)
         omega = OMEGA_N_16[:n]
         result = critical_concordance(omega, T, k_range=np.linspace(0.5, 5.0, 8))
-        assert result.k_c_from_R_deriv is not None
-        assert result.k_c_from_R_deriv >= 0.5
-        assert result.k_c_from_R_deriv <= 5.0
+        assert result.k_c_from_R_deriv is None
+        assert result.k_c_from_R_deriv_reason == "unsupported_rows"
+        assert not np.any(result.R_supported)
+        np.testing.assert_allclose(result.vector_order_values, 0.0, atol=1e-12)
+
+    def test_rejects_non_positive_derivative_floor(self) -> None:
+        """The derivative resolution floor must be positive."""
+        T = _ring_topology(2)
+        with pytest.raises(ValueError, match="derivative_floor"):
+            critical_concordance(
+                OMEGA_N_16[:2], T, k_range=np.linspace(0.5, 1.0, 3), derivative_floor=0.0
+            )
 
     def test_concordance_spread_finite(self) -> None:
         """If multiple estimates exist, spread should be finite."""

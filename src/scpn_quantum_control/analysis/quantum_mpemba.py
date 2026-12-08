@@ -42,6 +42,7 @@ from scipy.linalg import expm
 
 from ..bridge.knm_hamiltonian import knm_to_dense_matrix
 from ..dense_budget import require_dense_allocation
+from .transverse_order import DEFAULT_AMPLITUDE_FLOOR, as_nan, transverse_order
 
 
 @dataclass
@@ -51,12 +52,16 @@ class MpembaResult:
     times: NDArray[np.float64]
     fidelity_near: NDArray[np.float64]  # F(ρ(t), ρ_ss) for "near" initial state
     fidelity_far: NDArray[np.float64]  # F(ρ(t), ρ_ss) for "far" initial state
-    R_near: NDArray[np.float64]  # order parameter for near
-    R_far: NDArray[np.float64]  # order parameter for far
+    R_near: NDArray[np.float64]  # phase order for near; NaN where a local phase is unsupported
+    R_far: NDArray[np.float64]  # phase order for far; NaN where a local phase is unsupported
     initial_distance_near: float  # 1 - F(ρ_near, ρ_ss)
     initial_distance_far: float  # 1 - F(ρ_far, ρ_ss)
     has_mpemba: bool  # far state reaches equilibrium first
     crossing_time: float | None  # time when far overtakes near
+    R_near_supported: NDArray[np.bool_]  # True where every site's local phase is supported
+    R_far_supported: NDArray[np.bool_]
+    vector_order_near: NDArray[np.float64]  # |mean(<X_q> + i<Y_q>)|, always defined
+    vector_order_far: NDArray[np.float64]
 
 
 def _validate_mpemba_inputs(
@@ -141,31 +146,6 @@ def _matrix_sqrt(A: NDArray[np.complex128]) -> NDArray[np.complex128]:
     return result
 
 
-def _R_from_density_matrix(rho: NDArray[np.complex128], n_qubits: int) -> float:
-    """Order parameter R from density matrix."""
-    phases = np.zeros(n_qubits)
-
-    for k in range(n_qubits):
-        # Build single-qubit X and Y operators
-        for pauli_idx, pauli in enumerate(
-            [
-                np.array([[0, 1], [1, 0]], dtype=complex),  # X
-                np.array([[0, -1j], [1j, 0]], dtype=complex),  # Y
-            ]
-        ):
-            op = np.eye(1)
-            for j in range(n_qubits):
-                op = np.kron(op, pauli if j == k else np.eye(2))
-            exp_val = float(np.real(np.trace(rho @ op)))
-            if pauli_idx == 0:
-                ex = exp_val
-            else:
-                ey = exp_val
-        phases[k] = np.arctan2(ey, ex)
-
-    return float(abs(np.mean(np.exp(1j * phases))))
-
-
 def mpemba_experiment(
     omega: NDArray[np.float64],
     K_topology: NDArray[np.float64],
@@ -175,6 +155,7 @@ def mpemba_experiment(
     n_steps: int = 30,
     *,
     max_dense_gib: float | None = None,
+    amplitude_floor: float = DEFAULT_AMPLITUDE_FLOOR,
 ) -> MpembaResult:
     """Run quantum Mpemba experiment for synchronization.
 
@@ -188,6 +169,10 @@ def mpemba_experiment(
     full density matrices and a vectorised Lindblad superoperator of shape
     ``(4**n, 4**n)``. ``max_dense_gib`` gates that rank-4 allocation before any
     dense Hamiltonian is built.
+
+    ``R_near`` and ``R_far`` hold the phase order where every site's local phase is supported
+    (amplitude above ``amplitude_floor``) and NaN elsewhere, with the support masks beside them;
+    the transverse-vector orders are defined at every time.
     """
     omega, K_topology, K_base, gamma, t_max, n_steps = _validate_mpemba_inputs(
         omega,
@@ -240,13 +225,26 @@ def mpemba_experiment(
     times = np.linspace(0, t_max, n_steps + 1, dtype=np.float64)
     fid_near = np.zeros(n_steps + 1)
     fid_far = np.zeros(n_steps + 1)
-    R_near_arr = np.zeros(n_steps + 1)
-    R_far_arr = np.zeros(n_steps + 1)
+    R_near_arr = np.full(n_steps + 1, np.nan)
+    R_far_arr = np.full(n_steps + 1, np.nan)
+    near_ok = np.zeros(n_steps + 1, dtype=np.bool_)
+    far_ok = np.zeros(n_steps + 1, dtype=np.bool_)
+    v_near = np.zeros(n_steps + 1)
+    v_far = np.zeros(n_steps + 1)
+
+    def record(index: int, rho_a: NDArray[np.complex128], rho_b: NDArray[np.complex128]) -> None:
+        for rho, values, ok, vector in (
+            (rho_a, R_near_arr, near_ok, v_near),
+            (rho_b, R_far_arr, far_ok, v_far),
+        ):
+            order = transverse_order(rho, n, amplitude_floor=amplitude_floor)
+            values[index] = as_nan(order.phase_order)
+            ok[index] = order.phase_order is not None
+            vector[index] = order.vector_order
 
     fid_near[0] = _fidelity(rho_near, rho_ss)
     fid_far[0] = _fidelity(rho_far, rho_ss)
-    R_near_arr[0] = _R_from_density_matrix(rho_near, n)
-    R_far_arr[0] = _R_from_density_matrix(rho_far, n)
+    record(0, rho_near, rho_far)
 
     # Propagator for one time step
     U_dt = expm(L_super * dt)
@@ -263,8 +261,7 @@ def mpemba_experiment(
 
         fid_near[step + 1] = _fidelity(rho_n, rho_ss)
         fid_far[step + 1] = _fidelity(rho_f, rho_ss)
-        R_near_arr[step + 1] = _R_from_density_matrix(rho_n, n)
-        R_far_arr[step + 1] = _R_from_density_matrix(rho_f, n)
+        record(step + 1, rho_n, rho_f)
 
     # Detect Mpemba crossing: far state fidelity overtakes near
     crossing_t = None
@@ -285,4 +282,8 @@ def mpemba_experiment(
         initial_distance_far=d_far,
         has_mpemba=has_mpemba,
         crossing_time=crossing_t,
+        R_near_supported=near_ok,
+        R_far_supported=far_ok,
+        vector_order_near=v_near,
+        vector_order_far=v_far,
     )

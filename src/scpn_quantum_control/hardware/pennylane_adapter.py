@@ -34,6 +34,11 @@ from typing import Any, TypeAlias
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from ..analysis.transverse_order import (
+    DEFAULT_AMPLITUDE_FLOOR,
+    TransverseOrder,
+    order_from_coherences,
+)
 from ..differentiable import GradientResult
 
 try:
@@ -55,10 +60,11 @@ class PennyLaneResult:
     """Result from PennyLane execution."""
 
     energy: float
-    order_parameter: float
+    order_parameter: float | None  # phase order; None where a local phase is unsupported
     statevector: ComplexArray | None
     device_name: str
     n_qubits: int
+    vector_order: float | None = None  # |mean(<X_q> + i<Y_q>)| from the same measurements
 
 
 def is_pennylane_available() -> bool:
@@ -153,6 +159,7 @@ class PennyLaneRunner:
         omega: ArrayLike,
         device: str = "default.qubit",
         shots: int | None = None,
+        amplitude_floor: float | None = None,
         **device_kwargs: Any,
     ) -> None:
         if not _PL_AVAILABLE:
@@ -166,6 +173,19 @@ class PennyLaneRunner:
         self.H = _xy_hamiltonian_pl(self.K, self.omega)
         self.device_name = _normalise_pennylane_device_name(device)
         self.shots = _normalise_shots(shots)
+        if amplitude_floor is None:
+            # Analytic expectations carry rounding only; sampled ones carry a statistical radius.
+            # 3 * sqrt(2 / shots) bounds the amplitude error of two +-1 expectations at about
+            # three standard deviations.
+            amplitude_floor = (
+                DEFAULT_AMPLITUDE_FLOOR
+                if not isinstance(self.shots, int)
+                else 3.0 * float(np.sqrt(2.0 / self.shots))
+            )
+        floor = float(amplitude_floor)
+        if not np.isfinite(floor) or floor < 0.0:
+            raise ValueError("amplitude_floor must be a non-negative finite number")
+        self.amplitude_floor = floor
         self.dev = qml.device(
             self.device_name,
             wires=self.n,
@@ -173,9 +193,13 @@ class PennyLaneRunner:
             **device_kwargs,
         )
 
-    def _measure_order_parameter(self, prepare_state: Callable[[], None]) -> float:
-        """Measure Kuramoto R from local transverse Bloch-vector phases."""
-        phases = np.zeros(self.n)
+    def _measure_order_parameter(self, prepare_state: Callable[[], None]) -> TransverseOrder:
+        """Measure local transverse coherences and derive the phase and vector orders.
+
+        A site whose measured amplitude does not exceed ``self.amplitude_floor`` has no
+        supported phase; the phase order is then ``None`` instead of a unit phasor.
+        """
+        coherences = np.zeros(self.n, dtype=np.complex128)
         for i in range(self.n):
 
             def _measure_x(qubit: int = i) -> Any:
@@ -188,12 +212,9 @@ class PennyLaneRunner:
 
             measure_x = qml.qnode(self.dev)(_measure_x)
             measure_y = qml.qnode(self.dev)(_measure_y)
-            ex = float(measure_x())
-            ey = float(measure_y())
-            phases[i] = np.arctan2(ey, ex)
+            coherences[i] = complex(float(measure_x()), float(measure_y()))
 
-        z = np.mean(np.exp(1j * phases))
-        return float(np.clip(np.abs(z), 0.0, 1.0))
+        return order_from_coherences(coherences, amplitude_floor=self.amplitude_floor)
 
     def _apply_vqe_ansatz(self, params: Any, ansatz_depth: int) -> None:
         """Apply the hardware-efficient VQE ansatz used by this runner."""
@@ -227,14 +248,15 @@ class PennyLaneRunner:
             for _r in range(reps):
                 qml.ApproxTimeEvolution(H, dt, 1)
 
-        r_global = self._measure_order_parameter(prepare_state)
+        order = self._measure_order_parameter(prepare_state)
 
         return PennyLaneResult(
             energy=energy,
-            order_parameter=r_global,
+            order_parameter=order.phase_order,
             statevector=None,
             device_name=self.device_name,
             n_qubits=n,
+            vector_order=order.vector_order,
         )
 
     def run_vqe(
@@ -267,16 +289,15 @@ class PennyLaneRunner:
             params = opt.step(cost_fn, params)
 
         energy = float(cost_fn(params))
-        r_global = self._measure_order_parameter(
-            lambda: self._apply_vqe_ansatz(params, ansatz_depth)
-        )
+        order = self._measure_order_parameter(lambda: self._apply_vqe_ansatz(params, ansatz_depth))
 
         return PennyLaneResult(
             energy=energy,
-            order_parameter=r_global,
+            order_parameter=order.phase_order,
             statevector=None,
             device_name=self.device_name,
             n_qubits=n,
+            vector_order=order.vector_order,
         )
 
     def vqe_value_and_grad(

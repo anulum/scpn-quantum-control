@@ -128,14 +128,27 @@ class TestPercolationScan:
         # At some K, percolation should kick in
         assert result.k_percolation is not None or np.any(result.fiedler_values > 0)
 
-    def test_R_values_are_valid(self) -> None:
-        """Order parameter R should be in [0, 1]."""
+    def test_xy_ground_states_have_no_local_phase(self) -> None:
+        """XY ground states conserve excitation number, so no local phase is supported.
+
+        The phase order is NaN with ``R_supported`` false at every K, the transverse-vector
+        order is zero, and no synchronisation onset is reported.
+        """
         n = 3
         T = _ring_topology(n)
         omega = OMEGA_N_16[:n]
-        result = percolation_scan(omega, T, k_range=np.array([0.5, 2.0, 5.0]))
-        for r in result.R_values:
-            assert 0.0 <= r <= 1.0 + 1e-10
+        result = percolation_scan(omega, T, k_range=np.array([0.0, 0.5, 2.0, 5.0]))
+        assert not np.any(result.R_supported)
+        assert np.all(np.isnan(result.R_values))
+        np.testing.assert_allclose(result.vector_order_values, 0.0, atol=1e-12)
+        assert result.k_sync is None
+        assert result.k_sync_status == "indeterminate"
+
+    def test_rejects_unordered_coupling_grid(self) -> None:
+        """The coupling grid must be finite and strictly increasing."""
+        T = _ring_topology(2)
+        with pytest.raises(ValueError, match="strictly increasing"):
+            percolation_scan(OMEGA_N_16[:2], T, k_range=np.array([1.0, 0.5]))
 
     def test_4qubit_scan(self) -> None:
         """A four-qubit scan counts entangled pairs per coupling."""
@@ -232,31 +245,6 @@ class TestConcurrence2Qubit:
 
         rho = np.eye(4, dtype=np.complex128) / 4.0
         assert _concurrence_2qubit(rho) < 1e-6
-
-
-class TestOrderParameterFromState:
-    """The order parameter of a state."""
-
-    def test_all_up_r_one(self) -> None:
-        """The all-up state gives an order parameter in [0, 1]."""
-        from scpn_quantum_control.analysis.entanglement_percolation import (
-            _order_parameter_from_state,
-        )
-
-        psi = np.zeros(4, dtype=np.complex128)
-        psi[0] = 1.0  # |00⟩
-        r = _order_parameter_from_state(psi, 2)
-        assert 0 <= r <= 1.0
-
-    def test_superposition(self) -> None:
-        """A superposition gives an order parameter in [0, 1]."""
-        from scpn_quantum_control.analysis.entanglement_percolation import (
-            _order_parameter_from_state,
-        )
-
-        psi = np.ones(4, dtype=np.complex128) / 2.0
-        r = _order_parameter_from_state(psi, 2)
-        assert 0 <= r <= 1.0 + 1e-6
 
 
 class TestPercolationScanDefaults:
