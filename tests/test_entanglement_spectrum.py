@@ -184,3 +184,40 @@ class TestEntropyVsCouplingScan:
         k_vals = np.array([0.01, 3.0])
         results = entropy_vs_coupling_scan(omega, k_vals)
         assert results["half_chain_entropy"][0] != results["half_chain_entropy"][1]
+
+
+class TestCentralChargeUnits:
+    """The fit uses natural logarithms; entropies in bits are converted first."""
+
+    SIZES = np.array([1.0, 2.0, 3.0, 4.0])
+    N_TOTAL = 10
+
+    def _exact_curve_nats(self) -> NDArray[np.float64]:
+        chord = (self.N_TOTAL / np.pi) * np.sin(np.pi * self.SIZES / self.N_TOTAL)
+        return (1.0 / 3.0) * np.log(chord) + 0.7
+
+    def test_exact_periodic_c_one_in_nats(self) -> None:
+        """An exact c = 1 curve in nats gives c = 1."""
+        c = fit_cft_central_charge(self.SIZES, self._exact_curve_nats(), self.N_TOTAL)
+        assert c == pytest.approx(1.0)
+
+    def test_exact_periodic_c_one_in_bits(self) -> None:
+        """The same curve in bits gives c = 1 when its unit is declared."""
+        bits = self._exact_curve_nats() / np.log(2.0)
+        c = fit_cft_central_charge(self.SIZES, bits, self.N_TOTAL, entropy_unit="bits")
+        assert c == pytest.approx(1.0)
+        # Read as nats, the bits curve gives the 1/ln 2 error of the published 1.3.0 pipeline.
+        wrong = fit_cft_central_charge(self.SIZES, bits, self.N_TOTAL)
+        assert wrong == pytest.approx(1.0 / np.log(2.0))
+
+    def test_rejects_unknown_unit(self) -> None:
+        """Only bits and nats are accepted."""
+        with pytest.raises(ValueError, match="entropy_unit"):
+            fit_cft_central_charge(
+                self.SIZES, self._exact_curve_nats(), self.N_TOTAL, entropy_unit="dits"
+            )
+
+    def test_scan_keeps_an_unavailable_fit_absent(self) -> None:
+        """With fewer than three subsystem sizes no fit exists, and the scan records None, not 0."""
+        result = entropy_vs_coupling_scan(OMEGA_N_16[:4], k_base_values=np.array([0.5, 1.0]))
+        assert result["cft_central_charge"] == [None, None]

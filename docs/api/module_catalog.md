@@ -5,7 +5,7 @@ module-level class or function discoverable without importing optional
 provider, accelerator, or scientific dependencies.
 
 - **903 modules** across **42 package families**
-- **4881 documented public module-level symbols**
+- **4883 documented public module-level symbols**
 - **883 root-package exports** governed by the stable API surface
 
 The catalog is an inventory, not a stability or product claim. Start with
@@ -719,11 +719,11 @@ Translation symmetry exploitation for homogeneous Kuramoto-XY chains.
 
 Local transverse coherence, local phase support and the two synchronisation order estimators.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/analysis/transverse_order.py) · Public symbols: **9**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/analysis/transverse_order.py) · Public symbols: **11**
 
 **Classes:** `TransverseOrder`, `ThresholdOnset`, `DerivativeOnset`
 
-**Functions:** `local_coherences()`, `transverse_order()`, `order_from_coherences()`, `require_ordered_grid()`, `threshold_onset()`, `derivative_onset()`
+**Functions:** `local_coherences()`, `transverse_order()`, `order_from_coherences()`, `require_ordered_grid()`, `threshold_onset()`, `derivative_onset()`, `as_nan()`, `coordinate_of_smallest()`
 
 ### `scpn_quantum_control.analysis.two_colour_schedule`
 

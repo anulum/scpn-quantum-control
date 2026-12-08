@@ -98,37 +98,58 @@ def von_neumann_entropy(rho: NDArray[np.complex128]) -> float:
 def partial_trace(
     rho: NDArray[np.complex128], keep: list[int], n_qubits: int
 ) -> NDArray[np.complex128]:
-    """Trace out every qubit not listed in ``keep``.
+    """Trace out every physical qubit not listed in ``keep``.
+
+    Physical qubit ``q`` is bit ``q`` of the basis index (little-endian, the convention of the
+    Hamiltonian builders and of Qiskit). The reduced matrix is little-endian over ``keep`` in the
+    given order: ``keep[0]`` is bit 0 of the reduced index, so ``keep=[0, 2]`` and
+    ``keep=[2, 0]`` give matrices related by the swap of the two retained qubits.
 
     Parameters
     ----------
     rho
-        ``2**n_qubits × 2**n_qubits`` density matrix.
+        ``2**n_qubits × 2**n_qubits`` density matrix, little-endian over physical qubits.
     keep
-        Zero-indexed qubits retained in the reduced state.
+        Distinct physical qubits retained in the reduced state, in output order.
     n_qubits
         Total number of qubits.
 
     Returns
     -------
     numpy.ndarray
-        Reduced density matrix in the retained subsystem ordering.
+        Reduced density matrix of shape ``(2**len(keep), 2**len(keep))``.
 
+    Raises
+    ------
+    ValueError
+        If ``n_qubits`` is not positive, ``keep`` repeats a qubit or names one outside
+        ``0 .. n_qubits - 1``, ``rho`` has the wrong shape, or it contains a non-finite value.
     """
-    dims = [2] * n_qubits
-    rho_tensor = rho.reshape(dims + dims)
-
-    trace_out = sorted(set(range(n_qubits)) - set(keep))
-
-    # Trace out qubits from highest index to lowest
-    for q in reversed(trace_out):
-        # Contract axis q with axis q + n_remaining
-        n_remaining = rho_tensor.ndim // 2
-        rho_tensor = np.trace(rho_tensor, axis1=q, axis2=q + n_remaining)
-
-    n_keep = len(keep)
-    d = 2**n_keep
-    return rho_tensor.reshape(d, d)
+    if isinstance(n_qubits, bool) or not isinstance(n_qubits, int) or n_qubits < 1:
+        raise ValueError("n_qubits must be a positive integer")
+    kept = [int(q) for q in keep]
+    if len(set(kept)) != len(kept) or any(q < 0 or q >= n_qubits for q in kept):
+        raise ValueError("keep must list distinct qubits in 0 .. n_qubits - 1")
+    dim = 2**n_qubits
+    data = np.asarray(rho, dtype=np.complex128)
+    if data.shape != (dim, dim):
+        raise ValueError(f"rho shape {data.shape} does not match {n_qubits} qubits")
+    if not np.all(np.isfinite(data)):
+        raise ValueError("rho must contain only finite values")
+    # In the C-order reshape, axis 0 is the most significant bit: physical qubit q is row
+    # axis n-1-q and column axis 2n-1-q. Traced qubits share one label on both sides.
+    row = [n_qubits - 1 - q for q in range(n_qubits)]
+    col = [2 * n_qubits - 1 - q for q in range(n_qubits)]
+    labels_in = list(range(2 * n_qubits))
+    for q in range(n_qubits):
+        if q not in kept:
+            labels_in[col[q]] = row[q]
+    # Output axes, most significant first: keep[-1] .. keep[0], rows then columns.
+    out = [row[q] for q in reversed(kept)] + [col[q] for q in reversed(kept)]
+    tensor = data.reshape([2] * (2 * n_qubits))
+    reduced = np.einsum(tensor, labels_in, out)
+    d = 2 ** len(kept)
+    return np.asarray(reduced, dtype=np.complex128).reshape(d, d)
 
 
 def mutual_information(

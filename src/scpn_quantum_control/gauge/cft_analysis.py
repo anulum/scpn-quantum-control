@@ -89,7 +89,7 @@ def extract_central_charge(
     if len(s_vs_l) < 3:
         return None
     sizes = np.arange(1, n // 2 + 1, dtype=float)
-    return fit_cft_central_charge(sizes, np.array(s_vs_l), n)
+    return fit_cft_central_charge(sizes, np.array(s_vs_l), n, entropy_unit="bits")
 
 
 def cft_analysis(

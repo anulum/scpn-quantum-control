@@ -101,13 +101,20 @@ def fit_cft_central_charge(
     subsystem_sizes: NDArray[np.float64],
     entropies: NDArray[np.float64],
     n_total: int,
+    *,
+    entropy_unit: str = "nats",
 ) -> float | None:
     """Extract CFT central charge c from S(l) = (c/3) log(l) + const.
 
     Uses chord length for finite systems:
         S(l) = (c/3) log((n/π) sin(πl/n)) + const
-    (Calabrese & Cardy 2004)
+    (Calabrese & Cardy 2004). The logarithm is natural, so entropies given in bits
+    (``entropy_unit="bits"``) are converted to nats before the fit. The chord coordinate
+    is the periodic-chain one; the fit is a finite-size diagnostic, not a determination of a
+    universality class.
     """
+    if entropy_unit not in ("bits", "nats"):
+        raise ValueError('entropy_unit must be "bits" or "nats"')
     sizes = np.asarray(subsystem_sizes, dtype=np.float64)
     entropy_values = np.asarray(entropies, dtype=np.float64)
     if sizes.ndim != 1 or entropy_values.ndim != 1:
@@ -131,7 +138,8 @@ def fit_cft_central_charge(
 
     # Linear fit: S = (c/3) × log(x) + const
     A = np.vstack([log_x, np.ones_like(log_x)]).T
-    result = np.linalg.lstsq(A, entropy_values, rcond=None)
+    in_nats = entropy_values * np.log(2.0) if entropy_unit == "bits" else entropy_values
+    result = np.linalg.lstsq(A, in_nats, rcond=None)
     slope = result[0][0]
     c = 3.0 * slope
     return float(c)
@@ -148,7 +156,7 @@ def entanglement_analysis(
     s_vs_l = entropy_vs_subsystem_size(K, omega)
 
     sizes = np.arange(1, n // 2 + 1, dtype=float)
-    c = fit_cft_central_charge(sizes, np.array(s_vs_l), n)
+    c = fit_cft_central_charge(sizes, np.array(s_vs_l), n, entropy_unit="bits")
 
     return EntanglementResult(
         n_qubits=n,
@@ -162,8 +170,11 @@ def entanglement_analysis(
 def entropy_vs_coupling_scan(
     omega: NDArray[np.float64],
     k_base_values: NDArray[np.float64] | None = None,
-) -> dict[str, list[float]]:
+) -> dict[str, list[float | None]]:
     """Scan half-chain entropy S(n/2) vs coupling K_base.
+
+    ``cft_central_charge`` holds ``None`` where no fit is available (fewer than three subsystem
+    sizes); an unavailable fit is never reported as zero.
 
     The peak/inflection of S vs K marks the entanglement transition:
     area law (low K) → log correction (K_c) → volume law (high K).
@@ -174,7 +185,7 @@ def entropy_vs_coupling_scan(
         k_base_values = np.linspace(0.01, 3.0, 30, dtype=np.float64)
 
     n = len(omega)
-    results: dict[str, list[float]] = {
+    results: dict[str, list[float | None]] = {
         "k_base": [],
         "half_chain_entropy": [],
         "cft_central_charge": [],
@@ -185,8 +196,6 @@ def entropy_vs_coupling_scan(
         analysis = entanglement_analysis(K, omega)
         results["k_base"].append(float(kb))
         results["half_chain_entropy"].append(analysis.half_chain_entropy)
-        results["cft_central_charge"].append(
-            analysis.cft_central_charge if analysis.cft_central_charge is not None else 0.0
-        )
+        results["cft_central_charge"].append(analysis.cft_central_charge)
 
     return results

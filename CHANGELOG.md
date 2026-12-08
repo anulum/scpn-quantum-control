@@ -4,6 +4,19 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Fixed: the reduced state of a subsystem was taken over the wrong qubits.
+  - `analysis.quantum_phi.partial_trace` read `keep` as tensor axes, while every state in the package is
+    little-endian over physical qubits (qubit `q` is bit `q` of the index). With three qubits the first
+    single-qubit cut selected physical qubit 2: a Bell pair on q0–q1 gave 0 bits of entanglement instead of 1, its
+    mirror on q1–q2 gave 1 instead of 0, and `keep=[0, 2]` equalled `keep=[2, 0]`.
+  - `keep` now names physical qubits, and the reduced matrix is little-endian over `keep` in the given order.
+    Repeated or out-of-range qubits, wrong shapes and non-finite values are refused. Mutual information, the
+    entanglement entropy and spectrum, the topological observer and the SSGF costs inherit the correction.
+  - The central-charge fit used natural logarithms on entropies in bits, which inflated `c` by `1/ln 2`
+    (an exact `c = 1` curve gave 1.4427). `fit_cft_central_charge` takes `entropy_unit` (`"nats"` by default,
+    `"bits"` converted) and its callers declare bits. An unavailable fit stays `None` in
+    `entropy_vs_coupling_scan` instead of becoming 0.
+
 - Fixed: a quantum state with no local transverse coherence was scored as perfectly synchronised.
   - The synchronisation order of `entanglement_percolation`, `critical_concordance`, `lindblad_ness`,
     `xxz_phase_diagram`, `quantum_mpemba` and the PennyLane runner took each local phase as
