@@ -34,12 +34,12 @@ from typing import Any, TypeAlias
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from ..analysis.transverse_order import (
+from ..differentiable import GradientResult
+from ..phase.transverse_order import (
     DEFAULT_AMPLITUDE_FLOOR,
     TransverseOrder,
     order_from_coherences,
 )
-from ..differentiable import GradientResult
 
 try:
     import pennylane as _pennylane

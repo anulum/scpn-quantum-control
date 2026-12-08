@@ -12,8 +12,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from scpn_quantum_control.analysis.transverse_order import DEFAULT_AMPLITUDE_FLOOR
 from scpn_quantum_control.bridge.knm_hamiltonian import OMEGA_N_16, build_knm_paper27
+from scpn_quantum_control.phase.transverse_order import DEFAULT_AMPLITUDE_FLOOR
 
 try:
     from scpn_quantum_control.hardware.pennylane_adapter import (

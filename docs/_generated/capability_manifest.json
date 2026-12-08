@@ -10,10 +10,10 @@
     "public_api_exports": 883,
     "public_documentation_pages": 385,
     "python_model_classes": 1723,
-    "python_model_source_modules": 903,
+    "python_model_source_modules": 904,
     "rust_pyo3_model_wrappers": 177,
     "rust_source_modules": 53,
-    "test_files": 1684
+    "test_files": 1685
   },
   "documentation": {
     "examples": [
@@ -742,7 +742,7 @@
       {
         "package": "phase",
         "path": "src/scpn_quantum_control/phase",
-        "python_modules": 125
+        "python_modules": 126
       },
       {
         "package": "psi_field",
@@ -7364,7 +7364,7 @@
       },
       {
         "name": "TransverseOrder",
-        "path": "src/scpn_quantum_control/analysis/transverse_order.py"
+        "path": "src/scpn_quantum_control/phase/transverse_order.py"
       },
       {
         "name": "TrialBatch",
@@ -8390,6 +8390,7 @@
       "src/scpn_quantum_control/phase/torch_training_loop_matrix.py",
       "src/scpn_quantum_control/phase/trainability.py",
       "src/scpn_quantum_control/phase/transform_nesting.py",
+      "src/scpn_quantum_control/phase/transverse_order.py",
       "src/scpn_quantum_control/phase/trotter_error.py",
       "src/scpn_quantum_control/phase/trotter_upde.py",
       "src/scpn_quantum_control/phase/variational_metric.py",
@@ -10911,6 +10912,7 @@
       "tests/test_phase_trainability.py",
       "tests/test_phase_trainability_quality_gate.py",
       "tests/test_phase_transform_nesting.py",
+      "tests/test_phase_transverse_order.py",
       "tests/test_phase_vqe.py",
       "tests/test_physics_accuracy.py",
       "tests/test_physics_first_tutorial.py",

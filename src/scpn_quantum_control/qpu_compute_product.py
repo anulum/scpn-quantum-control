@@ -22,13 +22,13 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Final, Literal, cast
 
-from .hardware._count_integrity import execution_count
 from .hardware_safe_execution import (
     HARDWARE_SAFE_EXECUTION_CLAIM_BOUNDARY,
     AuditRecord,
     EnforceMode,
     build_audit_record,
     enforce_execution_request,
+    execution_count,
 )
 from .qpu_compute_types import SUPPORTED_BACKEND_POLICIES, SUPPORTED_KERNELS
 

@@ -31,6 +31,7 @@ from scpn_quantum_control.hardware_safe_execution import (
     default_execution_policy,
     dry_run_execution_plan,
     enforce_execution_request,
+    execution_count,
     get_execution_policy,
     iter_execution_policies,
     list_execution_policy_ids,
@@ -192,6 +193,7 @@ def test_module_exports() -> None:
     assert "dry_run_execution_plan" in hardware_safe_execution.__all__
     assert "enforce_execution_request" in hardware_safe_execution.__all__
     assert "default_execution_policy" in hardware_safe_execution.__all__
+    assert "execution_count" in hardware_safe_execution.__all__
 
 
 def test_invalid_dimensions_and_mode() -> None:
@@ -794,6 +796,30 @@ def test_malformed_rates_refused_by_policy_and_imported_registry(invalid: object
     )
     with pytest.raises(ValueError, match="cost_usd_per_shot"):
         assert_hardware_safe_execution_integrity(registry)
+
+
+@pytest.mark.parametrize("value", [1, 7, np.int64(5), 10**30])
+def test_execution_count_returns_a_builtin_integer(value: object) -> None:
+    """Accept integral counts of any width and hand back a plain ``int``."""
+    count = execution_count(value, "shots")
+    assert type(count) is int
+    assert count == int(cast(Any, value))
+
+
+def test_execution_count_zero_only_when_allowed() -> None:
+    """Zero is a count only where the caller declares an empty count possible."""
+    assert execution_count(0, "estimated_total_shots", allow_zero=True) == 0
+    with pytest.raises(ValueError, match="^shots must be positive$"):
+        execution_count(0, "shots")
+    with pytest.raises(ValueError, match="^shots must be non-negative$"):
+        execution_count(-1, "shots", allow_zero=True)
+
+
+@pytest.mark.parametrize("value", [True, np.bool_(True), 2.0, Decimal("2"), "2", None])
+def test_execution_count_refuses_non_integral_values(value: object) -> None:
+    """Refuse booleans, floats, decimals, strings and absent values instead of truncating."""
+    with pytest.raises(ValueError, match="^n_params must be an integer$"):
+        execution_count(value, "n_params")
 
 
 def test_counts_remain_exact_through_decisions_and_audit() -> None:

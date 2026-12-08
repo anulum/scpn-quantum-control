@@ -22,10 +22,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, fields
 from decimal import Decimal
 from math import isfinite
-from numbers import Real
+from numbers import Integral, Real
 from typing import Final, Literal
-
-from .hardware._count_integrity import execution_count
 
 CostModelStatus = Literal["unavailable", "rate_table", "blocked"]
 """Cost-model honesty vocabulary (never invent vendor rate tables)."""
@@ -49,6 +47,39 @@ HARDWARE_SAFE_EXECUTION_CLAIM_BOUNDARY: Final[str] = (
 
 # Fixture rate only for the explicit rate_table demo policy (documented test fixture).
 _FIXTURE_RATE_USD_PER_SHOT: Final[float] = 0.0  # free fixture; real rates are owner data
+
+
+def execution_count(value: object, name: str, *, allow_zero: bool = False) -> int:
+    """Return a shot, parameter or term count as a plain integer before budget arithmetic.
+
+    Parameters
+    ----------
+    value : object
+        The count to check. Only integral numbers are accepted; ``bool``, floats, decimals and
+        numeric strings are refused rather than truncated.
+    name : str
+        Field name used in the refusal message.
+    allow_zero : bool, optional
+        Accept zero (a count that may be empty); by default the count must be positive.
+
+    Returns
+    -------
+    int
+        The count as a built-in ``int``, safe for budget arithmetic and JSON export.
+
+    Raises
+    ------
+    ValueError
+        If ``value`` is not an integral number, is negative, or is zero without ``allow_zero``.
+
+    """
+    if isinstance(value, bool) or not isinstance(value, Integral):
+        raise ValueError(f"{name} must be an integer")
+    count = int(value)
+    if count < 0 or (count == 0 and not allow_zero):
+        bound = "non-negative" if allow_zero else "positive"
+        raise ValueError(f"{name} must be {bound}")
+    return count
 
 
 def _finite_amount(value: object, name: str) -> float:
@@ -965,6 +996,7 @@ __all__ = [
     "default_execution_policy",
     "dry_run_execution_plan",
     "enforce_execution_request",
+    "execution_count",
     "get_execution_policy",
     "iter_execution_policies",
     "list_execution_policy_ids",

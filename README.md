@@ -157,7 +157,7 @@ claims only when the evidence exists.
 |---|---:|
 | Package version | 1.4.0 |
 | Public API exports | 883 |
-| Python source modules | 903 |
+| Python source modules | 904 |
 | Public Python classes | 1723 |
 | Domain package families | 41 |
 | API documentation pages | 14 |
@@ -166,7 +166,7 @@ claims only when the evidence exists.
 | Notebook files | 109 |
 | Example files | 43 |
 | Optional extras | 43 |
-| Python test files | 1684 |
+| Python test files | 1685 |
 | Public documentation pages | 385 |
 | GitHub Actions workflows | 45 |
 

@@ -193,12 +193,18 @@ as $(|01\rangle + |10\rangle)/\sqrt{2}$) has no local phase: its phase order is 
 vector order is zero. The Kuramoto-XY Hamiltonian and amplitude damping both conserve this
 structure, so exact ground states and steady states of those models carry no local phase.
 
+The estimators live in `scpn_quantum_control.phase.transverse_order`, beside the quantum
+Kuramoto-XY simulation, and the hardware runners use the same module. The onsets along a
+scan are in `scpn_quantum_control.analysis.transverse_order`.
+
 ```python
 from scpn_quantum_control.analysis.transverse_order import (
-    transverse_order,
-    order_from_coherences,
-    threshold_onset,
     derivative_onset,
+    threshold_onset,
+)
+from scpn_quantum_control.phase.transverse_order import (
+    order_from_coherences,
+    transverse_order,
 )
 ```
 

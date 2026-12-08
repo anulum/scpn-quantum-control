@@ -36,13 +36,8 @@ from qiskit.quantum_info import DensityMatrix, Statevector, partial_trace
 
 from ..bridge.knm_hamiltonian import knm_to_dense_matrix, knm_to_hamiltonian
 from ..dense_budget import require_dense_allocation
-from .transverse_order import (
-    DEFAULT_AMPLITUDE_FLOOR,
-    as_nan,
-    require_ordered_grid,
-    threshold_onset,
-    transverse_order,
-)
+from ..phase.transverse_order import DEFAULT_AMPLITUDE_FLOOR, transverse_order
+from .transverse_order import as_nan, require_ordered_grid, threshold_onset
 
 
 @dataclass

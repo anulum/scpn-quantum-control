@@ -23,7 +23,8 @@ recorded evidence.
 - Added: the measured four-oscillator forecast trace ships in the wheel and is checked by SHA-256 when it is loaded.
 - Fixed: S3 hardware dossier exports validate the retained readiness record and stage their files atomically.
 - Fixed: hardware plans keep exact positive shot counts instead of clamping them to 1024, and keep the original
-  enforcement evidence.
+  enforcement evidence. One public check, `hardware_safe_execution.execution_count`, admits every shot,
+  parameter and term count of the hardware-safe policy, the QPU compute product and the active-sensing product.
 - Fixed: S3 pulse schedules are validated, provider limits are compared in seconds, and hypergeometric and ICI pulse
   grids are checked.
 - Added: offline replays of the historical Garnet parity benchmark, its mixed-model interval coverage and the lagged
@@ -54,16 +55,16 @@ recorded evidence.
     `xxz_phase_diagram`, `quantum_mpemba` and the PennyLane runner took each local phase as
     `atan2(<Y_q>, <X_q>)`, so a zero transverse vector became a unit phasor: the vacuum reported an order of 1
     and a percolation scan reported a synchronisation onset at zero coupling.
-  - The new module `analysis.transverse_order` computes the local coherences `<X_q> + i<Y_q>` of the physical
+  - The new module `phase.transverse_order` computes the local coherences `<X_q> + i<Y_q>` of the physical
     qubits and keeps two estimators apart: the phase order, reported only when every site's amplitude exceeds
     a declared floor and otherwise absent (`None`, or NaN in scan arrays with a support mask), and the
     transverse-vector order `|mean(<X_q> + i<Y_q>)|`, defined for every state.
   - Exact ground states and amplitude-damped steady states of the Kuramoto-XY model conserve excitation
     number, so they carry no local phase: their phase order is now absent and their vector order is zero.
-  - Scan onsets are taken over finite, strictly increasing grids and report how they were reached
-    (`crossing`, `already_above_at_entry`, `no_crossing`, `indeterminate`). The phase-order derivative probe
-    of `critical_concordance` gives a coupling only on a fully supported, non-flat scan with one steepest
-    point; a flat scan no longer selects its first point.
+  - Scan onsets (`analysis.transverse_order`) are taken over finite, strictly increasing grids and report how
+    they were reached (`crossing`, `already_above_at_entry`, `no_crossing`, `indeterminate`). The phase-order
+    derivative probe of `critical_concordance` gives a coupling only on a fully supported, non-flat scan with
+    one steepest point; a flat scan no longer selects its first point.
   - Scan onsets refuse a supported row whose value is not finite, and the derivative probe's tie tolerance is
     relative to the peak, so a resolved single peak below one is selected rather than read as a tie.
   - Migration (breaking for typed callers; the reason for 1.4.0):
@@ -79,7 +80,7 @@ recorded evidence.
       `amplitude_floor`, set from the shot count unless given.
     - Removed private helpers: `entanglement_percolation._order_parameter_from_state`,
       `critical_concordance._R_from_ground_state`, `lindblad_ness._R_from_statevector`,
-      `quantum_mpemba._R_from_density_matrix`. Use `analysis.transverse_order` instead.
+      `quantum_mpemba._R_from_density_matrix`. Use `phase.transverse_order` instead.
 
 - The result inspector admits a 100 000-point trajectory, so the trajectory budget is met.
   - The sample ceiling rises from 65 536 to 131 072 and the import ceiling from 2 MiB to 64 MiB. The old byte

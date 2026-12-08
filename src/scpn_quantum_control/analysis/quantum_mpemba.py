@@ -42,7 +42,8 @@ from scipy.linalg import expm
 
 from ..bridge.knm_hamiltonian import knm_to_dense_matrix
 from ..dense_budget import require_dense_allocation
-from .transverse_order import DEFAULT_AMPLITUDE_FLOOR, as_nan, transverse_order
+from ..phase.transverse_order import DEFAULT_AMPLITUDE_FLOOR, transverse_order
+from .transverse_order import as_nan
 
 
 @dataclass

@@ -31,15 +31,10 @@ from numpy.typing import NDArray
 
 from ..bridge.knm_hamiltonian import knm_to_dense_matrix, knm_to_hamiltonian
 from ..dense_budget import require_dense_eigensolver_workspace
+from ..phase.transverse_order import DEFAULT_AMPLITUDE_FLOOR, transverse_order
 from .entanglement_percolation import concurrence_map_exact, fiedler_eigenvalue
 from .qfi_criticality import _qfi_from_eigendecomposition
-from .transverse_order import (
-    DEFAULT_AMPLITUDE_FLOOR,
-    as_nan,
-    derivative_onset,
-    require_ordered_grid,
-    transverse_order,
-)
+from .transverse_order import as_nan, derivative_onset, require_ordered_grid
 
 #: Default resolution floor for the phase-order derivative: a scan whose largest absolute
 #: derivative does not exceed it is flat and has no derivative onset.

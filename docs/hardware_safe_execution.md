@@ -63,6 +63,12 @@ NumPy integer scalars. Booleans, floats and numeric strings raise `ValueError`.
 Arithmetic uses Python integers so the same exact total reaches enforcement and
 its audit record, including when a request exceeds a ceiling.
 
+`execution_count(value, name, *, allow_zero=False)` is that count check, and
+the one owner of it: it returns a plain `int` and refuses booleans, floats,
+decimals, strings, negative counts and, unless `allow_zero` is set, zero. The
+QPU compute and active-sensing products use it for their own shot counts, so
+every shot budget is checked the same way.
+
 Rates must be finite, nonnegative and representable as a float. A zero rate
 gives zero cost for any valid shot count. If the estimated cost overflows,
 the planner returns a refused plan with a null cost and a cost blocker.
@@ -121,9 +127,11 @@ from scpn_quantum_control.hardware_safe_execution import (
     default_execution_policy,
     dry_run_execution_plan,
     enforce_execution_request,
+    execution_count,
 )
 
 assert default_execution_policy().no_submit is True
+assert execution_count(64, "shots_per_evaluation") == 64
 reg = assert_hardware_safe_execution_integrity(
     build_hardware_safe_execution_registry()
 )

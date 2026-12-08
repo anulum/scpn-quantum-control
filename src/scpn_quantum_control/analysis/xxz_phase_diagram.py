@@ -35,13 +35,8 @@ from numpy.typing import NDArray
 
 from ..bridge.knm_hamiltonian import knm_to_dense_matrix
 from ..dense_budget import require_dense_allocation
-from .transverse_order import (
-    DEFAULT_AMPLITUDE_FLOOR,
-    TransverseOrder,
-    as_nan,
-    require_ordered_grid,
-    transverse_order,
-)
+from ..phase.transverse_order import DEFAULT_AMPLITUDE_FLOOR, TransverseOrder, transverse_order
+from .transverse_order import as_nan, require_ordered_grid
 
 
 @dataclass

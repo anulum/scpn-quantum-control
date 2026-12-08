@@ -18,9 +18,9 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from scpn_quantum_control.analysis.transverse_order import DEFAULT_AMPLITUDE_FLOOR
 from scpn_quantum_control.differentiable import GradientResult
 from scpn_quantum_control.hardware import pennylane_adapter as pl_mod
+from scpn_quantum_control.phase.transverse_order import DEFAULT_AMPLITUDE_FLOOR
 
 FloatArray = NDArray[np.float64]
 

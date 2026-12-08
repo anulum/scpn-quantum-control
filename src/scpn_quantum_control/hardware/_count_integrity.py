@@ -16,17 +16,6 @@ from decimal import Decimal, InvalidOperation
 from numbers import Integral
 
 
-def execution_count(value: object, name: str, *, allow_zero: bool = False) -> int:
-    """Normalise an integer scalar before budget arithmetic or JSON export."""
-    if isinstance(value, bool) or not isinstance(value, Integral):
-        raise ValueError(f"{name} must be an integer")
-    count = int(value)
-    if count < 0 or (count == 0 and not allow_zero):
-        bound = "non-negative" if allow_zero else "positive"
-        raise ValueError(f"{name} must be {bound}")
-    return count
-
-
 def strict_non_negative_count(value: object, *, field_name: str = "count") -> int:
     """Return a validated non-negative integer count.
 

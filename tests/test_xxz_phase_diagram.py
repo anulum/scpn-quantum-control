@@ -16,7 +16,6 @@ import pytest
 from numpy.typing import NDArray
 
 from scpn_quantum_control.analysis import xxz_phase_diagram as xxz_module
-from scpn_quantum_control.analysis.transverse_order import TransverseOrder, transverse_order
 from scpn_quantum_control.analysis.xxz_phase_diagram import (
     AnisotropyScanResult,
     PhaseDiagramResult,
@@ -25,6 +24,7 @@ from scpn_quantum_control.analysis.xxz_phase_diagram import (
 )
 from scpn_quantum_control.bridge.knm_hamiltonian import OMEGA_N_16
 from scpn_quantum_control.dense_budget import DenseAllocationError
+from scpn_quantum_control.phase.transverse_order import TransverseOrder, transverse_order
 
 
 def _ring(n: int) -> np.ndarray:

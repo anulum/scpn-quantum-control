@@ -4,7 +4,7 @@ This static catalog makes every ordinary Python module and every public
 module-level class or function discoverable without importing optional
 provider, accelerator, or scientific dependencies.
 
-- **903 modules** across **42 package families**
+- **904 modules** across **42 package families**
 - **4883 documented public module-level symbols**
 - **883 root-package exports** governed by the stable API surface
 
@@ -717,13 +717,13 @@ Translation symmetry exploitation for homogeneous Kuramoto-XY chains.
 
 ### `scpn_quantum_control.analysis.transverse_order`
 
-Local transverse coherence, local phase support and the two synchronisation order estimators.
+Onsets of an order estimate along an ordered coupling scan.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/analysis/transverse_order.py) · Public symbols: **11**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/analysis/transverse_order.py) · Public symbols: **7**
 
-**Classes:** `TransverseOrder`, `ThresholdOnset`, `DerivativeOnset`
+**Classes:** `ThresholdOnset`, `DerivativeOnset`
 
-**Functions:** `local_coherences()`, `transverse_order()`, `order_from_coherences()`, `require_ordered_grid()`, `threshold_onset()`, `derivative_onset()`, `as_nan()`, `coordinate_of_smallest()`
+**Functions:** `require_ordered_grid()`, `threshold_onset()`, `derivative_onset()`, `as_nan()`, `coordinate_of_smallest()`
 
 ### `scpn_quantum_control.analysis.two_colour_schedule`
 
@@ -3151,9 +3151,9 @@ U(1) Wilson loop measurement on the Kuramoto-XY coupling graph.
 
 Shared strict count coercion utilities for hardware adapters.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/hardware/_count_integrity.py) · Public symbols: **7**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/hardware/_count_integrity.py) · Public symbols: **6**
 
-**Functions:** `execution_count()`, `strict_non_negative_count()`, `strict_integer_value()`, `strict_binary_bitstring_key()`, `strict_fixed_width_bitstring_key()`, `strict_provider_job_id()`, `strict_shot_conservation()`
+**Functions:** `strict_non_negative_count()`, `strict_integer_value()`, `strict_binary_bitstring_key()`, `strict_fixed_width_bitstring_key()`, `strict_provider_job_id()`, `strict_shot_conservation()`
 
 ### `scpn_quantum_control.hardware._experiment_helpers`
 
@@ -5353,6 +5353,16 @@ Fail-closed transform-nesting planner for quantum gradients.
 
 **Functions:** `plan_gradient_transform_nesting()`, `assert_gradient_transform_nesting_supported()`, `run_gradient_transform_nesting_audit()`
 
+### `scpn_quantum_control.phase.transverse_order`
+
+Local transverse coherence, local phase support and the two synchronisation order estimators.
+
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/phase/transverse_order.py) · Public symbols: **4**
+
+**Classes:** `TransverseOrder`
+
+**Functions:** `local_coherences()`, `transverse_order()`, `order_from_coherences()`
+
 ### `scpn_quantum_control.phase.trotter_error`
 
 Trotter error analysis for the XY Kuramoto Hamiltonian.
@@ -7323,11 +7333,11 @@ Offline verification and deterministic export for hardware result packs.
 
 Fail-closed hardware-safe gradient execution policy product.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/hardware_safe_execution.py) · Public symbols: **13**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/hardware_safe_execution.py) · Public symbols: **14**
 
 **Classes:** `ExecutionPolicy`, `DryRunPlan`, `EnforceDecision`, `AuditRecord`
 
-**Functions:** `list_execution_policy_ids()`, `get_execution_policy()`, `iter_execution_policies()`, `default_execution_policy()`, `dry_run_execution_plan()`, `enforce_execution_request()`, `build_audit_record()`, `build_hardware_safe_execution_registry()`, `assert_hardware_safe_execution_integrity()`
+**Functions:** `execution_count()`, `list_execution_policy_ids()`, `get_execution_policy()`, `iter_execution_policies()`, `default_execution_policy()`, `dry_run_execution_plan()`, `enforce_execution_request()`, `build_audit_record()`, `build_hardware_safe_execution_registry()`, `assert_hardware_safe_execution_integrity()`
 
 ### `scpn_quantum_control.hermetic_reproduction_kit`
 

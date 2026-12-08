@@ -761,6 +761,7 @@
     "synchronisation_objectives.py",
     "synchronisation_witness.py",
     "tensor_jump.py",
+    "transverse_order.py",
     "trotter_error.py",
     "trotter_upde.py",
     "xy_compiler.py",

@@ -766,7 +766,7 @@ _RESEARCH_LANES = tuple(
             ),
             _lane(
                 "analysis.transverse_order",
-                "Local transverse coherences; phase order only where every site has a local phase.",
+                "Onsets of the transverse order along ordered coupling scans, from supported rows only.",
                 _P,
                 _D,
                 _DO,

@@ -26,8 +26,7 @@ from .benchmarks.s3_design_protocol import (
     default_s3_design_protocol,
     score_s3_candidates,
 )
-from .hardware._count_integrity import execution_count
-from .hardware_safe_execution import DryRunPlan, dry_run_execution_plan
+from .hardware_safe_execution import DryRunPlan, dry_run_execution_plan, execution_count
 
 ACTIVE_SENSING_PRODUCT_SCHEMA: Final[str] = "active_sensing_product.v2"
 ACTIVE_SENSING_CLAIM_BOUNDARY: Final[str] = (

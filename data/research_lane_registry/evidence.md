@@ -1,7 +1,7 @@
 # Research-lane registry evidence
 
 - Schema: `scpn.research-lane-registry.v1`
-- Content digest: `7e027b665ab385d8822aa8b6ab1dfc8f3b8ee32f9fbeee287bf2acf58bec49be`
+- Content digest: `7fbbbb298ffe9a8bddcb5630e0c01667770533a1e6b689045ef6057d3bc097d9`
 - Inventory: **PASS** (77 registered / 77 discovered)
 - Boundary: catalogue metadata only; registry membership does not grant productisation, differentiability, control, hardware, advantage, criticality, topology, consciousness, clinical, or publication claims.
 

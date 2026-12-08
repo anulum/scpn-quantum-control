@@ -6,7 +6,7 @@
     "refuse_only": 3,
     "research_only": 30
   },
-  "content_digest": "7e027b665ab385d8822aa8b6ab1dfc8f3b8ee32f9fbeee287bf2acf58bec49be",
+  "content_digest": "7fbbbb298ffe9a8bddcb5630e0c01667770533a1e6b689045ef6057d3bc097d9",
   "diff_hook_counts": {
     "bounded_composition": 5,
     "candidate_requires_evidence": 5,
@@ -1119,7 +1119,7 @@
       "registry_grants_control": false,
       "registry_grants_productisation": false,
       "registry_grants_publication_claim": false,
-      "summary": "Local transverse coherences; phase order only where every site has a local phase."
+      "summary": "Onsets of the transverse order along ordered coupling scans, from supported rows only."
     },
     {
       "claim_status": "diagnostic_only",
