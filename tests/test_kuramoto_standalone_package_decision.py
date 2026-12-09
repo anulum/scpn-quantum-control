@@ -100,8 +100,15 @@ def test_extraction_created_the_oscillatools_distribution_on_the_recorded_floor(
 
 
 def test_parent_depends_on_oscillatools_and_retains_the_reexport_shims() -> None:
-    """scpn-quantum-control gains the dependency edge and keeps the three deprecation shims."""
+    """scpn-quantum-control gains the dependency edge and keeps the three deprecation shims.
+
+    The edge's floor is the in-tree oscillatools version: the parent is tested against the in-tree
+    sources, so it may only promise the release that carries them.
+    """
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    companion = tomllib.loads(
+        (ROOT / "oscillatools" / "pyproject.toml").read_text(encoding="utf-8")
+    )
     dependencies = pyproject["project"]["dependencies"]
     oscillatools_edges = [
         requirement
@@ -109,7 +116,7 @@ def test_parent_depends_on_oscillatools_and_retains_the_reexport_shims() -> None
         if _requirement_name(requirement) == "oscillatools"
     ]
     assert oscillatools_edges, "the parent must depend on the extracted oscillatools distribution"
-    assert ">=0.1.1" in oscillatools_edges[0].replace(" ", "")
+    assert f">={companion['project']['version']}" in oscillatools_edges[0].replace(" ", "")
 
     # Gate 5: the old import paths survive as re-export shims through the deprecation window.
     src = ROOT / "src" / "scpn_quantum_control"

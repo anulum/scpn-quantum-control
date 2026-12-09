@@ -21,6 +21,10 @@ recorded evidence.
   QuEra SDK locks; semver 3.2.1 in the Julia-tier and QuEra SDK locks; serde_json 1.0.157 (RUSTSEC-2026-0649, -0650
   and -0659) in every Rust lock; and pin-project-lite 0.2.19, replacing a yanked release, in the engine lock.
 - Security: serde, serde_core and serde_derive 1.0.230 in every Rust lock, replacing 1.0.229, which was yanked.
+- Changed: requires `oscillatools` 0.2.0 or newer, released with this version. This release imports what 0.2.0
+  adds: held-out evaluation and identifiability, control under disturbances, noisy expectation estimates, sparse
+  coupling and execution reports, and the delayed-model Hessian-vector product. With 0.1.1 eighteen of these
+  imports fail.
 - Changed: the publication workflows of this package and of `oscillatools` build the release artefacts in a job
   without publishing rights and publish that immutable artefact from the protected `pypi` job, so the artefacts
   can be compared with an independent build before the deployment is approved.

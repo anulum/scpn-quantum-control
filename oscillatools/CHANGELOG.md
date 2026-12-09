@@ -15,6 +15,8 @@ All notable changes to `oscillatools` are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-09
+
 ### Fixed
 
 - The `Documentation` project URL pointed at
