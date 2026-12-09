@@ -20,18 +20,23 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
-  publish:
+  # Built without publishing rights and handed to the protected job as one
+  # immutable artefact, so it can be compared with an independent local build
+  # while the pypi deployment waits for approval.
+  build:
+    name: Build the release artefacts
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: pypi
     permissions:
       contents: read
-      id-token: write
+    outputs:
+      dist-id: ${{ steps.dist-upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0  # v7.0.0
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.12"
@@ -42,6 +47,31 @@ jobs:
           python tools/check_wheel_contents.py
           --project oscillatools/pyproject.toml
           'oscillatools/dist/*.whl'
+      - name: Hand the artefacts to the publish job
+        id: dist-upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: oscillatools-dist
+          path: oscillatools/dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Publish to PyPI
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Receive the built artefacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.dist-id }}
+          path: oscillatools/dist
+          digest-mismatch: error
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
         with:
           attestations: true

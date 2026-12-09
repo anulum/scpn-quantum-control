@@ -4,7 +4,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
-## [1.4.0] - 2026-12-08
+## [1.4.0] - 2026-12-09
 
 This minor release packages everything recorded since 1.3.0. Its centre is the correction of how the synchronisation
 and entanglement estimators read quantum states: the phase order is withheld where no site has a local phase, a
@@ -21,6 +21,9 @@ recorded evidence.
   QuEra SDK locks; semver 3.2.1 in the Julia-tier and QuEra SDK locks; serde_json 1.0.157 (RUSTSEC-2026-0649, -0650
   and -0659) in every Rust lock; and pin-project-lite 0.2.19, replacing a yanked release, in the engine lock.
 - Security: serde, serde_core and serde_derive 1.0.230 in every Rust lock, replacing 1.0.229, which was yanked.
+- Changed: the publication workflows of this package and of `oscillatools` build the release artefacts in a job
+  without publishing rights and publish that immutable artefact from the protected `pypi` job, so the artefacts
+  can be compared with an independent build before the deployment is approved.
 - Changed: CI uses setup-node 7.2.0 and the CodeQL actions 4.39.5; the engine lock takes anyhow 1.0.105 and clap
   4.6.10, and the Studio WASM kernel lock sha2 0.11.3. The Rust crate row of the dependency environment map lists
   the locked anyhow, clap and serde_json versions.

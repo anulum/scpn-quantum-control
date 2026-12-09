@@ -12,7 +12,7 @@ Full detailed changelog: [CHANGELOG.md](https://github.com/anulum/scpn-quantum-c
 
 ## [Unreleased]
 
-## [1.4.0] - 2026-12-08
+## [1.4.0] - 2026-12-09
 
 ### Fixed
 
