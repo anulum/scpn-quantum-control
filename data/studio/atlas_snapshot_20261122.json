@@ -6243,7 +6243,7 @@
           "as_of": "committed declarations carry no observation time",
           "validity_domain": "the input states no validity scope"
         },
-        "source_digest": "ea49f84f3fc1a58aaffb18e9e67ef16003962140cbf0382a2546b34035069b4d",
+        "source_digest": "89c6bd5c7879b760abf2ebc8b7299f66cd28cbe502f94f3fde4c414963224903",
         "source_ref": "src/scpn_quantum_control/differentiable_framework_overlay.py",
         "status": "current",
         "validity_domain": null
@@ -7579,8 +7579,8 @@
       }
     ],
     "schema": "quantum_atlas_snapshot.v1",
-    "source_commit": "92d50d74fb6b3e550e26639a08841aa3cedc5da4",
+    "source_commit": "31984736a9a0413bb94728f2d4af5f76d3844994",
     "tombstones": []
   },
-  "snapshot_digest": "4e90c5cf55f41004985549c97642f7ba3426c84052eb132b6d26ee3972b7ee53"
+  "snapshot_digest": "9997dfec00cf8bca7f11816824234abb11771f43255d139359171501fce92bc6"
 }
