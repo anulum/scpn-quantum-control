@@ -240,7 +240,7 @@ def build_differentiable_dependency_environment_evidence(
                 "rayon==1.11.0",
                 "reqwest==0.13.5",
                 "scpn-quantum-program-ad-replay==0.1.0",
-                "serde==1.0.229",
+                "serde==1.0.230",
                 "serde_json==1.0.157",
             ),
             ("scpn_quantum_engine/Cargo.lock",),

@@ -152,14 +152,14 @@
         "rayon==1.11.0",
         "reqwest==0.13.5",
         "scpn-quantum-program-ad-replay==0.1.0",
-        "serde==1.0.229",
+        "serde==1.0.230",
         "serde_json==1.0.157"
       ],
       "evidence_paths": [
         "scpn_quantum_engine/Cargo.lock"
       ],
       "evidence_sha256": [
-        "4349624c64f755a61933e7b9e1de4e40b177d8d1792f99c336c9d6e34319473c"
+        "9a11ecaaf5ce056d6b89b18c1e76ea0061919f09a291dbcf7994f30ad4775574"
       ],
       "evidence_status": "locked",
       "blockers": [],

@@ -1084,7 +1084,7 @@
           "candidates": [
             {
               "path": "data/differentiable_phase_qnode/external_validation_artifact_bundle_20260616.json",
-              "sha256": "ea2f58e54277a48f2446326c5bca41ad061642c4aaa407020b423e22299e93b9"
+              "sha256": "bcfed2d0aff10427b1ba4e97a9c01921440384a84fdccab0176c1dd46d710769"
             }
           ],
           "role": "evidence",
@@ -1095,7 +1095,7 @@
           "candidates": [
             {
               "path": "data/differentiable_phase_qnode/external_validation_artifact_bundle_20260616.json",
-              "sha256": "ea2f58e54277a48f2446326c5bca41ad061642c4aaa407020b423e22299e93b9"
+              "sha256": "bcfed2d0aff10427b1ba4e97a9c01921440384a84fdccab0176c1dd46d710769"
             }
           ],
           "role": "benchmark",
@@ -1103,7 +1103,7 @@
         }
       ],
       "promotion_status": "bounded_candidate",
-      "record_digest": "c2040cc7273e912a20aeccb85faa642d9217abe4fdefa4359b2c75253ea0e670"
+      "record_digest": "b0da08b7e72eb733f40b8a14b2af2e220dd883243656f9ecacb2906122a5a05e"
     },
     {
       "bundle": {
@@ -1659,7 +1659,7 @@
           "candidates": [
             {
               "path": "data/differentiable_phase_qnode/differentiable_dependency_environment_map_20260627.json",
-              "sha256": "183abdece22d244edc937d73258226e17dbebe2c05170170ff1b7560c0ed3680"
+              "sha256": "4bccc698766968529484587a8357cebf445c7e6af0641718ab1de729905f21aa"
             }
           ],
           "role": "evidence",
@@ -1670,7 +1670,7 @@
           "candidates": [
             {
               "path": "data/differentiable_phase_qnode/differentiable_dependency_environment_map_20260627.json",
-              "sha256": "183abdece22d244edc937d73258226e17dbebe2c05170170ff1b7560c0ed3680"
+              "sha256": "4bccc698766968529484587a8357cebf445c7e6af0641718ab1de729905f21aa"
             }
           ],
           "role": "benchmark",
@@ -1678,7 +1678,7 @@
         }
       ],
       "promotion_status": "bounded_candidate",
-      "record_digest": "2a0c33102487ab98a04c681530761b1bca6d85ae0f268050579cf51e13b3f2d4"
+      "record_digest": "201be1e6f237580f8c0c970155ca9f62c9b5833f628c3a1a08a5f496d890a02a"
     },
     {
       "bundle": {
