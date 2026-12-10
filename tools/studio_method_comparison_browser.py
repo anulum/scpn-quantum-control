@@ -425,9 +425,24 @@ def _check_recompute_and_views(page: Page, kind: str, evidence: _Records) -> Non
         "recomputed digest matches the signed claim"
     )
     evidence.observations.append(kind + ":original-built-wasm-recompute")
-    # Original workbench cohort includes every route's actual lazy composition.
-    for view in ["Run", "Analyse", "Compare", "Evidence", "Atlas", "Workspace"]:
-        page.get_by_role("link", name=view, exact=True).click()
+    # Original workbench cohort includes every route's actual lazy composition. React starts a
+    # lazy view's import only when it renders that view, so each route is awaited until it is
+    # current and its view has replaced the loading status; an interrupted route never loads.
+    content = page.get_by_role("region", name="Workbench view")
+    loading = content.get_by_role("status").filter(has_text=re.compile(r"^Loading .+ view…$"))
+    context_navigation = page.get_by_role("navigation", name="Workbench context destinations")
+    for rail, view in (
+        (navigation, "Run"),
+        (navigation, "Analyse"),
+        (navigation, "Compare"),
+        (navigation, "Evidence"),
+        (context_navigation, "Atlas"),
+        (navigation, "Workspace"),
+    ):
+        link = rail.get_by_role("link", name=view, exact=True)
+        link.click()
+        expect(link).to_have_attribute("aria-current", "page")
+        expect(loading).to_have_count(0)
     expect(page.get_by_label("Workspace archive JSON")).to_have_value(_DRAFT)
 
 
@@ -464,6 +479,7 @@ def _walk(
     )
     writes = cast(list[str], page.evaluate("window.methodComparisonWrites"))
     assert writes == [], writes
+    assert not page.workers, "Method comparison left an active worker"
     observed["storage_write_observations"] = writes
     _check_recompute_and_views(page, kind, evidence)
 
@@ -491,6 +507,7 @@ def _compare_on(
         Caller-owned evidence.
 
     """
+    from tools.studio_owned_worker_journey import wait_for_worker_disposal
     from tools.studio_workspace_browser_coverage import start_native_coverage, take_native_coverage
 
     context = browser.new_context(service_workers="block", accept_downloads=True)
@@ -507,7 +524,7 @@ def _compare_on(
             _walk(page, target, cases, evidence, observed)
             for refused in (evidence.errors, evidence.external, evidence.submissions):
                 assert not refused, refused
-            assert not page.workers, "Comparison must retain no workers"
+            wait_for_worker_disposal(page, observe_termination=False)
             observed.update(workers=len(page.workers), no_submit=True)
         finally:
             if profiler is not None:
