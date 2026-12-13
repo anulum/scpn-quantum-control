@@ -4,6 +4,10 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-13
+
+A corrective release for one input-validation defect of 1.4.0.
+
 - Fixed: the fault-tolerant resource request refuses non-integer counts and boolean values. In 1.4.0 a
   fractional oscillator count, Trotter step count or shot count was accepted and produced a digest-bound report
   with fractional resource counts (for example 4.5 logical qubits), a whole-valued float gave float counts, a

@@ -139,7 +139,7 @@
       }
     ],
     "catalogue": {
-      "identity": "sha256:04f0f67c3854dea853e27dd309381310e5c84749c5e0f4ccce1aea661d6e782d",
+      "identity": "sha256:8ccd3936ed771f978b931ee085e8fb521f348ee1765372bf2377df94badd6f5e",
       "rows": [
         {
           "api": "scpn-studio-run analyse",
@@ -296,7 +296,7 @@
       "schema": "studio-capability-catalogue.v1",
       "source_digest": "sha256:31a28dc1c3293eeb53b3343db1cfe82cdf24bc7a7a0ac098d7de89774d98d83d",
       "source_studio": "scpn-quantum-control",
-      "source_version": "1.4.0"
+      "source_version": "1.4.1"
     },
     "cross_repo": [
       {
@@ -512,7 +512,7 @@
     "platform_sdk": ">=0.9,<0.12",
     "protocol_version": "1",
     "studio": "scpn-quantum-control",
-    "studio_version": "1.4.0",
+    "studio_version": "1.4.1",
     "transport_profile": "local-first",
     "ui_module": {
       "exposes": [

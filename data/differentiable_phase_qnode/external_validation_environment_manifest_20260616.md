@@ -13,12 +13,12 @@ SCPN Quantum Control — Differentiable external-validation environment lock
 - Artefact ID: `differentiable-external-validation-environment-manifest-20260616`
 - Classification: `functional_non_isolated`
 - Python: `3.12.16`
-- Platform: `Linux-7.0.0-42-generic-x86_64-with-glibc2.39`
+- Platform: `Linux-7.0.0-44-generic-x86_64-with-glibc2.39`
 - Claim boundary: Exact environment lockfile manifest for reviewer reproduction only; it does not promote performance, provider, QPU, GPU, hardware, or isolated_affinity benchmark claims.
 
 | Lockfile | Role | SHA-256 | Pinned packages |
 |---|---|---|---|
-| `pyproject.toml` | Package metadata and bounded dependency ranges | `fda4e78ccdf5564432b4b8b2e667507d283f4f73e7af7d95bc52c335163a1f60` | 0 |
+| `pyproject.toml` | Package metadata and bounded dependency ranges | `e6314d06f553ff176598374df54bcd41236ee85caba0b1c824e026f9b13fc0b6` | 0 |
 | `requirements.txt` | Runtime dependency lock input | `ebf8fed298a3c59d7d1123c9e1f9d561ba16f6e3790d06344f5f3dd74977a7fe` | 11 |
 | `requirements-dev.txt` | Developer verification dependency lock input | `f414178ef1af87c2e5490ac5bafe35af11eaf88bb3a627e06d3efeaef70dc76b` | 33 |
 | `requirements-ci-cross-platform-smoke.txt` | Cross-platform smoke CI lockfile | `ec995d031989afe891bb9b4ef15312ee083231012697b90366028a27708a9d5a` | 17 |

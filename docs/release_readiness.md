@@ -334,6 +334,20 @@ Before tagging:
 12. Push the commit and wait for CI before creating a release tag. The tag
     workflow re-runs the Wheel content gate against the publication artifacts.
 
+## 1.4.1 scope
+
+The `1.4.1` patch release corrects one defect of `1.4.0`: the fault-tolerant
+resource request accepted non-integer counts and boolean values and could emit
+a digest-bound report with fractional resource counts. Counts must now be
+integers and real parameters finite real numbers. Reports for integer requests
+are unchanged, digest included. Nothing else changes, and the release makes no
+new hardware, quantum-advantage or universality-class claim.
+
+Before tagging this version, require the complete remote CI result for the exact
+release SHA. Version carriers, source documentation, the capability snapshot and
+the Studio federation manifest must agree. Build and validate the wheel and
+sdist; the publication workflow repeats the wheel gate.
+
 ## 1.4.0 scope
 
 The `1.4.0` minor release packages the changes recorded since `1.3.0`. Its

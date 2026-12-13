@@ -12,6 +12,14 @@ Full detailed changelog: [CHANGELOG.md](https://github.com/anulum/scpn-quantum-c
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-13
+
+### Fixed
+
+- The fault-tolerant resource request refuses non-integer counts and boolean
+  values; 1.4.0 accepted them and could report fractional resource counts.
+  Reports for integer requests are unchanged.
+
 ## [1.4.0] - 2026-12-09
 
 ### Fixed

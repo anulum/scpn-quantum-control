@@ -5,7 +5,7 @@
 
 | Surface | Current inventory |
 |---|---:|
-| Package version | 1.4.0 |
+| Package version | 1.4.1 |
 | Public API exports | 883 |
 | Python source modules | 904 |
 | Public Python classes | 1723 |
