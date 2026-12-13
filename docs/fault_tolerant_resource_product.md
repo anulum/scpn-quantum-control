@@ -11,7 +11,10 @@ product contract.
 
 The request pins oscillator count, evolution time, target precision, coupling
 density, Trotter steps, assumed physical error rate, syndrome-cycle duration,
-NISQ shots, and maximum odd code distance. The estimator then:
+NISQ shots, and maximum odd code distance. Oscillator count, Trotter steps, NISQ
+shots and code distance must be integers: a float, even a whole-valued one such
+as `4.0`, is refused, and `bool` is refused for every field, so no fractional or
+boolean quantity reaches a digest-bound report. The estimator then:
 
 1. splits target precision equally across Trotter, logical-failure, and
    rotation-synthesis budgets;

@@ -4,6 +4,14 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Fixed: the fault-tolerant resource request refuses non-integer counts and boolean values. In 1.4.0 a
+  fractional oscillator count, Trotter step count or shot count was accepted and produced a digest-bound report
+  with fractional resource counts (for example 4.5 logical qubits), a whole-valued float gave float counts, a
+  float code-distance limit failed late with a `TypeError`, and `True` or `False` passed as a real parameter.
+  `n_oscillators`, `trotter_steps`, `nisq_shots` and `max_code_distance` must now be integers, the five real
+  parameters finite real numbers, and `ResourceEstimate` refuses non-integer counts when built directly. Reports
+  for integer requests are unchanged, digest included.
+
 ## [1.4.0] - 2026-12-09
 
 This minor release packages everything recorded since 1.3.0. Its centre is the correction of how the synchronisation

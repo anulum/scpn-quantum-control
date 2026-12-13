@@ -133,6 +133,19 @@ def test_markdown_contains_digest_boundaries_and_sources() -> None:
     assert "available FT hardware" in markdown
 
 
+def test_integer_request_keeps_its_released_digest_and_integer_counts() -> None:
+    """The nominal integer request reproduces the digest published with 1.4.0, with integer counts."""
+    product = build_fault_tolerant_resource_product(_request())
+    assert (
+        product.payload_sha256
+        == "34b9ac21e6766c5419b18323db97d44aa43fd1378ecdc680c9b6f0b5186b8c91"
+    )
+    estimate = product.estimate.to_dict()
+    for field in ("logical_qubits", "qec_rounds", "total_t_count", "surface_code_physical_qubits"):
+        assert type(estimate[field]) is int
+    assert _request(evolution_time=1).evolution_time == 1
+
+
 @pytest.mark.parametrize(
     ("overrides", "message"),
     [
@@ -148,6 +161,24 @@ def test_markdown_contains_digest_boundaries_and_sources() -> None:
         ({"nisq_shots": 0}, "nisq_shots"),
         ({"nisq_shots": True}, "nisq_shots"),
         ({"max_code_distance": 4}, "max_code_distance"),
+        ({"n_oscillators": 4.5}, "n_oscillators"),
+        ({"n_oscillators": 4.0}, "n_oscillators"),
+        ({"n_oscillators": "4"}, "n_oscillators"),
+        ({"trotter_steps": 8.5}, "trotter_steps"),
+        ({"trotter_steps": 8.0}, "trotter_steps"),
+        ({"nisq_shots": 1.5}, "nisq_shots"),
+        ({"nisq_shots": 4096.0}, "nisq_shots"),
+        ({"max_code_distance": 51.5}, "max_code_distance"),
+        ({"max_code_distance": 51.0}, "max_code_distance"),
+        ({"max_code_distance": True}, "max_code_distance"),
+        ({"evolution_time": True}, "evolution_time"),
+        ({"evolution_time": "1.0"}, "evolution_time"),
+        ({"evolution_time": float("inf")}, "evolution_time"),
+        ({"target_precision": True}, "target_precision"),
+        ({"coupling_density": True}, "coupling_density"),
+        ({"coupling_density": False}, "coupling_density"),
+        ({"physical_error_rate": False}, "physical_error_rate"),
+        ({"syndrome_cycle_seconds": True}, "syndrome_cycle_seconds"),
     ],
 )
 def test_request_validation(overrides: dict[str, object], message: str) -> None:
@@ -167,6 +198,22 @@ def test_record_invariants_reject_inconsistent_evidence() -> None:
         replace(estimate, total_t_count=1)
     with pytest.raises(ValueError):
         replace(estimate, logical_qubits=0)
+    for field in (
+        "logical_qubits",
+        "interacting_pairs",
+        "code_distance",
+        "surface_code_physical_qubits",
+        "repetition_scaffold_physical_qubits",
+        "qec_rounds",
+        "stabilizer_measurements",
+        "arbitrary_rotation_count",
+        "t_count_per_rotation",
+        "total_t_count",
+    ):
+        whole = float(getattr(estimate, field))
+        for value in (whole, whole + 0.5, True):
+            with pytest.raises(ValueError, match="must be integers"):
+                cast(Any, replace)(estimate, **{field: value})
     with pytest.raises(ValueError):
         replace(estimate, hardware_availability_claim_allowed=True)
     with pytest.raises(ValueError):

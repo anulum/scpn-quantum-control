@@ -120,6 +120,16 @@ FORMULA_REFERENCES: Final[tuple[FormulaReference, ...]] = (
 )
 
 
+def _is_count(value: object) -> bool:
+    """Return whether a value is a true integer; ``bool`` and floats are not counts."""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_finite_real(value: object) -> bool:
+    """Return whether a value is a finite real number; ``bool`` is not a real parameter."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
 @dataclass(frozen=True, slots=True)
 class SyncProblemResourceRequest:
     """Bounded Kuramoto/XY problem assumptions for a resource estimate."""
@@ -135,27 +145,36 @@ class SyncProblemResourceRequest:
     max_code_distance: int = 51
 
     def __post_init__(self) -> None:
-        """Validate request inputs without silently normalising them."""
-        if isinstance(self.n_oscillators, bool) or self.n_oscillators < 2:
+        """Validate request inputs without silently normalising them.
+
+        Counts must be true integers and real parameters finite real numbers. A whole-valued
+        float such as ``4.0`` is refused as a count, and ``bool`` is refused everywhere, so no
+        fractional or boolean quantity can reach a digest-bound report.
+        """
+        if not _is_count(self.n_oscillators) or self.n_oscillators < 2:
             raise ValueError("n_oscillators must be an integer >= 2")
-        if not math.isfinite(self.evolution_time) or self.evolution_time <= 0.0:
+        if not _is_finite_real(self.evolution_time) or self.evolution_time <= 0.0:
             raise ValueError("evolution_time must be finite and positive")
-        if not math.isfinite(self.target_precision) or not 0.0 < self.target_precision < 1.0:
+        if not _is_finite_real(self.target_precision) or not 0.0 < self.target_precision < 1.0:
             raise ValueError("target_precision must be finite with 0 < value < 1")
-        if not math.isfinite(self.coupling_density) or not 0.0 <= self.coupling_density <= 1.0:
+        if not _is_finite_real(self.coupling_density) or not 0.0 <= self.coupling_density <= 1.0:
             raise ValueError("coupling_density must be finite with 0 <= value <= 1")
-        if isinstance(self.trotter_steps, bool) or self.trotter_steps < 1:
+        if not _is_count(self.trotter_steps) or self.trotter_steps < 1:
             raise ValueError("trotter_steps must be an integer >= 1")
         if (
-            not math.isfinite(self.physical_error_rate)
+            not _is_finite_real(self.physical_error_rate)
             or not 0.0 <= self.physical_error_rate < 1.0
         ):
             raise ValueError("physical_error_rate must be finite with 0 <= value < 1")
-        if not math.isfinite(self.syndrome_cycle_seconds) or self.syndrome_cycle_seconds <= 0.0:
+        if not _is_finite_real(self.syndrome_cycle_seconds) or self.syndrome_cycle_seconds <= 0.0:
             raise ValueError("syndrome_cycle_seconds must be finite and positive")
-        if isinstance(self.nisq_shots, bool) or self.nisq_shots < 1:
+        if not _is_count(self.nisq_shots) or self.nisq_shots < 1:
             raise ValueError("nisq_shots must be an integer >= 1")
-        if self.max_code_distance < 3 or self.max_code_distance % 2 == 0:
+        if (
+            not _is_count(self.max_code_distance)
+            or self.max_code_distance < 3
+            or self.max_code_distance % 2 == 0
+        ):
             raise ValueError("max_code_distance must be an odd integer >= 3")
 
     def to_dict(self) -> dict[str, object]:
@@ -187,7 +206,21 @@ class ResourceEstimate:
     fault_tolerant_execution_claim_allowed: bool = False
 
     def __post_init__(self) -> None:
-        """Validate count arithmetic and blocked claim defaults."""
+        """Validate count types, count arithmetic and blocked claim defaults."""
+        counts = (
+            self.logical_qubits,
+            self.interacting_pairs,
+            self.code_distance,
+            self.surface_code_physical_qubits,
+            self.repetition_scaffold_physical_qubits,
+            self.qec_rounds,
+            self.stabilizer_measurements,
+            self.arbitrary_rotation_count,
+            self.t_count_per_rotation,
+            self.total_t_count,
+        )
+        if not all(_is_count(value) for value in counts):
+            raise ValueError("resource counts must be integers")
         if (
             min(
                 self.logical_qubits,
