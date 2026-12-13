@@ -270,12 +270,17 @@ def test_provider_sdk_locks_have_complete_blocking_advisory_audits() -> None:
         'pip-audit --strict --no-deps --disable-pip --desc on "${advisory_args[@]}" '
         "-r requirements-ci-sdk-${{ matrix.cohort }}-${{ matrix.lock }}-linux.txt"
     )
-    assert re.findall(r"advisory_args\+=\(--ignore-vuln (CVE-[0-9-]+)\)", audit) == [
+    orjson = ["PYSEC-2026-4403", "PYSEC-2026-4404", "PYSEC-2026-4405", "PYSEC-2026-4406"]
+    assert re.findall(r"advisory_args\+=\(--ignore-vuln ([A-Z]+-[0-9-]+)\)", audit) == [
         "CVE-2025-69872",
+        *orjson,
+        *orjson,
         "CVE-2026-85394",
         "CVE-2024-23342",
     ]
-    assert audit.count("Review-by 2027-01-08.") == 3
+    cohorts = re.findall(r"^ +([a-z]+)\)$", audit, flags=re.MULTILINE)
+    assert cohorts == ["dwave", "ibm", "strangeworks"]
+    assert audit.count("Review-by 2027-01-08.") == 5
     assert 'if ! [[ "$(date -u +%F)" < "2027-01-08" ]]; then' in audit
     assert "exit 1" in audit
     assert "|| true" not in audit

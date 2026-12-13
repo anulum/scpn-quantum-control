@@ -119,6 +119,31 @@ def test_oscillatools_framework_tier_lane_runs_every_framework_test() -> None:
     assert "could not import '(jax|torch)" in commands
 
 
+def test_dependency_audit_excludes_only_the_dated_orjson_advisories() -> None:
+    """The lock audit ignores exactly four named orjson advisories and refuses them once expired."""
+    workflow = yaml.safe_load(_workflow(".github/workflows/ci-security.yml"))
+    steps = {
+        step.get("name"): step.get("run", "") for step in workflow["jobs"]["security"]["steps"]
+    }
+    audit = steps["Audit the complete CI dependency lock"]
+    assert re.findall(r"--ignore-vuln (\S+)", audit) == [
+        "PYSEC-2026-4403",
+        "PYSEC-2026-4404",
+        "PYSEC-2026-4405",
+        "PYSEC-2026-4406",
+    ]
+    assert audit.count("Review-by 2027-01-08.") == 1
+    assert 'if ! [[ "$(date -u +%F)" < "2027-01-08" ]]; then' in audit
+    assert audit.index("exit 1") < audit.index("pip-audit -r")
+    assert audit.rstrip().endswith(
+        'pip-audit -r requirements-ci-py315-linux.txt --no-deps --desc on "${advisory_args[@]}"'
+    )
+    assert "|| true" not in audit
+    job = workflow["jobs"]["security"]
+    assert not job.get("continue-on-error", False)
+    assert all(not step.get("continue-on-error", False) for step in job["steps"])
+
+
 def test_security_scan_covers_production_and_tooling_code() -> None:
     """Bandit at medium severity scans src, scripts and tools, leaving out only test code."""
     workflow = yaml.safe_load(_workflow(".github/workflows/ci-security.yml"))

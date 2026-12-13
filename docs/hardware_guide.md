@@ -231,6 +231,17 @@ respective cohorts and refuses the exceptions from 8 December onward. These
 are unresolved vendor risks, not repaired vulnerabilities or qualification of
 the affected operations. Every other finding and audit failure still blocks.
 
+Four `orjson` advisories published on 8 and 10 December 2026 (PYSEC-2026-4403 to
+PYSEC-2026-4406) have no fixed release: every `orjson` version up to 3.13.0 is
+affected. `orjson` enters the locks only through `samplomatic`, a dependency of
+`qiskit-ibm-runtime`, and through `dwave-cloud-client`; this package never
+imports it. The dependency audit of the CI lock and the D-Wave and IBM provider
+cohorts exclude only those four advisories, valid through 7 January 2027, and
+refuse the exceptions from 8 January 2027 onward. The advisories concern
+attacker-controlled input to `orjson`; CI passes it none. They remain unresolved
+upstream risks for any deployment that serialises or parses untrusted data
+through these SDKs.
+
 
 ## Operator admission before transport
 

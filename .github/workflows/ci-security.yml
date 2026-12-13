@@ -30,7 +30,23 @@ jobs:
       # Production and tooling code; test code is not scanned, here as for tests/.
       - run: bandit -r src/ scripts/ tools/ -x tools/tests -ll -q
       # --no-deps audits the complete hash-pinned dependency closure.
-      - run: pip-audit -r requirements-ci-py315-linux.txt --no-deps --desc on
+      - name: Audit the complete CI dependency lock
+        shell: bash
+        run: |
+          # orjson PYSEC-2026-4403 to -4406: no fixed release. orjson enters the lock only through samplomatic,
+          # a dependency of qiskit-ibm-runtime; this package never imports either, and CI passes orjson no
+          # untrusted input. Unresolved upstream risk, not a repaired vulnerability. Review-by 2027-01-08.
+          advisory_args=(
+            --ignore-vuln PYSEC-2026-4403
+            --ignore-vuln PYSEC-2026-4404
+            --ignore-vuln PYSEC-2026-4405
+            --ignore-vuln PYSEC-2026-4406
+          )
+          if ! [[ "$(date -u +%F)" < "2027-01-08" ]]; then
+            echo "The named orjson advisory dispositions require review; refusing an expired exception."
+            exit 1
+          fi
+          pip-audit -r requirements-ci-py315-linux.txt --no-deps --desc on "${advisory_args[@]}"
   rust-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 30

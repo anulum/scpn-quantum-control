@@ -8,6 +8,10 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 A corrective release for one input-validation defect of 1.4.0.
 
+- Security: four `orjson` advisories without a fixed release (PYSEC-2026-4403 to -4406) are excluded by name from
+  the dependency audits of the CI lock and of the D-Wave and IBM provider cohorts until 7 January 2027; the audits
+  refuse the exceptions afterwards. `orjson` arrives only through `samplomatic` (`qiskit-ibm-runtime`) and
+  `dwave-cloud-client`; this package never imports it. The risk stays open upstream for untrusted input.
 - Fixed: the fault-tolerant resource request refuses non-integer counts and boolean values. In 1.4.0 a
   fractional oscillator count, Trotter step count or shot count was accepted and produced a digest-bound report
   with fractional resource counts (for example 4.5 logical qubits), a whole-valued float gave float counts, a
