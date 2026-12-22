@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import subprocess
 from typing import Any, cast
 
 import pytest
@@ -1217,288 +1216,30 @@ def test_probe_to_dict() -> None:
     assert probe.to_dict()["n_parameters"] == 1
 
 
-def test_ambient_payload_rejects_zero_n_parameters(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """An ambient payload needs a positive parameter count."""
-
-    def _zero_params(*_a: object, **_k: object) -> dict[str, object]:
-        return {
-            "n_parameters": 0,
-            "metric_determinant": 0.0,
-            "total_curvature": 0.0,
-            "parameter_labels": [],
-            "metric_frobenius": 0.0,
-            "metric_shape": [0, 0],
-            "metric_finite": True,
-        }
-
-    monkeypatch.setattr(qgt_product, "_run_ambient_pgbo_json", _zero_params)
-    with pytest.raises(ValueError, match="positive n_parameters"):
-        materialise_pgbo_tensor_probe()
+def test_tensor_probe_refuses_a_step_below_the_float_resolution() -> None:
+    """A difference quotient over a subnormal step has no finite metric."""
+    with pytest.raises(ValueError, match="must be finite"):
+        materialise_pgbo_tensor_probe(epsilon=1e-320)
 
 
-def test_ambient_payload_rejects_non_square_metric(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """An ambient payload needs a square metric."""
-
-    def _rect(*_a: object, **_k: object) -> dict[str, object]:
-        return {
-            "n_parameters": 1,
-            "metric_determinant": 0.0,
-            "total_curvature": 0.0,
-            "parameter_labels": ["K_01"],
-            "metric_frobenius": 1.0,
-            "metric_shape": [1, 2],
-            "metric_finite": True,
-        }
-
-    monkeypatch.setattr(qgt_product, "_run_ambient_pgbo_json", _rect)
-    with pytest.raises(ValueError, match="square"):
-        materialise_pgbo_tensor_probe()
-
-
-def test_ambient_payload_rejects_non_finite_metric_flag(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """An ambient payload needs a finite metric."""
-
-    def _nan(*_a: object, **_k: object) -> dict[str, object]:
-        return {
-            "n_parameters": 1,
-            "metric_determinant": 0.0,
-            "total_curvature": 0.0,
-            "parameter_labels": ["K_01"],
-            "metric_frobenius": 1.0,
-            "metric_shape": [1, 1],
-            "metric_finite": False,
-        }
-
-    monkeypatch.setattr(qgt_product, "_run_ambient_pgbo_json", _nan)
-    with pytest.raises(ValueError, match="finite"):
-        materialise_pgbo_tensor_probe()
-
-
-def test_ambient_payload_rejects_missing_fields(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """An ambient payload missing fields is refused."""
-
-    def _missing(*_a: object, **_k: object) -> dict[str, object]:
-        return {"n_parameters": 1}
-
-    monkeypatch.setattr(qgt_product, "_run_ambient_pgbo_json", _missing)
-    with pytest.raises(ValueError, match="missing fields"):
-        materialise_pgbo_tensor_probe()
-
-
-def test_ambient_payload_rejects_labels_length_mismatch(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """An ambient payload needs one label per parameter."""
-
-    def _bad_labels(*_a: object, **_k: object) -> dict[str, object]:
-        return {
-            "n_parameters": 1,
-            "metric_determinant": 0.1,
-            "total_curvature": 0.0,
-            "parameter_labels": ["a", "b"],
-            "metric_frobenius": 0.1,
-            "metric_shape": [1, 1],
-            "metric_finite": True,
-        }
-
-    monkeypatch.setattr(qgt_product, "_run_ambient_pgbo_json", _bad_labels)
-    with pytest.raises(ValueError, match="parameter_labels"):
-        materialise_pgbo_tensor_probe()
-
-
-def test_ambient_payload_rejects_nan_metric_determinant(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """An ambient payload with a NaN determinant is refused."""
-
-    def _bad_det(*_a: object, **_k: object) -> dict[str, object]:
-        return {
-            "n_parameters": 1,
-            "metric_determinant": float("nan"),
-            "total_curvature": 0.0,
-            "parameter_labels": ["K_01"],
-            "metric_frobenius": 0.1,
-            "metric_shape": [1, 1],
-            "metric_finite": True,
-        }
-
-    monkeypatch.setattr(qgt_product, "_run_ambient_pgbo_json", _bad_det)
-    with pytest.raises(ValueError, match="metric_determinant"):
-        materialise_pgbo_tensor_probe()
-
-
-def test_ambient_payload_rejects_negative_total_curvature(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """An ambient payload with negative curvature is refused."""
-
-    def _bad_curv(*_a: object, **_k: object) -> dict[str, object]:
-        return {
-            "n_parameters": 1,
-            "metric_determinant": 0.1,
-            "total_curvature": -1.0,
-            "parameter_labels": ["K_01"],
-            "metric_frobenius": 0.1,
-            "metric_shape": [1, 1],
-            "metric_finite": True,
-        }
-
-    monkeypatch.setattr(qgt_product, "_run_ambient_pgbo_json", _bad_curv)
-    with pytest.raises(ValueError, match="total_curvature"):
-        materialise_pgbo_tensor_probe()
-
-
-def test_ambient_payload_rejects_negative_frobenius(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """An ambient payload with a negative metric norm is refused."""
-
-    def _bad_frob(*_a: object, **_k: object) -> dict[str, object]:
-        return {
-            "n_parameters": 1,
-            "metric_determinant": 0.1,
-            "total_curvature": 0.0,
-            "parameter_labels": ["K_01"],
-            "metric_frobenius": -0.1,
-            "metric_shape": [1, 1],
-            "metric_finite": True,
-        }
-
-    monkeypatch.setattr(qgt_product, "_run_ambient_pgbo_json", _bad_frob)
-    with pytest.raises(ValueError, match="metric_frobenius"):
-        materialise_pgbo_tensor_probe()
-
-
-def test_demo_coupling_system_rejects_below_two() -> None:
-    """The demo system needs at least two oscillators."""
+@pytest.mark.parametrize("n_oscillators", [0, 1])
+def test_the_demo_system_needs_two_oscillators(n_oscillators: int) -> None:
+    """A probe of the demo system refuses fewer than two oscillators."""
     with pytest.raises(ValueError, match="at least 2"):
-        qgt_product._demo_coupling_system(1)
+        materialise_pgbo_tensor_probe(n_oscillators=n_oscillators)
 
 
-def test_demo_coupling_system_rejects_above_cap() -> None:
-    """The demo system refuses sizes above the cap."""
-    with pytest.raises(ValueError, match="MAX_OSCILLATORS|<="):
-        qgt_product._demo_coupling_system(MAX_OSCILLATORS + 1)
-
-
-def test_demo_coupling_system_n2_shape() -> None:
-    """Two oscillators give a 2-by-2 coupling and two frequencies."""
-    coupling, omega = qgt_product._demo_coupling_system(2)
-    assert coupling.shape == (2, 2)
-    assert omega.shape == (2,)
-
-
-def test_demo_coupling_system_n3_shape() -> None:
-    """Three oscillators give a 3-by-3 coupling and three frequencies."""
-    coupling, omega = qgt_product._demo_coupling_system(3)
-    assert coupling.shape == (3, 3)
-    assert omega.shape == (3,)
-
-
-def test_ambient_subprocess_called_process_error(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A failing ambient subprocess is reported."""
-
-    def boom(*_a: object, **_k: object) -> object:
-        raise subprocess.CalledProcessError(1, "x", stderr="pgbo boom")
-
-    monkeypatch.setattr(
-        "scpn_quantum_control.pgbo_qgt_product.subprocess.run",
-        boom,
+@pytest.mark.parametrize("n_oscillators", [2, 3])
+def test_the_demo_system_has_one_coupling_for_each_pair(n_oscillators: int) -> None:
+    """The metric is taken over every coupling of the symmetric demo system."""
+    probe = materialise_pgbo_tensor_probe(n_oscillators=n_oscillators)
+    pairs = tuple(
+        f"K_{first}{second}"
+        for first in range(n_oscillators)
+        for second in range(first + 1, n_oscillators)
     )
-    with pytest.raises(ValueError, match="ambient PGBO subprocess failed"):
-        qgt_product._run_ambient_pgbo_json(n_oscillators=2, epsilon=0.005)
-
-
-def test_ambient_subprocess_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A timed-out ambient subprocess is reported."""
-
-    def timeout(*_a: object, **_k: object) -> object:
-        raise subprocess.TimeoutExpired(cmd="x", timeout=1)
-
-    monkeypatch.setattr(
-        "scpn_quantum_control.pgbo_qgt_product.subprocess.run",
-        timeout,
-    )
-    with pytest.raises(ValueError, match="timed out"):
-        qgt_product._run_ambient_pgbo_json(n_oscillators=2, epsilon=0.005)
-
-
-def test_ambient_subprocess_non_json(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Ambient output that is not JSON is refused."""
-
-    class _Out:
-        stdout = "not-json\n"
-
-    monkeypatch.setattr(
-        "scpn_quantum_control.pgbo_qgt_product.subprocess.run",
-        lambda *_a, **_k: _Out(),
-    )
-    with pytest.raises(ValueError, match="non-JSON"):
-        qgt_product._run_ambient_pgbo_json(n_oscillators=2, epsilon=0.005)
-
-
-def test_ambient_subprocess_non_object_json(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Ambient JSON that is not an object is refused."""
-
-    class _Out:
-        stdout = "[1, 2, 3]\n"
-
-    monkeypatch.setattr(
-        "scpn_quantum_control.pgbo_qgt_product.subprocess.run",
-        lambda *_a, **_k: _Out(),
-    )
-    with pytest.raises(ValueError, match="must be an object"):
-        qgt_product._run_ambient_pgbo_json(n_oscillators=2, epsilon=0.005)
-
-
-def test_capability_map_rejects_empty_catalogue(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The capability map refuses an empty catalogue."""
-    monkeypatch.setattr(qgt_product, "_CAPABILITIES", ())
-    with pytest.raises(RuntimeError, match="catalogue must be non-empty"):
-        qgt_product._capability_map()
-
-
-def test_capability_map_rejects_blank_id(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The capability map refuses a blank id."""
-    blank = QgtCapabilityRow(
-        capability_id="tmp",
-        kind="pgbo_tensor",
-        title="t",
-        summary="s",
-        ambient_module="m",
-        ambient_symbol="x",
-    )
-    object.__setattr__(blank, "capability_id", "  ")
-    monkeypatch.setattr(qgt_product, "_CAPABILITIES", (blank,))
-    with pytest.raises(RuntimeError, match="blank capability_id"):
-        qgt_product._capability_map()
-
-
-def test_capability_map_rejects_duplicate_id(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The capability map refuses a duplicate id."""
-    good = QgtCapabilityRow(
-        capability_id="dup",
-        kind="pgbo_tensor",
-        title="t",
-        summary="s",
-        ambient_module="m",
-        ambient_symbol="x",
-    )
-    monkeypatch.setattr(qgt_product, "_CAPABILITIES", (good, good))
-    with pytest.raises(RuntimeError, match="duplicate capability_id"):
-        qgt_product._capability_map()
+    assert probe.parameter_labels == pairs
+    assert probe.n_parameters == len(pairs)
 
 
 def test_module_exports_stable() -> None:

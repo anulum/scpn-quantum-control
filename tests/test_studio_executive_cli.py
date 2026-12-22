@@ -14,23 +14,18 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _script_process import run_command
 
 pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
 pytest.importorskip("qiskit", reason="qiskit not installed")
 
-from scpn_quantum_control.studio.executive import ExecutionPlan  # noqa: E402
-from scpn_quantum_control.studio.executive_cli import (  # noqa: E402
+from scpn_quantum_control.studio.executive_cli import (
     EXIT_FAILED,
     EXIT_GATED,
     EXIT_REQUEST_ERROR,
     EXIT_SUCCEEDED,
-    _load_parameters,
     build_default_registry,
-    main,
     run,
-)
-from scpn_quantum_control.studio.executive_compile import (  # noqa: E402
-    CompileActionHandler,
 )
 
 _COMPILE_PARAMS: dict[str, Any] = {
@@ -182,20 +177,15 @@ def test_cli_without_script_dir_writes_nothing(
     assert list(tmp_path.iterdir()) == []
 
 
-def test_cli_failed_execution_returns_failure_exit(
-    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Return the failure exit code for a handler execution fault."""
-
-    def _boom(self: CompileActionHandler, plan: ExecutionPlan) -> Any:
-        raise RuntimeError("synthetic execution fault")
-
-    monkeypatch.setattr(CompileActionHandler, "execute", _boom)
-    assert run(_compile_argv()) == EXIT_FAILED
+def test_cli_failed_execution_returns_failure_exit(capsys: pytest.CaptureFixture[str]) -> None:
+    """A valid request whose rotation angles overflow fails in the compiler, not in the request."""
+    overflowing = {**_COMPILE_PARAMS, "omega": [1e308, -1e308, 1e308], "time": 1e308}
+    argv = ["compile", "--action-id", "overflow", "--params", json.dumps(overflowing)]
+    assert run(argv) == EXIT_FAILED
     captured = capsys.readouterr()
     record = json.loads(captured.out)
     assert record["result"]["status"] == "failed"
-    assert "failed" in captured.err
+    assert "failed: ValueError: frequency_angle must be finite" in captured.err
 
 
 # --------------------------------------------------------------------------- #
@@ -260,26 +250,10 @@ def test_cli_requires_exactly_one_params_source(argv: list[str]) -> None:
 
 
 # --------------------------------------------------------------------------- #
-# _load_parameters unit branches
-# --------------------------------------------------------------------------- #
-def test_load_parameters_inline_and_file(tmp_path: Path) -> None:
-    """Load equivalent object parameters from inline and file inputs."""
-    assert _load_parameters('{"a": 1}', None) == {"a": 1}
-    params_file = tmp_path / "p.json"
-    params_file.write_text('{"b": 2}', encoding="utf-8")
-    assert _load_parameters(None, str(params_file)) == {"b": 2}
-
-
-# --------------------------------------------------------------------------- #
 # entry point
 # --------------------------------------------------------------------------- #
-def test_main_exits_with_run_code(
-    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Propagate the CLI run code through the installed console entry point."""
-    monkeypatch.setattr("sys.argv", ["scpn-studio-run", *_compile_argv()])
-    with pytest.raises(SystemExit) as excinfo:
-        main()
-    assert excinfo.value.code == EXIT_SUCCEEDED
-    record = json.loads(capsys.readouterr().out)
-    assert record["result"]["status"] == "succeeded"
+def test_main_exits_with_run_code() -> None:
+    """Propagate the CLI run code through the entry point of the installed console command."""
+    done = run_command("scpn_quantum_control.studio.executive_cli:main", *_compile_argv())
+    assert done.returncode == EXIT_SUCCEEDED, done.stderr
+    assert json.loads(done.stdout)["result"]["status"] == "succeeded"

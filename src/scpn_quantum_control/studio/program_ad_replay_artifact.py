@@ -143,12 +143,48 @@ class ProgramADReplayArtifactValidation:
 
 
 @dataclass(frozen=True)
-class _EngineReplayResult:
-    """Typed, finite subset of the Rust engine replay response."""
+class ProgramADReplayResult:
+    """Value and gradient of the canonical program, as the engine or the analysis gives them."""
 
     value: float
     gradient: tuple[float, ...]
     parameter_targets: tuple[str, ...]
+
+    @classmethod
+    def from_engine_json(cls, raw: str) -> ProgramADReplayResult:
+        """Read the engine's JSON response, which is not trusted.
+
+        Parameters
+        ----------
+        raw
+            Response of ``program_ad_effect_ir_interpret_value_and_gradient``.
+
+        Returns
+        -------
+        ProgramADReplayResult
+            The finite result for the inputs of the canonical program.
+
+        Raises
+        ------
+        ValueError
+            If the response is no canonical JSON object, does not support the
+            program, or does not hold one finite derivative for each input.
+
+        """
+        result = _decode_json_object(raw, context="Rust engine replay response")
+        if result.get("supported") is not True:
+            raise ValueError("canonical program is not a supported bounded replay")
+        value = _finite_number(result.get("value"), field="engine replay value")
+        gradient = _finite_number_list(result.get("gradient"), field="engine replay gradient")
+        parameter_targets = _string_list(
+            result.get("parameter_targets"), field="engine replay parameter_targets"
+        )
+        if len(gradient) != len(_PROGRAM_INPUTS):
+            raise ValueError("engine replay gradient arity does not match the canonical inputs")
+        expected_targets = tuple(f"%{index}" for index in range(len(_PROGRAM_INPUTS)))
+        if parameter_targets != expected_targets:
+            raise ValueError("engine replay parameter targets do not match the canonical program")
+        return cls(value=value, gradient=gradient, parameter_targets=parameter_targets)
 
 
 def _canonical_ir() -> str:
@@ -227,47 +263,25 @@ def encode_replay_input(ir: str, inputs: Sequence[float]) -> bytes:
     return bytes(payload)
 
 
-def _engine_value_and_gradient(ir: str) -> _EngineReplayResult:
+def _engine_value_and_gradient(ir: str) -> ProgramADReplayResult:
     """Return the engine's bounded value+gradient replay for the program."""
     import scpn_quantum_engine as engine
 
     raw = engine.program_ad_effect_ir_interpret_value_and_gradient(ir, list(_PROGRAM_INPUTS))
-    return _parse_engine_replay_result(raw)
+    return ProgramADReplayResult.from_engine_json(raw)
 
 
-def _rational_reference_value_and_gradient() -> _EngineReplayResult:
+def _rational_reference_value_and_gradient() -> ProgramADReplayResult:
     """Return the exact analytic result for the frozen rational program."""
     x, y = _PROGRAM_INPUTS
-    return _EngineReplayResult(
+    return ProgramADReplayResult(
         value=x * x + 2.0 * y,
         gradient=(2.0 * x, 2.0),
         parameter_targets=("%0", "%1"),
     )
 
 
-def _parse_engine_replay_result(raw: str) -> _EngineReplayResult:
-    """Parse and validate the untrusted JSON boundary returned by the engine."""
-    result = _decode_json_object(raw, context="Rust engine replay response")
-    if result.get("supported") is not True:
-        raise ValueError("canonical program is not a supported bounded replay")
-    value = _finite_number(result.get("value"), field="engine replay value")
-    gradient = _finite_number_list(result.get("gradient"), field="engine replay gradient")
-    parameter_targets = _string_list(
-        result.get("parameter_targets"), field="engine replay parameter_targets"
-    )
-    if len(gradient) != len(_PROGRAM_INPUTS):
-        raise ValueError("engine replay gradient arity does not match the canonical inputs")
-    expected_targets = tuple(f"%{index}" for index in range(len(_PROGRAM_INPUTS)))
-    if parameter_targets != expected_targets:
-        raise ValueError("engine replay parameter targets do not match the canonical program")
-    return _EngineReplayResult(
-        value=value,
-        gradient=gradient,
-        parameter_targets=parameter_targets,
-    )
-
-
-def _build_program_ad_replay_payload(result: _EngineReplayResult) -> dict[str, object]:
+def _build_program_ad_replay_payload(result: ProgramADReplayResult) -> dict[str, object]:
     """Build the canonical payload from an already verified replay result."""
     ir = _canonical_ir()
     input_bytes = encode_replay_input(ir, _PROGRAM_INPUTS)
@@ -518,6 +532,7 @@ __all__ = [
     "PROGRAM_AD_REPLAY_CLAIM_BOUNDARY",
     "PROGRAM_AD_REPLAY_SCHEMA",
     "ProgramADReplayArtifactValidation",
+    "ProgramADReplayResult",
     "build_program_ad_replay_artifact",
     "encode_replay_input",
     "inspect_program_ad_replay_artifact",

@@ -26,30 +26,27 @@ therefore complete and reproducible on any host — installed competitors yield
 real rows, absent ones honest unavailable rows that flip to live once the package
 is added.
 
-The ``jitcdde`` adapter runs its subprocess in a neutral working directory: the
-library JIT-compiles its integrator through an in-process ``setuptools`` build,
-which would otherwise read the repository ``pyproject.toml`` and abort on its
-PEP-639-deprecated ``License ::`` classifier under modern setuptools.
+Every process starts in an empty folder, so no file of the caller's folder takes
+part in the comparison.
 """
 
 from __future__ import annotations
 
 import json
-import os
-import shutil
-import subprocess  # nosec B404
+import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Mapping
-from pathlib import Path
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+import scipy
+
+from .._child_process import find_executable
 from .classical_baselines import scipy_ode_baseline
 from .kuramoto_competitive_types import CompetitorRow, KuramotoProblem
 
 #: Install (or build) command per external competitor, surfaced on every unavailable row.
 INSTALL_COMMANDS: Mapping[str, str] = {
-    "scipy_solve_ivp": "pip install scipy",
     "julia_diffeq": "julia -e 'using Pkg; Pkg.add(\"DifferentialEquations\")'",
     "networkdynamics_jl": 'julia -e \'using Pkg; Pkg.add(["NetworkDynamics", "Graphs"])\'',
     "dynamicalsystems_jl": "julia -e 'using Pkg; Pkg.add(\"DynamicalSystems\")'",
@@ -110,42 +107,63 @@ def _parse_subprocess_result(stdout: str) -> dict[str, Any]:
     }
 
 
-def _resolve_julia_executable() -> str:
-    """Return the admitted absolute Julia executable path from ``PATH``."""
-    located = shutil.which("julia")
-    if located is None:
-        raise FileNotFoundError("julia executable not found on PATH")
-    executable_path = Path(located)
-    if not executable_path.is_absolute():
-        raise FileNotFoundError(
-            f"julia executable must resolve to an absolute executable path: {located!r}"
+def run_solver_process(
+    name: str, command: Sequence[str], problem: KuramotoProblem, timeout: float
+) -> dict[str, Any]:
+    """Run one solver process on the shared problem and return the result it prints.
+
+    The process starts in an empty temporary folder. ``jitcdde`` builds its integrator with
+    an in-process ``setuptools``, which would otherwise read the ``pyproject.toml`` of the
+    current folder, refuse its deprecated ``License ::`` classifier and silently fall back
+    to the slow Python integrator.
+
+    Parameters
+    ----------
+    name
+        Name of the solver in error messages.
+    command
+        Program and arguments. The process reads the problem on its standard
+        input as JSON with ``K``, ``omega``, ``theta0`` and ``t_max``, and prints
+        ``r_final``, ``elapsed_ms`` and ``version`` as JSON on its last line.
+    problem
+        Shared Kuramoto problem.
+    timeout
+        Seconds after which the process is stopped.
+
+    Returns
+    -------
+    dict
+        ``r_final``, ``elapsed_ms`` in milliseconds and ``version``.
+
+    Raises
+    ------
+    FileNotFoundError
+        If the program does not exist.
+    RuntimeError
+        If the process fails, times out, or prints no result (for example because the
+        competitor package is not installed).
+
+    """
+    try:
+        with tempfile.TemporaryDirectory() as neutral_folder:
+            completed = subprocess.run(
+                command,
+                input=_problem_payload(problem),
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                cwd=neutral_folder,
+                check=False,
+                shell=False,
+            )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"{name} subprocess timed out after {timeout}s") from exc
+    if completed.returncode != 0:
+        raise RuntimeError(
+            f"{name} subprocess failed (code {completed.returncode}): "
+            f"{completed.stderr.strip()[:400]}"
         )
-    try:
-        resolved = executable_path.resolve(strict=True)
-    except (OSError, ValueError) as exc:
-        raise FileNotFoundError(
-            f"julia executable must point to an executable file: {located!r}"
-        ) from exc
-    if not resolved.is_file() or not os.access(resolved, os.X_OK):
-        raise FileNotFoundError(f"julia executable must point to an executable file: {resolved}")
-    return str(resolved)
-
-
-def _validated_python_interpreter() -> str:
-    """Return the current interpreter path after executable admission."""
-    raw = sys.executable
-    if not raw:
-        raise RuntimeError("python interpreter path is not configured")
-    executable_path = Path(raw)
-    if not executable_path.is_absolute():
-        raise RuntimeError(f"python interpreter path must be absolute: {raw!r}")
-    try:
-        resolved = executable_path.resolve(strict=True)
-    except (OSError, ValueError) as exc:
-        raise RuntimeError(f"python interpreter path is not executable: {raw!r}") from exc
-    if not resolved.is_file() or not os.access(resolved, os.X_OK):
-        raise RuntimeError(f"python interpreter path is not executable: {resolved}")
-    return str(resolved)
+    return _parse_subprocess_result(completed.stdout)
 
 
 def _run_julia_script(script: str, problem: KuramotoProblem, timeout: float) -> dict[str, Any]:
@@ -156,71 +174,37 @@ def _run_julia_script(script: str, problem: KuramotoProblem, timeout: float) -> 
     FileNotFoundError
         If no ``julia`` executable is on ``PATH``.
     RuntimeError
-        If the subprocess fails, times out, or emits unparsable output (for
-        example because the competitor package is not installed).
+        If the process fails, times out, or prints no result.
 
     """
-    julia = _resolve_julia_executable()
-    try:
-        completed = subprocess.run(  # nosec B603
-            [julia, "--startup-file=no", "-e", script],
-            input=_problem_payload(problem),
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=False,
-            shell=False,
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise RuntimeError(f"julia subprocess timed out after {timeout}s") from exc
-    if completed.returncode != 0:
-        raise RuntimeError(
-            f"julia subprocess failed (code {completed.returncode}): "
-            f"{completed.stderr.strip()[:400]}"
-        )
-    return _parse_subprocess_result(completed.stdout)
+    julia = find_executable("julia")
+    if julia is None:
+        raise FileNotFoundError("julia executable not found on PATH")
+    return run_solver_process(
+        "julia", [julia, "--startup-file=no", "-e", script], problem, timeout
+    )
 
 
 def _run_jitcdde(problem: KuramotoProblem, timeout: float) -> dict[str, Any]:
     """Run the JIT-compiled-C ``jitcdde`` competitor, failing closed.
 
-    The subprocess runs in a temporary working directory so ``jitcdde``'s
-    in-process ``setuptools`` build of its native integrator does not read the
-    repository ``pyproject.toml`` (whose deprecated ``License ::`` classifier
-    modern setuptools rejects, which would otherwise silently drop ``jitcdde`` to
-    its slow Python-lambdified fallback).
+    It runs in the interpreter of this process under that interpreter's own path, so that a
+    virtual environment keeps its packages.
 
     Raises
     ------
     FileNotFoundError
         If ``jitcdde`` is not importable in the current interpreter.
     RuntimeError
-        If the subprocess fails, times out, or emits unparsable output.
+        If the interpreter does not know its own path, or the process fails, times out, or
+        prints no result.
 
     """
     if not _python_module_present("jitcdde"):
         raise FileNotFoundError("jitcdde is not installed")
-    python = _validated_python_interpreter()
-    try:
-        with tempfile.TemporaryDirectory() as neutral_cwd:
-            completed = subprocess.run(  # nosec B603
-                [python, "-c", _JITCDDE_SCRIPT],
-                input=_problem_payload(problem),
-                capture_output=True,
-                text=True,
-                timeout=timeout,
-                cwd=neutral_cwd,
-                check=False,
-                shell=False,
-            )
-    except subprocess.TimeoutExpired as exc:
-        raise RuntimeError(f"jitcdde subprocess timed out after {timeout}s") from exc
-    if completed.returncode != 0:
-        raise RuntimeError(
-            f"jitcdde subprocess failed (code {completed.returncode}): "
-            f"{completed.stderr.strip()[:400]}"
-        )
-    return _parse_subprocess_result(completed.stdout)
+    if not sys.executable:
+        raise RuntimeError("python interpreter path is not configured")
+    return run_solver_process("jitcdde", [sys.executable, "-c", _JITCDDE_SCRIPT], problem, timeout)
 
 
 # --------------------------------------------------------------------------- #
@@ -401,13 +385,7 @@ def default_jitcdde_runner(problem: KuramotoProblem, timeout: float) -> dict[str
 
 
 def scipy_row(problem: KuramotoProblem) -> CompetitorRow:
-    """Run the SciPy ``solve_ivp`` competitor, failing closed if absent."""
-    if not _python_module_present("scipy"):
-        return _unavailable_row(
-            "scipy_solve_ivp", "scipy.solve_ivp(RK45)", "python", "scipy not installed"
-        )
-    import scipy
-
+    """Run the SciPy ``solve_ivp`` competitor. SciPy is a dependency of this package."""
     run = scipy_ode_baseline(
         problem.coupling,
         problem.omega,

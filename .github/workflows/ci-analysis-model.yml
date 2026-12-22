@@ -169,7 +169,7 @@ jobs:
       - name: Run QPU result-pack connected focused coverage
         run: >-
           python -m coverage run
-          --rcfile=/dev/null
+          --rcfile=tools/child_process.coveragerc
           --data-file=/tmp/scpn-qc-qpu-result-pack-quality.coverage
           --branch
           -m pytest -q

@@ -4,8 +4,8 @@ This static catalog makes every ordinary Python module and every public
 module-level class or function discoverable without importing optional
 provider, accelerator, or scientific dependencies.
 
-- **905 modules** across **42 package families**
-- **4887 documented public module-level symbols**
+- **907 modules** across **42 package families**
+- **4893 documented public module-level symbols**
 - **883 root-package exports** governed by the stable API surface
 
 The catalog is an inventory, not a stability or product claim. Start with
@@ -1295,9 +1295,9 @@ Problem and row types shared by the competitive harness and its adapters.
 
 Real third-party solver adapters for the Kuramoto competitive comparison.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/benchmarks/kuramoto_external_competitors.py) · Public symbols: **11**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/benchmarks/kuramoto_external_competitors.py) · Public symbols: **12**
 
-**Functions:** `default_julia_runner()`, `default_dynamicalsystems_runner()`, `default_networkdynamics_runner()`, `default_scimlsensitivity_runner()`, `default_jitcdde_runner()`, `scipy_row()`, `julia_diffeq_row()`, `dynamicalsystems_row()`, `networkdynamics_row()`, `scimlsensitivity_row()`, `jitcdde_row()`
+**Functions:** `run_solver_process()`, `default_julia_runner()`, `default_dynamicalsystems_runner()`, `default_networkdynamics_runner()`, `default_scimlsensitivity_runner()`, `default_jitcdde_runner()`, `scipy_row()`, `julia_diffeq_row()`, `dynamicalsystems_row()`, `networkdynamics_row()`, `scimlsensitivity_row()`, `jitcdde_row()`
 
 ### `scpn_quantum_control.benchmarks.kyma.dynamics`
 
@@ -1949,9 +1949,9 @@ Evidence records and builders for the Enzyme/MLIR compiler-AD maturity surface.
 
 Capture real Enzyme/LLVM reverse-mode AD execution evidence beyond scalar replay.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/compiler/mlir_enzyme_execution_runner.py) · Public symbols: **4**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/compiler/mlir_enzyme_execution_runner.py) · Public symbols: **5**
 
-**Classes:** `EnzymeToolchainADCase`, `EnzymeToolchainADExecutionEvidence`
+**Classes:** `EnzymeToolchainADCase`, `EnzymeToolchainADExecutionEvidence`, `EnzymeKernel`
 
 **Functions:** `resolve_enzyme_toolchain()`, `run_enzyme_toolchain_execution_evidence()`
 
@@ -5973,9 +5973,9 @@ Export usable payload identity verification without a provider SDK or submission
 
 Committed-artefact emission for the browser-verifiable program-AD gradient replay.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/studio/program_ad_replay_artifact.py) · Public symbols: **6**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/studio/program_ad_replay_artifact.py) · Public symbols: **7**
 
-**Classes:** `ProgramADReplayArtifactValidation`
+**Classes:** `ProgramADReplayArtifactValidation`, `ProgramADReplayResult`
 
 **Functions:** `encode_replay_input()`, `build_program_ad_replay_artifact()`, `inspect_program_ad_replay_artifact()`, `validate_program_ad_replay_artifact()`, `main()`
 
@@ -6369,6 +6369,14 @@ No-submit S9 quantum-thermodynamics readiness model.
 
 ## `top_level`
 
+### `scpn_quantum_control._catalogue`
+
+Index the rows of a catalogue by their identifier.
+
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/_catalogue.py) · Public symbols: **1**
+
+**Functions:** `index_rows()`
+
 ### `scpn_quantum_control._cgroup_paths`
 
 Resolve visible cgroup memory ancestors from process membership and mounts.
@@ -6378,6 +6386,14 @@ Resolve visible cgroup memory ancestors from process membership and mounts.
 **Classes:** `MemoryCgroup`
 
 **Functions:** `memory_cgroup_paths()`
+
+### `scpn_quantum_control._child_process`
+
+Find programs and run helper programs in processes of their own.
+
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/_child_process.py) · Public symbols: **2**
+
+**Functions:** `find_executable()`, `run_probe_program()`
 
 ### `scpn_quantum_control._constants`
 

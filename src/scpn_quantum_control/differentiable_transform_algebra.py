@@ -50,7 +50,9 @@ from .differentiable_transform_support_matrix import (
     build_transform_algebra_support_matrix,
 )
 from .differentiable_vmap import vmap
-from .phase.qnode_vector_transforms import execute_phase_qnode_vmap_grad
+from .phase.qnode_vector_transforms import (
+    execute_phase_qnode_vmap_grad,
+)
 from .program_ad_registry import CustomDerivativeRule
 from .whole_program_ad_api import whole_program_value_and_grad
 
@@ -146,6 +148,66 @@ class TransformAlgebraCase:
             raise ValueError("transform algebra blocked reasons must be non-empty")
         if not self.claim_boundary:
             raise ValueError("transform algebra claim_boundary must be non-empty")
+
+    @classmethod
+    def from_comparison(
+        cls,
+        case_id: str,
+        category: str,
+        lhs: ArrayLike,
+        rhs: ArrayLike,
+        tolerance: float,
+        evidence: Sequence[str],
+        *,
+        claim_boundary: str = TRANSFORM_ALGEBRA_CLAIM_BOUNDARY,
+    ) -> TransformAlgebraCase:
+        """Compare two derivatives and record the verdict.
+
+        Parameters
+        ----------
+        case_id
+            Name of the case.
+        category
+            Transform category that the case belongs to.
+        lhs
+            Derivative that a transform returned.
+        rhs
+            Independent reference with the same number of values.
+        tolerance
+            Largest admitted absolute difference of two values.
+        evidence
+            Routes that the comparison executed.
+        claim_boundary
+            Statement of what the case does not show.
+
+        Returns
+        -------
+        TransformAlgebraCase
+            A passed case, or a failed one when a value differs by more than
+            ``tolerance``. Derivatives that are empty or differ in shape fail
+            with an infinite residual.
+
+        Raises
+        ------
+        ValueError
+            If a value is not a finite number.
+
+        """
+        lhs_array = _as_flat_float_tuple(lhs)
+        rhs_array = _as_flat_float_tuple(rhs)
+        residual = _max_abs(lhs_array, rhs_array)
+        return cls(
+            case_id=case_id,
+            category=category,
+            status="passed" if residual <= tolerance else "failed",
+            lhs=tuple(float(value) for value in lhs_array),
+            rhs=tuple(float(value) for value in rhs_array),
+            residual=residual,
+            tolerance=tolerance,
+            evidence=tuple(evidence),
+            blocked_reasons=(),
+            claim_boundary=claim_boundary,
+        )
 
     def to_dict(self) -> dict[str, object]:
         """Return JSON-ready case metadata."""
@@ -256,8 +318,29 @@ class TransformAlgebraAudit:
 def run_transform_algebra_audit(
     *,
     tolerance: float = TRANSFORM_ALGEBRA_TOLERANCE,
+    qnode_adapter: str = "native",
 ) -> TransformAlgebraAudit:
-    """Run the bounded transform-algebra metamorphic audit."""
+    """Run the bounded transform-algebra metamorphic audit.
+
+    Parameters
+    ----------
+    tolerance
+        Largest admitted absolute difference between a transform and its reference.
+    qnode_adapter
+        Adapter that maps the gradient of the quantum objective over a batch. An
+        adapter that cannot map a Python objective gives a blocked case.
+
+    Returns
+    -------
+    TransformAlgebraAudit
+        One case for each composition and boundary.
+
+    Raises
+    ------
+    ValueError
+        If ``tolerance`` is not positive or the adapter is unknown.
+
+    """
     if tolerance <= 0.0:
         raise ValueError("transform algebra tolerance must be positive")
     cases = (
@@ -269,7 +352,7 @@ def run_transform_algebra_audit(
         _registered_custom_rule_case(tolerance),
         _program_ad_jvp_vjp_case(tolerance),
         _program_ad_hessian_case(tolerance),
-        _quantum_gradient_native_vmap_case(tolerance),
+        _quantum_gradient_vmap_case(tolerance, qnode_adapter),
         _linearity_case(tolerance),
         _chain_rule_case(tolerance),
         _periodicity_case(tolerance),
@@ -433,7 +516,7 @@ def _framework_transform_case(
     transforms: Sequence[str],
 ) -> TransformAlgebraCase:
     """Compare an executed CPU transform with its independent float64 oracle."""
-    return _executed_case(
+    return TransformAlgebraCase.from_comparison(
         f"{framework}_{category}",
         category,
         actual,
@@ -491,7 +574,7 @@ def _grad_vmap_case(tolerance: float) -> TransformAlgebraCase:
     lhs, rhs = reduced_mapped_gradient_pair(
         reduced, row_objective, values, primitives=_LOCAL_TRANSFORM_PRIMITIVES
     )
-    return _executed_case(
+    return TransformAlgebraCase.from_comparison(
         "grad_of_reduced_vmap_matches_row_gradients",
         "grad_vmap_composition",
         lhs,
@@ -517,7 +600,7 @@ def _vmap_grad_case(tolerance: float) -> TransformAlgebraCase:
             -np.sin(values[:, 1]) + values[:, 0],
         )
     )
-    return _executed_case(
+    return TransformAlgebraCase.from_comparison(
         "vmap_of_grad_matches_analytic_rows",
         "vmap_grad_composition",
         vectorized_grad,
@@ -535,7 +618,7 @@ def _jacrev_jacfwd_case(tolerance: float) -> TransformAlgebraCase:
 
     lhs = jacfwd(vector_objective, values)
     rhs = jacrev(vector_objective, values)
-    return _executed_case(
+    return TransformAlgebraCase.from_comparison(
         "jacfwd_matches_jacrev_for_local_vector_objective",
         "jacrev_jacfwd_composition",
         lhs,
@@ -552,7 +635,7 @@ def _hessian_symmetry_case(tolerance: float) -> TransformAlgebraCase:
         return float(np.exp(0.1 * x[0]) + x[0] * x[1] + x[1] ** 3)
 
     matrix = hessian(objective, values)
-    return _executed_case(
+    return TransformAlgebraCase.from_comparison(
         "hessian_is_symmetric_for_smooth_scalar_objective",
         "hessian_symmetry",
         matrix,
@@ -573,7 +656,7 @@ def _jvp_vjp_duality_case(tolerance: float) -> TransformAlgebraCase:
     lhs, rhs = adjoint_inner_product_pair(
         vector_objective, values, tangent, cotangent, primitives=_LOCAL_TRANSFORM_PRIMITIVES
     )
-    return _executed_case(
+    return TransformAlgebraCase.from_comparison(
         "jvp_vjp_adjoint_inner_product_identity",
         "jvp_vjp_duality",
         lhs,
@@ -637,7 +720,7 @@ def _registered_custom_rule_case(tolerance: float) -> TransformAlgebraCase:
     )
     lhs = np.concatenate([mapped_jvp.reshape(-1), mapped_vjp.reshape(-1)])
     rhs = np.concatenate([expected_jvp.reshape(-1), expected_vjp.reshape(-1)])
-    return _executed_case(
+    return TransformAlgebraCase.from_comparison(
         "registered_custom_rule_vmap_jvp_vjp_matches_reference",
         "registered_custom_rule_composition",
         lhs,
@@ -674,7 +757,7 @@ def _program_ad_jvp_vjp_case(tolerance: float) -> TransformAlgebraCase:
         ]
     )
     rhs = np.concatenate([block_hessian @ tangent, block_hessian.T @ cotangent])
-    return _executed_case(
+    return TransformAlgebraCase.from_comparison(
         "program_ad_vmap_gradient_jvp_vjp_matches_block_hessian",
         "program_ad_jvp_vjp_composition",
         lhs,
@@ -695,7 +778,7 @@ def _program_ad_hessian_case(tolerance: float) -> TransformAlgebraCase:
         return float(whole_program_value_and_grad(row_loss, candidate, trace=False).value)
 
     lhs = hessian(program_value, values, step=1.0e-1)
-    return _executed_case(
+    return TransformAlgebraCase.from_comparison(
         "program_ad_hessian_matches_quadratic_curvature",
         "program_ad_hessian_composition",
         lhs,
@@ -705,13 +788,14 @@ def _program_ad_hessian_case(tolerance: float) -> TransformAlgebraCase:
     )
 
 
-def _quantum_gradient_native_vmap_case(tolerance: float) -> TransformAlgebraCase:
+def _quantum_gradient_vmap_case(tolerance: float, adapter: str) -> TransformAlgebraCase:
     values = np.array([[0.2, -0.4], [0.7, 0.1], [-0.3, 0.6]], dtype=np.float64)
 
     def objective(params: FloatArray) -> float:
         return float(np.cos(params[0]) + 0.25 * np.sin(params[1]))
 
-    result = execute_phase_qnode_vmap_grad(objective, values)
+    result = execute_phase_qnode_vmap_grad(objective, values, adapter=adapter)
+    expected = np.column_stack((-np.sin(values[:, 0]), 0.25 * np.cos(values[:, 1])))
     if not result.supported or result.batched_gradients is None:
         return _blocked_case(
             "phase_qnode_native_vmap_grad_is_fail_closed",
@@ -720,10 +804,7 @@ def _quantum_gradient_native_vmap_case(tolerance: float) -> TransformAlgebraCase
             ("execute_phase_qnode_vmap_grad", "phase_qnode_parameter_shift"),
         )
 
-    expected = np.column_stack((-np.sin(values[:, 0]), 0.25 * np.cos(values[:, 1]))).astype(
-        np.float64
-    )
-    return _executed_case(
+    return TransformAlgebraCase.from_comparison(
         "phase_qnode_native_vmap_grad_matches_parameter_shift_reference",
         "quantum_gradient_nesting",
         result.batched_gradients,
@@ -748,7 +829,7 @@ def _linearity_case(tolerance: float) -> TransformAlgebraCase:
     lhs, rhs = gradient_linear_difference_pair(
         combined, first, second, values, 2.0, 0.5, primitives=_LOCAL_TRANSFORM_PRIMITIVES
     )
-    return _executed_case(
+    return TransformAlgebraCase.from_comparison(
         "gradient_linearity_over_scalar_objectives",
         "linearity",
         lhs,
@@ -773,7 +854,7 @@ def _chain_rule_case(tolerance: float) -> TransformAlgebraCase:
     lhs, rhs = chain_rule_jacobian_pair(
         composed, outer, inner, values, primitives=_LOCAL_TRANSFORM_PRIMITIVES
     )
-    return _executed_case(
+    return TransformAlgebraCase.from_comparison(
         "jacobian_chain_rule_for_smooth_vector_composition",
         "chain_rule",
         lhs,
@@ -792,7 +873,7 @@ def _periodicity_case(tolerance: float) -> TransformAlgebraCase:
 
     lhs = grad(objective, values, method="parameter_shift")
     rhs = grad(objective, values + periods, method="parameter_shift")
-    return _executed_case(
+    return TransformAlgebraCase.from_comparison(
         "parameter_shift_gradient_is_phase_periodic",
         "periodicity",
         lhs,
@@ -813,7 +894,7 @@ def _finite_difference_boundary_case(tolerance: float) -> TransformAlgebraCase:
         [1.0 if result.claim_boundary == FINITE_DIFFERENCE_DIAGNOSTIC_CLAIM_BOUNDARY else 0.0]
     )
     rhs = np.array([1.0], dtype=np.float64)
-    return _executed_case(
+    return TransformAlgebraCase.from_comparison(
         "finite_difference_result_keeps_diagnostic_claim_boundary",
         "finite_difference_diagnostic_boundary",
         lhs,
@@ -831,7 +912,7 @@ def _dtype_promotion_case(tolerance: float) -> TransformAlgebraCase:
 
     lhs = grad(objective, values, method="finite_difference")
     rhs = np.array([2.0, 3.0], dtype=np.float64)
-    return _executed_case(
+    return TransformAlgebraCase.from_comparison(
         "integer_input_promotes_to_float_diagnostic_gradient",
         "dtype_promotion",
         lhs,
@@ -850,7 +931,7 @@ def _broadcasting_case(tolerance: float) -> TransformAlgebraCase:
 
     lhs = cast(FloatArray, vmap(shifted_row, in_axes=(0, None))(rows, offset))
     rhs = rows + offset
-    return _executed_case(
+    return TransformAlgebraCase.from_comparison(
         "vmap_broadcasts_none_axis_arguments",
         "broadcasting",
         lhs,
@@ -865,7 +946,7 @@ def _deterministic_replay_case(tolerance: float) -> TransformAlgebraCase:
     second = _linearity_case(tolerance)
     lhs = np.array([float(first.residual or 0.0), float(len(first.evidence))], dtype=np.float64)
     rhs = np.array([float(second.residual or 0.0), float(len(second.evidence))], dtype=np.float64)
-    return _executed_case(
+    return TransformAlgebraCase.from_comparison(
         "transform_algebra_case_replays_deterministically",
         "deterministic_replay",
         lhs,
@@ -884,7 +965,7 @@ def _masked_parameter_case(tolerance: float) -> TransformAlgebraCase:
 
     lhs = grad(objective, values, parameters=parameters, method="finite_difference")
     rhs = np.array([2.0 * values[0], 0.0], dtype=np.float64)
-    return _executed_case(
+    return TransformAlgebraCase.from_comparison(
         "masked_non_trainable_parameter_has_zero_gradient",
         "masked_parameters",
         lhs,
@@ -905,7 +986,7 @@ def _sparse_parameter_case(tolerance: float) -> TransformAlgebraCase:
     sparse = sparse_jacobian(dense, tolerance=1.0e-12)
     lhs = sparse.to_dense()
     rhs = np.array([[2.0 * values[0], 0.0, 0.0], [0.0, 0.0, 3.0]], dtype=np.float64)
-    return _executed_case(
+    return TransformAlgebraCase.from_comparison(
         "sparse_jacobian_preserves_masked_parameter_columns",
         "sparse_parameters",
         lhs,
@@ -924,7 +1005,7 @@ def _complex_step_case(tolerance: float) -> TransformAlgebraCase:
     result = value_and_grad(objective, values, method="complex_step")
     lhs = result.gradient
     rhs = np.array([np.exp(values[0]), 2.0 * values[1]], dtype=np.float64)
-    return _executed_case(
+    return TransformAlgebraCase.from_comparison(
         "complex_step_real_analytic_gradient_matches_reference",
         "complex_step_boundary",
         lhs,
@@ -945,40 +1026,13 @@ def _batched_observables_case(tolerance: float) -> TransformAlgebraCase:
         [[np.cos(values[0]), 0.0], [values[1], values[0]], [0.0, 2.0 * values[1]]],
         dtype=np.float64,
     )
-    return _executed_case(
+    return TransformAlgebraCase.from_comparison(
         "batched_observable_jacobian_matches_analytic_reference",
         "batched_observables",
         lhs,
         rhs,
         tolerance,
         ("jacobian", "batched_vector_output", "analytic_reference"),
-    )
-
-
-def _executed_case(
-    case_id: str,
-    category: str,
-    lhs: ArrayLike,
-    rhs: ArrayLike,
-    tolerance: float,
-    evidence: Sequence[str],
-    *,
-    claim_boundary: str = TRANSFORM_ALGEBRA_CLAIM_BOUNDARY,
-) -> TransformAlgebraCase:
-    lhs_array = _as_flat_float_tuple(lhs)
-    rhs_array = _as_flat_float_tuple(rhs)
-    residual = _max_abs(lhs_array, rhs_array)
-    return TransformAlgebraCase(
-        case_id=case_id,
-        category=category,
-        status="passed" if residual <= tolerance else "failed",
-        lhs=tuple(float(value) for value in lhs_array),
-        rhs=tuple(float(value) for value in rhs_array),
-        residual=residual,
-        tolerance=tolerance,
-        evidence=tuple(evidence),
-        blocked_reasons=(),
-        claim_boundary=claim_boundary,
     )
 
 

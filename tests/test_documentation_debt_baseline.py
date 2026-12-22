@@ -13,46 +13,32 @@ it: it listed ``D413`` among the rules, and the same scope measured with Ruff
 version is what made it unrepeatable.
 
 These tests therefore pin the command, the scopes and the shape of the record,
-and exercise the parsing against injected Ruff output rather than by scanning
-the repository, so they stay fast and deterministic. One test does run the real
-scan, because a generator that has never been run end to end is not evidence
-either; it asserts internal consistency rather than a fixed number, since the
-number moves whenever a docstring is written.
+and measure a small project with the real Ruff, whose findings can be counted by
+hand. One test scans this repository; it asserts internal consistency rather
+than a fixed number, since the number moves whenever a docstring is written.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import subprocess
+import venv
+from importlib.metadata import version
 from pathlib import Path
-from typing import Any
 
 import pytest
+from _script_process import run_script
 
+from tools import documentation_debt_baseline as tool
 from tools.documentation_debt_baseline import (
     DOCUMENTATION_DEBT_SCOPES,
     PYDOCSTYLE_CONVENTION,
     baseline_command,
-    main,
     measure_documentation_debt,
 )
 
-
-class _FakeCompleted:
-    """Stand-in for :class:`subprocess.CompletedProcess`."""
-
-    def __init__(self, stdout: str = "", stderr: str = "", returncode: int = 0) -> None:
-        """Store the fields the module reads.
-
-        Parameters
-        ----------
-        stdout, stderr, returncode
-            Values the fake process reports.
-
-        """
-        self.stdout = stdout
-        self.stderr = stderr
-        self.returncode = returncode
+_TOOL = Path(tool.__file__)
 
 
 class TestTheRecordedCommand:
@@ -108,194 +94,116 @@ def command_scopes(command: tuple[str, ...]) -> list[str]:
     return list(command[command.index("json") + 1 :])
 
 
-class TestParsingInjectedOutput:
-    """Counting, bucketing and failure handling, without scanning anything."""
+@pytest.fixture
+def project(tmp_path: Path) -> Path:
+    """Return a project with every scope and three findings of two rules in two files."""
+    root = tmp_path / "project"
+    for scope in DOCUMENTATION_DEBT_SCOPES:
+        (root / scope).mkdir(parents=True)
+    (root / "src" / "a.py").write_text(
+        '"""Module."""\n\n\ndef first():\n    pass\n\n\ndef second():\n    pass\n',
+        encoding="utf-8",
+    )
+    (root / "tests" / "b.py").write_text("VALUE = 1\n", encoding="utf-8")
+    return root
 
-    @staticmethod
-    def _install(
-        monkeypatch: pytest.MonkeyPatch, root: Path, findings: list[dict[str, Any]], code: int = 1
-    ) -> None:
-        """Replace the subprocess calls the module makes.
 
-        Parameters
-        ----------
-        monkeypatch
-            Fixture used to install the fakes.
-        root
-            Repository root the fake findings live under.
-        findings
-            Ruff-shaped finding records.
-        code
-            Exit status the fake Ruff reports.
+class TestMeasuringAProject:
+    """Counting, bucketing and failure handling with the installed Ruff and Git."""
 
-        """
-
-        def fake_run(command: list[str], **kwargs: Any) -> _FakeCompleted:
-            if "--version" in command:
-                return _FakeCompleted(stdout="ruff 9.9.9\n")
-            if command[:2] == ["git", "-C"]:
-                return _FakeCompleted(stdout="0" * 40 + "\n")
-            return _FakeCompleted(stdout=json.dumps(findings), returncode=code)
-
-        monkeypatch.setattr(subprocess, "run", fake_run)
-        monkeypatch.chdir(root)
-
-    def test_counts_findings_files_scopes_and_rules(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-    ) -> None:
-        """Two findings in one file count as two findings and one file.
-
-        Parameters
-        ----------
-        monkeypatch, tmp_path
-            Fixtures.
-
-        """
-        findings = [
-            {"filename": str(tmp_path / "src" / "a.py"), "code": "D103"},
-            {"filename": str(tmp_path / "src" / "a.py"), "code": "D103"},
-            {"filename": str(tmp_path / "tests" / "b.py"), "code": "D102"},
-        ]
-        self._install(monkeypatch, tmp_path, findings)
-
-        baseline = measure_documentation_debt(tmp_path)
+    def test_counts_findings_files_scopes_and_rules(self, project: Path) -> None:
+        """Two findings in one file count as two findings and one file."""
+        baseline = measure_documentation_debt(project)
 
         assert baseline.total_findings == 3
         assert baseline.total_files == 2
         assert baseline.by_scope == {"src": 2, "tests": 1}
-        assert baseline.by_rule == {"D103": 2, "D102": 1}
+        assert baseline.by_rule == {"D103": 2, "D100": 1}
 
-    def test_provenance_is_carried(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        """A count without its tool version is what this card is about.
+    def test_provenance_is_carried(self, project: Path) -> None:
+        """A count without its tool version is what this record is about."""
+        for command in (
+            ("init", "-q"),
+            ("add", "."),
+            ("-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-q", "-m", "one"),
+        ):
+            subprocess.run(["git", "-C", str(project), *command], check=True)
+        head = subprocess.run(
+            ["git", "-C", str(project), "rev-parse", "HEAD"],
+            capture_output=True,
+            check=True,
+            text=True,
+        ).stdout.strip()
 
-        Parameters
-        ----------
-        monkeypatch, tmp_path
-            Fixtures.
+        baseline = measure_documentation_debt(project)
 
-        """
-        self._install(monkeypatch, tmp_path, [])
-
-        baseline = measure_documentation_debt(tmp_path)
-
-        assert baseline.ruff_version == "ruff 9.9.9"
+        assert baseline.ruff_version == f"ruff {version('ruff')}"
         assert baseline.python_version.startswith("Python ")
-        assert baseline.source_sha == "0" * 40
+        assert baseline.source_sha == head
         assert baseline.scopes == DOCUMENTATION_DEBT_SCOPES
         assert "--isolated" in baseline.command
 
     def test_a_file_outside_the_root_is_bucketed_visibly(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+        self, project: Path, tmp_path: Path
     ) -> None:
-        """An unexpected path must be visible, not silently attributed.
+        """A scope that is a link leads out of the project, and the record says so."""
+        elsewhere = tmp_path / "elsewhere"
+        elsewhere.mkdir()
+        (elsewhere / "x.py").write_text("VALUE = 1\n", encoding="utf-8")
+        (project / "paper").rmdir()
+        (project / "paper").symlink_to(elsewhere, target_is_directory=True)
 
-        Parameters
-        ----------
-        monkeypatch, tmp_path
-            Fixtures.
+        assert measure_documentation_debt(project).by_scope["<outside>"] == 1
 
-        """
-        self._install(monkeypatch, tmp_path, [{"filename": "/elsewhere/x.py", "code": "D100"}])
+    def test_a_folder_that_is_no_project_has_no_count(self, project: Path) -> None:
+        """Ruff skips a missing folder and would report the rest as the whole."""
+        (project / "paper").rmdir()
 
-        assert measure_documentation_debt(tmp_path).by_scope == {"<outside>": 1}
+        with pytest.raises(RuntimeError, match="has no paper; nothing was measured"):
+            measure_documentation_debt(project)
 
-    def test_a_broken_invocation_is_not_recorded_as_a_count(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    def test_an_interpreter_without_ruff_has_no_count(self, project: Path, tmp_path: Path) -> None:
+        """Python ends with 1 when it cannot find a module, as Ruff does with findings."""
+        venv.create(tmp_path / "bare", with_pip=False)
+
+        with pytest.raises(RuntimeError, match="ruff exited 1, .* No module named ruff"):
+            measure_documentation_debt(project, str(tmp_path / "bare" / "bin" / "python"))
+
+    def test_a_ruff_that_breaks_down_has_no_count(self, project: Path) -> None:
+        """Ruff ends with 2 when it cannot write its cache."""
+        blocked = project / "src" / "a.py" / "cache"
+
+        result = run_script(_TOOL, cwd=project, env={**os.environ, "RUFF_CACHE_DIR": str(blocked)})
+
+        assert result.returncode == 1
+        assert "ruff exited 2, which is not a findings result" in result.stderr
+        assert result.stdout == ""
+
+    def test_without_git_the_source_is_unknown(self, project: Path, tmp_path: Path) -> None:
+        """A missing commit is stated, never invented."""
+        empty = tmp_path / "no-tools"
+        empty.mkdir()
+
+        result = run_script(_TOOL, cwd=project, env={**os.environ, "PATH": str(empty)})
+
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout)["source_sha"] == "unknown"
+
+    def test_the_command_prints_or_writes_the_same_sorted_record(
+        self, project: Path, tmp_path: Path
     ) -> None:
-        """Exit 2 is a broken command; zero findings would be a lie.
-
-        Parameters
-        ----------
-        monkeypatch, tmp_path
-            Fixtures.
-
-        """
-        self._install(monkeypatch, tmp_path, [], code=2)
-
-        with pytest.raises(RuntimeError, match="not a findings result"):
-            measure_documentation_debt(tmp_path)
-
-    def test_an_unavailable_git_leaves_the_sha_unknown(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-    ) -> None:
-        """A missing SHA is stated, never invented.
-
-        Parameters
-        ----------
-        monkeypatch, tmp_path
-            Fixtures.
-
-        """
-
-        def fake_run(command: list[str], **kwargs: Any) -> _FakeCompleted:
-            if "--version" in command:
-                return _FakeCompleted(stdout="ruff 9.9.9\n")
-            if command[:2] == ["git", "-C"]:
-                raise OSError("no git here")
-            return _FakeCompleted(stdout="[]", returncode=0)
-
-        monkeypatch.setattr(subprocess, "run", fake_run)
-
-        assert measure_documentation_debt(tmp_path).source_sha == "unknown"
-
-    def test_json_round_trips_and_is_sorted(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-    ) -> None:
-        """The artefact must diff cleanly between refreshes.
-
-        Parameters
-        ----------
-        monkeypatch, tmp_path
-            Fixtures.
-
-        """
-        self._install(
-            monkeypatch, tmp_path, [{"filename": str(tmp_path / "src" / "a.py"), "code": "D103"}]
-        )
-        text = measure_documentation_debt(tmp_path).to_json()
-
-        restored = json.loads(text)
-
-        assert text.endswith("\n")
-        assert list(restored) == sorted(restored)
-        assert restored["total_findings"] == 1
-
-    def test_main_writes_the_artefact(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-    ) -> None:
-        """The entry point is what a refresh actually runs.
-
-        Parameters
-        ----------
-        monkeypatch, tmp_path
-            Fixtures.
-
-        """
-        self._install(monkeypatch, tmp_path, [])
+        """The record goes to the output or the named file and diffs cleanly."""
         destination = tmp_path / "baseline.json"
 
-        assert main(["--output", str(destination)]) == 0
-        assert json.loads(destination.read_text())["total_findings"] == 0
+        printed = run_script(_TOOL, cwd=project)
+        written = run_script(_TOOL, "--output", destination, cwd=project)
 
-    def test_main_prints_the_artefact_without_an_output_path(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        tmp_path: Path,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        """Without ``--output`` the baseline goes to standard output.
-
-        Parameters
-        ----------
-        monkeypatch, tmp_path, capsys
-            Fixtures.
-
-        """
-        self._install(monkeypatch, tmp_path, [])
-
-        assert main([]) == 0
-
-        assert json.loads(capsys.readouterr().out)["total_findings"] == 0
+        assert (printed.returncode, written.returncode) == (0, 0), written.stderr
+        assert (written.stdout, destination.read_text(encoding="utf-8")) == ("", printed.stdout)
+        assert printed.stdout.endswith("}\n")
+        record = json.loads(printed.stdout)
+        assert list(record) == sorted(record)
+        assert (record["total_findings"], record["source_sha"]) == (3, "unknown")
 
 
 class TestTheRealScan:
@@ -303,7 +211,7 @@ class TestTheRealScan:
 
     def test_the_repository_scan_is_internally_consistent(self) -> None:
         """The count moves as docstrings are written; the invariants do not."""
-        baseline = measure_documentation_debt(Path.cwd())
+        baseline = measure_documentation_debt(_TOOL.parents[1])
 
         assert baseline.total_findings == sum(baseline.by_scope.values())
         assert baseline.total_findings == sum(baseline.by_rule.values())

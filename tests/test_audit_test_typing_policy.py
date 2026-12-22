@@ -354,33 +354,26 @@ def test_parse_policy_rejects_invalid_schedule(payload: object, message: str) ->
         _audit.parse_policy(payload)
 
 
-def test_load_policy_and_tracked_paths_use_utf8_and_git(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Load JSON and query sorted tracked paths from the selected repository.
-
-    Parameters
-    ----------
-    tmp_path
-        Isolated directory holding the policy fixture.
-    monkeypatch
-        Replace Git execution to inspect its exact command and working path.
-
-    """
-    registry = tmp_path / "policy.json"
+def _repository(root: Path, *tracked: str) -> Path:
+    """Create a repository that tracks ``tracked`` and return the registry inside it."""
+    for name in tracked:
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("VALUE: int = 1\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    subprocess.run(["git", "-C", str(root), "add", "."], check=True)
+    registry = root / "policy.json"
     registry.write_text(json.dumps(_payload()), encoding="utf-8")
-    policy = _audit.load_policy(registry)
+    return registry
 
-    def fake_run(*args: object, **kwargs: object) -> subprocess.CompletedProcess[bytes]:
-        """Require the actual Git inventory command and supply unsorted NUL paths."""
-        assert args[0] == ["git", "ls-files", "-z", "--", "tests"]
-        assert kwargs["cwd"] == tmp_path
-        return subprocess.CompletedProcess([], 0, stdout=b"tests/z.py\0tests/a.py\0", stderr=b"")
 
-    monkeypatch.setattr(_audit.subprocess, "run", fake_run)
+def test_load_policy_and_tracked_paths_use_utf8_and_git(tmp_path: Path) -> None:
+    """Load the registry and list only what Git tracks below ``tests``, sorted by exact name."""
+    registry = _repository(tmp_path, "tests/ž.py", "tests/a.py", "src/b.py")
+    (tmp_path / "tests" / "untracked.py").write_text("", encoding="utf-8")
 
-    assert policy.enforced_paths == ("tests/test_policy.py",)
-    assert _audit.tracked_test_paths(tmp_path) == ("tests/a.py", "tests/z.py")
+    assert _audit.load_policy(registry).enforced_paths == ("tests/test_policy.py",)
+    assert _audit.tracked_test_paths(tmp_path) == ("tests/a.py", "tests/ž.py")
 
 
 def test_audit_policy_and_command_report_exact_enforced_set() -> None:
@@ -400,103 +393,56 @@ def test_audit_policy_and_command_report_exact_enforced_set() -> None:
     )
 
 
-def test_execute_mypy_combines_nonempty_output(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Retain mypy failure status and both diagnostic streams.
+def test_execute_mypy_combines_nonempty_output(tmp_path: Path) -> None:
+    """Retain the status, both streams and the working folder of the started command."""
+    program = "import os, sys; print(os.getcwd()); print('note', file=sys.stderr); sys.exit(1)"
 
-    Parameters
-    ----------
-    tmp_path
-        Expected checker working directory.
-    monkeypatch
-        Replace the subprocess with a controlled failed checker result.
-
-    """
-
-    def fake_run(*args: object, **kwargs: object) -> subprocess.CompletedProcess[str]:
-        """Inspect checker invocation and emit distinct stdout/stderr diagnostics."""
-        assert args[0] == ("python", "-m", "mypy")
-        assert kwargs["cwd"] == tmp_path
-        return subprocess.CompletedProcess([], 1, stdout="error\n", stderr="note\n")
-
-    monkeypatch.setattr(_audit.subprocess, "run", fake_run)
-
-    assert _audit.execute_mypy(("python", "-m", "mypy"), tmp_path) == (
+    assert _audit.execute_mypy((sys.executable, "-c", program), tmp_path) == (
         1,
-        "error\nnote",
+        f"{tmp_path.resolve()}\nnote",
     )
 
 
 def test_audit_repository_skips_mypy_for_validation_errors_or_validate_only(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
-    """Keep inventory-only validation and malformed policy from launching mypy.
+    """Neither an untracked registration nor a pure validation starts the type checker."""
+    registry = _repository(tmp_path, "tests/other.py")
+    no_interpreter = str(tmp_path / "python")
 
-    Parameters
-    ----------
-    tmp_path
-        Isolated repository path passed to the audit.
-    monkeypatch
-        Supply controlled tracked paths and forbid checker execution.
-
-    """
-    policy = _audit.parse_policy(_payload())
-    monkeypatch.setattr(_audit, "load_policy", lambda path: policy)
-    monkeypatch.setattr(_audit, "tracked_test_paths", lambda root: ())
-    monkeypatch.setattr(
-        _audit,
-        "execute_mypy",
-        lambda command, root: pytest.fail("mypy must be skipped for validation errors"),
-    )
-
-    invalid = _audit.audit_repository(tmp_path, tmp_path / "policy.json")
+    invalid = _audit.audit_repository(tmp_path, registry, python_executable=no_interpreter)
+    assert invalid.errors == ("registered test is not tracked: tests/test_policy.py",)
     assert invalid.mypy_returncode is None
-    assert invalid.errors
 
-    monkeypatch.setattr(
-        _audit,
-        "tracked_test_paths",
-        lambda root: ("tests/test_policy.py",),
-    )
+    _repository(tmp_path, "tests/test_policy.py")
     validated = _audit.audit_repository(
-        tmp_path,
-        tmp_path / "policy.json",
-        run_type_check=False,
-        python_executable="/python",
+        tmp_path, registry, run_type_check=False, python_executable=no_interpreter
     )
-    assert validated.errors == ()
-    assert validated.mypy_returncode is None
-    assert validated.command[0] == "/python"
+    assert (validated.errors, validated.mypy_returncode) == ((), None)
+    assert validated.command[0] == no_interpreter
+    with pytest.raises(FileNotFoundError):
+        _audit.audit_repository(tmp_path, registry, python_executable=no_interpreter)
 
 
-def test_audit_repository_executes_mypy_for_valid_policy(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_the_command_reports_what_mypy_found(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Preserve a successful checker result when the enforced policy validates.
+    """The real type checker accepts the registered file and then refuses its new error."""
+    registry = _repository(tmp_path, "tests/test_policy.py")
+    arguments = ["--repo-root", str(tmp_path), "--registry", str(registry)]
 
-    Parameters
-    ----------
-    tmp_path
-        Isolated repository path passed to the audit.
-    monkeypatch
-        Supply valid policy ownership and a controlled checker result.
+    assert _audit.main([*arguments, "--json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert (report["status"], report["mypy_returncode"]) == ("pass", 0)
 
-    """
-    policy = _audit.parse_policy(_payload())
-    monkeypatch.setattr(_audit, "load_policy", lambda path: policy)
-    monkeypatch.setattr(
-        _audit,
-        "tracked_test_paths",
-        lambda root: ("tests/test_policy.py",),
-    )
-    monkeypatch.setattr(_audit, "execute_mypy", lambda command, root: (0, "Success"))
+    (tmp_path / "tests" / "test_policy.py").write_text("VALUE: int = 'one'\n", encoding="utf-8")
+    assert _audit.main(arguments) == 1
+    output = capsys.readouterr().out
+    assert output.startswith("test-typing policy audit failed:\ntests/test_policy.py:1: error:")
 
-    result = _audit.audit_repository(tmp_path, tmp_path / "policy.json")
-
-    assert result.passed is True
-    assert result.mypy_returncode == 0
-    assert result.mypy_output == "Success"
+    assert _audit.main([*arguments, "--json"]) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert (report["status"], report["mypy_returncode"]) == ("fail", 1)
 
 
 def test_result_formatters_cover_errors_skip_failure_and_success() -> None:
@@ -513,50 +459,27 @@ def test_result_formatters_cover_errors_skip_failure_and_success() -> None:
     assert "validated; mypy skipped" in _audit.format_result(skipped)
     assert _audit.format_result(failed) == "test-typing policy audit failed:\ntyping failed"
     assert "strict mypy passed" in _audit.format_result(passed)
-    assert json.loads(_audit._json_result(passed))["status"] == "pass"
-    assert json.loads(_audit._json_result(failed))["status"] == "fail"
 
 
-def test_main_supports_text_json_failure_and_registry_errors(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_main_validates_without_mypy_and_names_unusable_input(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Expose validation, checker and registry outcomes with distinct CLI statuses.
+    """A validation passes; a malformed registry and a folder without Git end with status 2."""
+    registry = _repository(tmp_path / "repository", "tests/test_policy.py")
+    arguments = ["--registry", str(registry), "--validate-only"]
+    here = ["--repo-root", str(registry.parent)]
+    plain = tmp_path / "plain"
+    plain.mkdir()
 
-    Parameters
-    ----------
-    tmp_path
-        Repository argument used in the CLI calls.
-    monkeypatch
-        Supply controlled audit outcomes without running a full type check.
-    capsys
-        Capture and verify human-readable and JSON diagnostics.
-
-    """
-    policy = _audit.parse_policy(_payload())
-    command = _audit.mypy_command(policy, "python")
-    passed = _audit.AuditResult(policy, (), command, None, "")
-    failed = _audit.AuditResult(policy, (), command, 1, "typing failed")
-    monkeypatch.setattr(_audit, "audit_repository", lambda *args, **kwargs: passed)
-
-    assert _audit.main(["--repo-root", str(tmp_path), "--validate-only"]) == 0
+    assert _audit.main([*arguments, *here]) == 0
     assert "mypy skipped" in capsys.readouterr().out
+    assert _audit.main([*arguments, "--repo-root", str(plain)]) == 2
+    assert "'git', 'ls-files'" in capsys.readouterr().out
 
-    assert _audit.main(["--repo-root", str(tmp_path), "--json"]) == 0
-    assert json.loads(capsys.readouterr().out)["status"] == "pass"
-
-    monkeypatch.setattr(_audit, "audit_repository", lambda *args, **kwargs: failed)
-    assert _audit.main([]) == 1
-    assert "typing failed" in capsys.readouterr().out
-
-    def raise_value_error(*args: object, **kwargs: object) -> object:
-        """Simulate a malformed registry before any checker outcome exists."""
-        del args, kwargs
-        raise ValueError("bad registry")
-
-    monkeypatch.setattr(_audit, "audit_repository", raise_value_error)
-    assert _audit.main([]) == 2
-    assert "bad registry" in capsys.readouterr().out
-    assert _audit.main(["--json"]) == 2
+    registry.write_text("{}", encoding="utf-8")
+    assert _audit.main([*arguments, *here]) == 2
+    assert capsys.readouterr().out.startswith("test-typing policy audit failed:\n- ")
+    assert _audit.main([*arguments, *here, "--json"]) == 2
     assert json.loads(capsys.readouterr().out)["status"] == "error"
 
 

@@ -39,9 +39,14 @@ FROM rust:1.99.1-slim-bookworm@sha256:f2c004e3d2d8b547e8cf7ffbc29205385f4e71d23e
 WORKDIR /build/studio_wasm_kernel
 COPY rust-toolchain.toml /build/rust-toolchain.toml
 COPY scpn_quantum_engine/studio_wasm_kernel/ ./
+# The bundle tool tests build the program-AD kernel too. Its locked packages are
+# fetched here, so that the tests do not depend on the package registry.
+COPY scpn_quantum_engine/program_ad_replay/ /build/program_ad_replay/
+COPY scpn_quantum_engine/studio_program_ad_wasm/ /build/studio_program_ad_wasm/
 RUN rustup component add rustfmt clippy \
     && rustup target add wasm32-unknown-unknown \
-    && cargo build --release --locked --target wasm32-unknown-unknown
+    && cargo build --release --locked --target wasm32-unknown-unknown \
+    && cargo fetch --locked --manifest-path /build/studio_program_ad_wasm/Cargo.toml
 
 FROM python:3.15-slim@sha256:65a65fc7b30b06cb6df4930fd4650697cb23f4c2698ab81fc87e4b031bc36928
 
@@ -112,11 +117,12 @@ COPY oscillatools/.zenodo.json oscillatools/.zenodo.json
 COPY studio-web/package.json studio-web/package.json
 # The shared contract ownership check requires every declared consumer of a
 # contract to exist as a file: the TypeScript contract modules, the program
-# compiler pair and the WebAssembly kernel crate. The original kernel inputs
+# compiler pair and the WebAssembly kernel crate. The inputs of both kernels
 # also support the build-tool acceptance tests.
 COPY studio-web/src/shared/contracts/ studio-web/src/shared/contracts/
 COPY studio-web/src/modules/programs/programCompiler.ts studio-web/src/modules/programs/programCompiler.test.ts studio-web/src/modules/programs/
 COPY scpn_quantum_engine/studio_wasm_kernel/ scpn_quantum_engine/studio_wasm_kernel/
+COPY scpn_quantum_engine/studio_program_ad_wasm/ scpn_quantum_engine/studio_program_ad_wasm/
 
 ENV PYTHONPATH=/app/src:/app/oscillatools/src:/app
 ENV XDG_CACHE_HOME=/home/sqc/.cache
@@ -148,6 +154,9 @@ COPY .github/dependabot.yml .github/dependabot.yml
 # read the engine crate manifest, its locked dependency graph, and every
 # in-tree pyo3-featured member crate the bounded program-AD replay extraction
 # introduced. Ship those inputs alongside the primary crate.
+# Without its guard file, Python imports this source folder as an engine that has
+# no functions.
+COPY scpn_quantum_engine/__init__.py scpn_quantum_engine/__init__.py
 COPY scpn_quantum_engine/Cargo.toml scpn_quantum_engine/Cargo.toml
 COPY scpn_quantum_engine/Cargo.lock scpn_quantum_engine/Cargo.lock
 COPY scpn_quantum_engine/src/ scpn_quantum_engine/src/

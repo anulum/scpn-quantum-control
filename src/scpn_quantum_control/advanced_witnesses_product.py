@@ -34,15 +34,14 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import subprocess  # nosec B404
-import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Final, Literal, cast
+from typing import Any, Final, Literal, cast
 
 import numpy as np
 from numpy.typing import NDArray
 
+from ._child_process import run_probe_program
 from .analysis.krylov_complexity import KrylovResult, krylov_complexity
 from .analysis.otoc import OTOCResult, compute_otoc
 from .bridge.knm_hamiltonian import knm_to_dense_matrix
@@ -543,7 +542,7 @@ def _run_ambient_shadow_json(
     n_shots: int,
     seed: int,
     observables: Mapping[str, str],
-) -> dict[str, object]:
+) -> dict[str, Any]:
     """Run ambient classical shadows in a clean subprocess (pytest-cov safe).
 
     pytest-cov reloads NumPy and breaks in-process shadow measurement sampling;
@@ -575,28 +574,17 @@ out = {{
 }}
 print(json.dumps(out))
     """
-    try:
-        # The executable and flags are fixed; inputs are integers or repr-escaped strings.
-        completed = subprocess.run(  # nosec B603
-            [sys.executable, "-c", script],
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=90,
-        )
-    except subprocess.CalledProcessError as exc:
-        err = (exc.stderr or exc.stdout or str(exc)).strip()
-        raise ValueError(f"ambient shadow subprocess failed: {err}") from exc
-    except subprocess.TimeoutExpired as exc:
-        raise ValueError("ambient shadow subprocess timed out") from exc
-    line = completed.stdout.strip().splitlines()[-1] if completed.stdout.strip() else ""
-    try:
-        payload = json.loads(line)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"ambient shadow subprocess returned non-JSON: {line!r}") from exc
-    if not isinstance(payload, dict):
-        raise ValueError("ambient shadow subprocess payload must be an object")
-    return cast(dict[str, object], payload)
+    return run_probe_program(
+        "shadow",
+        script,
+        timeout=90,
+        fields={
+            "n_qubits": int,
+            "n_shots": int,
+            "estimated_observables": dict,
+            "shadow_norm_bound": float,
+        },
+    )
 
 
 def iter_witness_capabilities() -> tuple[WitnessCapabilityRow, ...]:
@@ -955,8 +943,6 @@ def materialise_krylov_probe(
         raise ValueError("ambient krylov_complexity returned non-finite peak_complexity")
     # n_lanczos may be 0 on trivial commuting single-qubit cases; still supported.
     n_lanczos = int(result.n_lanczos)
-    if n_lanczos < 0:
-        raise ValueError(f"ambient krylov_complexity returned invalid n_lanczos={n_lanczos}")
     estimate = WitnessEstimate(
         estimator_id="krylov_peak",
         mean=peak,
@@ -1066,6 +1052,23 @@ def materialise_demo_otoc_probe() -> MaterialisedOtocProbe:
     return materialise_otoc_probe(n_qubits=2, coupling=0.5, t_max=0.5, n_times=5)
 
 
+def _shadow_observables(n_qubits: int, observables: Mapping[str, str] | None) -> dict[str, str]:
+    """Return the Pauli labels to estimate, by default one or two diagonal ones."""
+    if observables is None:
+        if n_qubits == 1:
+            return {"z": "Z"}
+        return {"zz": "Z" * n_qubits, "zi": "Z" + "I" * (n_qubits - 1)}
+    labels = {str(name): str(label) for name, label in observables.items()}
+    if not labels:
+        raise ValueError("observables must be non-empty when provided")
+    for name, label in labels.items():
+        if len(label) != n_qubits:
+            raise ValueError(
+                f"observable {name!r} label length {len(label)} != n_qubits={n_qubits}"
+            )
+    return labels
+
+
 def materialise_shadow_probe(
     *,
     n_qubits: int = 2,
@@ -1100,51 +1103,19 @@ def materialise_shadow_probe(
     if not decision.allowed:
         raise ValueError(decision.reason)
 
-    obs: dict[str, str]
-    if observables is None:
-        if n_qubits == 1:
-            obs = {"z": "Z"}
-        else:
-            obs = {
-                "zz": "Z" * n_qubits,
-                "zi": "Z" + "I" * (n_qubits - 1),
-            }
-    else:
-        obs = {str(k): str(v) for k, v in observables.items()}
-        if not obs:
-            raise ValueError("observables must be non-empty when provided")
-        for name, label in obs.items():
-            if len(label) != n_qubits:
-                raise ValueError(
-                    f"observable {name!r} label length {len(label)} != n_qubits={n_qubits}"
-                )
-
+    obs = _shadow_observables(n_qubits, observables)
     payload = _run_ambient_shadow_json(
         n_qubits=n_qubits,
         n_shots=n_shots,
         seed=seed,
         observables=obs,
     )
-    raw_obs = payload.get("estimated_observables")
-    if not isinstance(raw_obs, Mapping) or not raw_obs:
-        raise ValueError("ambient shadow payload missing estimated_observables")
-    estimated = {str(k): float(v) for k, v in raw_obs.items()}
-    raw_bound = payload.get("shadow_norm_bound", float("nan"))
-    if not isinstance(raw_bound, (int, float)):
-        raise ValueError("ambient shadow payload has invalid shadow_norm_bound")
-    bound = float(raw_bound)
-    if not math.isfinite(bound) or bound < 0.0:
-        raise ValueError("ambient shadow payload has invalid shadow_norm_bound")
-    raw_nq = payload.get("n_qubits", n_qubits)
-    raw_ns = payload.get("n_shots", n_shots)
-    if not isinstance(raw_nq, (int, float)):
-        raise ValueError("ambient shadow payload has invalid n_qubits")
-    if not isinstance(raw_ns, (int, float)):
-        raise ValueError("ambient shadow payload has invalid n_shots")
-    n_q = int(raw_nq)
-    n_s = int(raw_ns)
+    estimated = {str(k): float(v) for k, v in payload["estimated_observables"].items()}
+    bound = float(payload["shadow_norm_bound"])
+    n_q = int(payload["n_qubits"])
+    n_s = int(payload["n_shots"])
     # Primary mean: first observable in sorted order for stability.
-    primary_key = sorted(estimated.keys())[0]
+    primary_key = min(estimated)
     primary_mean = float(estimated[primary_key])
     support: SupportStatus = "under_sampled" if n_shots < MIN_SHADOW_SHOTS else "supported"
     estimate = WitnessEstimate(

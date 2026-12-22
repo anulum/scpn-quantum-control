@@ -39,6 +39,7 @@ from types import ModuleType
 from typing import Any
 
 import pytest
+from _script_process import run_script
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ANALYSE_SCRIPT = REPO_ROOT / "scripts" / "analyse_phase1_dla_parity.py"
@@ -146,27 +147,14 @@ class TestPhase1Statistics:
 class TestAnalysisScriptEndToEnd:
     """Full `main()` smoke run, no figures."""
 
-    def test_main_callable(
-        self,
-        analyse: ModuleType,
-        monkeypatch: pytest.MonkeyPatch,
-        tmp_path: Path,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        # Avoid polluting the working tree with figure artefacts; the
-        # test contract is only that main() completes and prints the
-        # headline combined-p line, not that it produces PNGs.
-        # matplotlib is in the `viz` extra, not `dev`, so the CI matrix
-        # may not have it; skip cleanly in that case — the other seven
-        # tests in this file exercise the statistics without it.
-        """The command prints the combined test and the significant depths."""
-        matplotlib = pytest.importorskip("matplotlib")
-        matplotlib.use("Agg")
-        monkeypatch.setattr(
-            "sys.argv", ["analyse_phase1_dla_parity.py", "--out-dir", str(tmp_path)]
-        )
-        rc = analyse.main()
-        assert rc == 0
-        out = capsys.readouterr().out
-        assert "Fisher combined chi²" in out
-        assert "Depth points with Welch p < 0.05" in out
+    def test_the_command_prints_the_headline_statistics(self, tmp_path: Path) -> None:
+        """The command prints the combined test and the significant depths.
+
+        Its figures go to a temporary folder. matplotlib belongs to the `viz` extra, so this test is
+        skipped without it; the other tests of this file check the statistics alone.
+        """
+        pytest.importorskip("matplotlib")
+        done = run_script(ANALYSE_SCRIPT, "--out-dir", tmp_path)
+        assert done.returncode == 0, done.stderr
+        assert "Fisher combined chi²" in done.stdout
+        assert "Depth points with Welch p < 0.05" in done.stdout

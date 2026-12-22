@@ -19,43 +19,28 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import shlex
-import shutil
-import subprocess  # nosec B404
+import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from ._child_process import find_executable
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_OUTPUT_DIR = REPO_ROOT / "docs" / "internal" / "releases"
-DEFAULT_EXPORT_DIR = REPO_ROOT / "dist" / "hardware-result-packs"
-MANIFEST_PATH = REPO_ROOT / "data" / "hardware_result_packs" / "manifest.json"
+OUTPUT_DIR = Path("docs") / "internal" / "releases"
+EXPORT_DIR = Path("dist") / "hardware-result-packs"
+MANIFEST = Path("data") / "hardware_result_packs" / "manifest.json"
 VERIFY_SCRIPT = REPO_ROOT / "scripts" / "verify_hardware_result_packs.py"
 _Command = tuple[str, ...]
-
-
-def _resolve_executable(command: str) -> str | None:
-    """Resolve a command name or absolute path to an executable file."""
-    # Building a Path from a string never fails; an invalid name fails in resolve below.
-    located = command if Path(command).is_absolute() else shutil.which(command)
-    if located is None:
-        return None
-    try:
-        resolved = Path(located).resolve(strict=True)
-    except (OSError, ValueError):
-        return None
-    if not resolved.is_file() or not os.access(resolved, os.X_OK):
-        return None
-    return str(resolved)
 
 
 def _admit_command(command: list[str]) -> _Command:
     """Return a command tuple with an absolute executable path."""
     if not command:
         raise RuntimeError("executable not found: empty command")
-    executable = _resolve_executable(command[0])
+    executable = find_executable(command[0])
     if executable is None:
         raise RuntimeError(f"executable not found: {command[0]}")
     return (executable, *command[1:])
@@ -84,7 +69,7 @@ def run_json_command(command: list[str], *, cwd: Path, output_path: Path) -> dic
         output_path.write_text("", encoding="utf-8")
         error_path.write_text(str(exc), encoding="utf-8")
         raise
-    completed = subprocess.run(  # nosec B603
+    completed = subprocess.run(
         admitted,
         cwd=cwd,
         check=False,
@@ -115,7 +100,7 @@ def run_log_command(command: str, *, cwd: Path, log_path: Path) -> None:
     except RuntimeError as exc:
         log_path.write_text(str(exc), encoding="utf-8")
         raise
-    completed = subprocess.run(  # nosec B603
+    completed = subprocess.run(
         admitted,
         cwd=cwd,
         check=False,
@@ -131,9 +116,9 @@ def run_log_command(command: str, *, cwd: Path, log_path: Path) -> None:
         )
 
 
-def load_manifest() -> dict[str, Any]:
-    """Load the hardware result-pack manifest."""
-    payload: dict[str, Any] = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+def load_manifest(repo_root: Path = REPO_ROOT) -> dict[str, Any]:
+    """Load the hardware result-pack manifest of a checkout."""
+    payload: dict[str, Any] = json.loads((repo_root / MANIFEST).read_text(encoding="utf-8"))
     return payload
 
 
@@ -149,9 +134,9 @@ def select_packs(manifest: dict[str, Any], pack_ids: set[str] | None) -> list[di
     return [by_id[pack_id] for pack_id in sorted(pack_ids)]
 
 
-def rel(path: Path) -> str:
-    """Return a repository-relative POSIX path."""
-    return path.resolve().relative_to(REPO_ROOT).as_posix()
+def rel(path: Path, repo_root: Path) -> str:
+    """Return a POSIX path relative to a checkout."""
+    return path.resolve().relative_to(repo_root).as_posix()
 
 
 def parse_pack_ids(values: list[str]) -> set[str] | None:
@@ -164,12 +149,64 @@ def parse_pack_ids(values: list[str]) -> set[str] | None:
     return pack_ids or None
 
 
+def _write_packet(output_dir: Path, stamp: str, packet: dict[str, Any]) -> Path:
+    """Write an evidence packet and return its path."""
+    packet_path = output_dir / f"hardware_result_pack_evidence_{stamp}.json"
+    packet_path.write_text(json.dumps(packet, indent=2) + "\n", encoding="utf-8")
+    return packet_path
+
+
+def _citing_packet(
+    packs: list[dict[str, Any]], *, repo_root: Path, output_dir: Path, export_dir: Path, stamp: str
+) -> dict[str, Any]:
+    """Verify, export and reproduce packs, and return the packet that names the outcome."""
+    verifier = [sys.executable, str(VERIFY_SCRIPT), "--repo-root", str(repo_root), "--json"]
+    for pack in packs:
+        verifier += ["--pack-id", str(pack["id"])]
+    verified = output_dir / f"hardware_result_packs_verify_{stamp}.json"
+    exported = output_dir / f"hardware_result_packs_export_{stamp}.json"
+    run_json_command(verifier, cwd=repo_root, output_path=verified)
+    run_json_command(
+        [*verifier, "--export-dir", str(export_dir)], cwd=repo_root, output_path=exported
+    )
+
+    reproduction_logs: list[dict[str, str]] = []
+    for pack in packs:
+        pack_id = str(pack["id"])
+        command = str(pack.get("reproduce_command", "")).strip()
+        if not command:
+            raise RuntimeError(f"pack {pack_id} does not declare reproduce_command")
+        log_path = output_dir / f"{pack_id}_reproduction_{stamp}.log"
+        run_log_command(command, cwd=repo_root, log_path=log_path)
+        reproduction_logs.append(
+            {
+                "pack_id": pack_id,
+                "command": command,
+                "log_path": rel(log_path, repo_root),
+                "sha256": sha256(log_path),
+            }
+        )
+    return {
+        "schema_version": 1,
+        "hardware_evidence_cited": True,
+        "verifier_summary_path": rel(verified, repo_root),
+        "export_summary_path": rel(exported, repo_root),
+        "reproduction_logs": reproduction_logs,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     """Generate the hardware result-pack release evidence packet."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pack-id", action="append", default=[], help="pack ID to include")
-    parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
-    parser.add_argument("--export-dir", type=Path, default=DEFAULT_EXPORT_DIR)
+    parser.add_argument(
+        "--repo-root",
+        type=Path,
+        default=REPO_ROOT,
+        help="checkout that holds the manifest and the packs; by default this one",
+    )
+    parser.add_argument("--output-dir", type=Path, help=f"by default {OUTPUT_DIR} in the checkout")
+    parser.add_argument("--export-dir", type=Path, help=f"by default {EXPORT_DIR} in the checkout")
     parser.add_argument(
         "--non-citing",
         action="store_true",
@@ -182,93 +219,28 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    stamp = utc_stamp()
-    output_dir = args.output_dir
+    repo_root = args.repo_root.resolve()
+    output_dir = args.output_dir or repo_root / OUTPUT_DIR
     output_dir.mkdir(parents=True, exist_ok=True)
-
+    stamp = utc_stamp()
     if args.non_citing:
-        packet_path = output_dir / f"hardware_result_pack_evidence_{stamp}.json"
-        packet_path.write_text(
-            json.dumps(
-                {
-                    "schema_version": 1,
-                    "hardware_evidence_cited": False,
-                    "reason": args.reason,
-                },
-                indent=2,
-            )
-            + "\n",
-            encoding="utf-8",
+        packet = {
+            "schema_version": 1,
+            "hardware_evidence_cited": False,
+            "reason": args.reason,
+        }
+    else:
+        packs = select_packs(load_manifest(repo_root), parse_pack_ids(args.pack_id))
+        if not packs:
+            raise RuntimeError("no hardware result packs selected")
+        packet = _citing_packet(
+            packs,
+            repo_root=repo_root,
+            output_dir=output_dir,
+            export_dir=args.export_dir or repo_root / EXPORT_DIR,
+            stamp=stamp,
         )
-        print(packet_path)
-        return 0
-
-    pack_ids = parse_pack_ids(args.pack_id)
-    manifest = load_manifest()
-    packs = select_packs(manifest, pack_ids)
-    if not packs:
-        raise RuntimeError("no hardware result packs selected")
-
-    pack_args: list[str] = []
-    for pack in packs:
-        pack_args.extend(["--pack-id", str(pack["id"])])
-
-    verifier_summary_path = output_dir / f"hardware_result_packs_verify_{stamp}.json"
-    export_summary_path = output_dir / f"hardware_result_packs_export_{stamp}.json"
-    run_json_command(
-        [
-            sys.executable,
-            str(VERIFY_SCRIPT),
-            "--repo-root",
-            str(REPO_ROOT),
-            "--json",
-            *pack_args,
-        ],
-        cwd=REPO_ROOT,
-        output_path=verifier_summary_path,
-    )
-    run_json_command(
-        [
-            sys.executable,
-            str(VERIFY_SCRIPT),
-            "--repo-root",
-            str(REPO_ROOT),
-            "--export-dir",
-            str(args.export_dir),
-            "--json",
-            *pack_args,
-        ],
-        cwd=REPO_ROOT,
-        output_path=export_summary_path,
-    )
-
-    reproduction_logs: list[dict[str, str]] = []
-    for pack in packs:
-        pack_id = str(pack["id"])
-        command = str(pack.get("reproduce_command", "")).strip()
-        if not command:
-            raise RuntimeError(f"pack {pack_id} does not declare reproduce_command")
-        log_path = output_dir / f"{pack_id}_reproduction_{stamp}.log"
-        run_log_command(command, cwd=REPO_ROOT, log_path=log_path)
-        reproduction_logs.append(
-            {
-                "pack_id": pack_id,
-                "command": command,
-                "log_path": rel(log_path),
-                "sha256": sha256(log_path),
-            }
-        )
-
-    packet_path = output_dir / f"hardware_result_pack_evidence_{stamp}.json"
-    packet = {
-        "schema_version": 1,
-        "hardware_evidence_cited": True,
-        "verifier_summary_path": rel(verifier_summary_path),
-        "export_summary_path": rel(export_summary_path),
-        "reproduction_logs": reproduction_logs,
-    }
-    packet_path.write_text(json.dumps(packet, indent=2) + "\n", encoding="utf-8")
-    print(packet_path)
+    print(_write_packet(output_dir, stamp, packet))
     return 0
 
 

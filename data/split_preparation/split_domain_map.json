@@ -81,7 +81,9 @@
   "core": {
    "target": "SCPN-QC-CORE",
    "units": [
+    "_catalogue",
     "_cgroup_paths",
+    "_child_process",
     "_constants",
     "_paths",
     "_rust_accel",

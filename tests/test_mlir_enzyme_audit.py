@@ -19,7 +19,6 @@ PRIVATE_NAMES = (
     "_default_enzyme_mlir_audit_circuit",
     "_enzyme_mlir_toolchain_status",
     "_probe_toolchain_version",
-    "_resolve_toolchain_executable",
 )
 
 

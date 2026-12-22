@@ -10,13 +10,13 @@
 from __future__ import annotations
 
 import json
-import sys
 from dataclasses import replace
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
 import numpy as np
 import pytest
+from _script_process import REPOSITORY, run_script
 
 from scpn_quantum_control.bridge.knm_hamiltonian import build_knm_paper27
 from scpn_quantum_control.hardware.pulse_feasibility import (
@@ -30,7 +30,8 @@ from scpn_quantum_control.phase.pulse_shaping import (
     build_ici_pulse,
     build_trotter_pulse_schedule,
 )
-from scripts import probe_s3_pulse_feasibility as probe
+
+PROBE = REPOSITORY / "scripts" / "probe_s3_pulse_feasibility.py"
 
 
 class _SnapshotOverrides(TypedDict, total=False):
@@ -229,27 +230,33 @@ def test_empty_and_zero_duration_schedules() -> None:
         assess_pulse_provider_feasibility(provider, replace(_schedule(), total_time=0.0))
 
 
-def test_probe_preserves_previous_reports_on_refusal(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Drive the same malformed schedule through the public API and the report writer."""
-    monkeypatch.setattr(sys, "argv", ["probe", "--out-dir", str(tmp_path)])
-    assert probe.main() == 0
-    original = {path: path.read_bytes() for path in tmp_path.iterdir()}
-    report = json.loads(next(tmp_path.glob("*.json")).read_bytes())
+def test_a_schedule_without_a_finite_duration_is_refused() -> None:
+    """One provider and a fleet both refuse a schedule whose total time is not a number."""
+    malformed = replace(_schedule(), total_time=float("nan"))
+    with pytest.raises(ValueError, match="total_time"):
+        assess_pulse_provider_feasibility(_provider(), malformed)
+    with pytest.raises(ValueError, match="total_time"):
+        assess_pulse_provider_fleet((_provider(),), malformed)
+
+
+def test_probe_preserves_previous_reports_on_refusal(tmp_path: Path) -> None:
+    """Refuse malformed provider metadata without touching the reports of the last good run."""
+    reports = tmp_path / "reports"
+    first = run_script(PROBE, "--out-dir", reports)
+    assert first.returncode == 0, first.stderr
+    original = {path: path.read_bytes() for path in reports.iterdir()}
+    report = json.loads(next(reports.glob("*.json")).read_bytes())
     assert [d["status"] for d in report["decisions"]] == ["ready", "ready", "unknown"]
     assert not report["hardware_submission"] and not report["provider_session_opened"]
-    assert "ready" in next(tmp_path.glob("*.md")).read_text()
-    malformed = replace(_schedule(), total_time=float("nan"))
-    monkeypatch.setattr(probe, "build_trotter_pulse_schedule", lambda *a, **kw: malformed)
-    for call in (
-        lambda: assess_pulse_provider_feasibility(_provider(), malformed),
-        lambda: assess_pulse_provider_fleet((_provider(),), malformed),
-        probe.main,
-    ):
-        with pytest.raises(ValueError, match="total_time"):
-            call()
-    assert {path: path.read_bytes() for path in tmp_path.iterdir()} == original
+    assert "ready" in next(reports.glob("*.md")).read_text()
+
+    row = {"provider": "pulse", "backend_name": "broken", "n_qubits": 0}
+    metadata = tmp_path / "metadata.json"
+    metadata.write_text(json.dumps([row]), encoding="utf-8")
+    refused = run_script(PROBE, "--out-dir", reports, "--metadata", metadata)
+    assert refused.returncode == 1
+    assert "ValueError: n_qubits" in refused.stderr
+    assert {path: path.read_bytes() for path in reports.iterdir()} == original
 
 
 def test_pulse_provider_ready_when_metadata_satisfies_schedule() -> None:

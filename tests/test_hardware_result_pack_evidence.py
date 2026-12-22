@@ -10,13 +10,15 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
-import runpy
+import shutil
 import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
+from _script_process import run_module
 
 from scpn_quantum_control import hardware_result_pack_evidence as evidence
 
@@ -44,64 +46,68 @@ def test_generate_non_citing_packet(tmp_path: Path) -> None:
     }
 
 
-def test_generate_citing_packet_orchestrates_commands(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The citing path writes verifier/export summaries, logs, and log digests."""
-    output_dir = tmp_path / "release"
-    export_dir = tmp_path / "exports"
-    monkeypatch.setattr(evidence, "REPO_ROOT", tmp_path)
-    monkeypatch.setattr(evidence, "VERIFY_SCRIPT", tmp_path / "scripts" / "verify.py")
-    monkeypatch.setattr(
-        evidence,
-        "load_manifest",
-        lambda: {
-            "schema_version": 1,
-            "packs": [
-                {
-                    "id": "pack_a",
-                    "reproduce_command": "python reproduce_pack_a.py",
-                }
-            ],
-        },
+@pytest.fixture
+def checkout(tmp_path: Path) -> Path:
+    """Build a checkout with the smallest committed pack and a program that reads its files."""
+    root = tmp_path / "checkout"
+    manifest = evidence.load_manifest()
+    pack = min(manifest["packs"], key=lambda item: sum(a["bytes"] for a in item["artifacts"]))
+    names = [artifact["path"] for artifact in pack["artifacts"]]
+    for name in names:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(evidence.REPO_ROOT / name, root / name)
+    (root / "reproduce.py").write_text(
+        "from pathlib import Path\n"
+        f"for name in {names!r}:\n"
+        "    print(name, Path(name).stat().st_size)\n",
+        encoding="utf-8",
+    )
+    _write_manifest(root, [{**pack, "reproduce_command": "python reproduce.py"}])
+    return root
+
+
+def _write_manifest(root: Path, packs: list[dict[str, Any]]) -> None:
+    """Write the manifest of a checkout with the given packs."""
+    path = root / evidence.MANIFEST
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({**evidence.load_manifest(), "packs": packs}), encoding="utf-8")
+
+
+def test_a_citing_packet_verifies_exports_and_reproduces_the_pack(checkout: Path) -> None:
+    """The real verifier and the reproduction program run; the packet names what they wrote."""
+    (pack,) = evidence.load_manifest(checkout)["packs"]
+
+    assert evidence.main(["--repo-root", str(checkout), "--pack-id", pack["id"]]) == 0
+
+    output = checkout / evidence.OUTPUT_DIR
+    (packet_path,) = output.glob("hardware_result_pack_evidence_*.json")
+    packet = json.loads(packet_path.read_text(encoding="utf-8"))
+    verified = json.loads((checkout / packet["verifier_summary_path"]).read_text(encoding="utf-8"))
+    exported = json.loads((checkout / packet["export_summary_path"]).read_text(encoding="utf-8"))
+    (log,) = packet["reproduction_logs"]
+    log_path = checkout / log["log_path"]
+    assert packet["schema_version"] == 1 and packet["hardware_evidence_cited"] is True
+    assert [item["id"] for item in verified["packs"]] == [pack["id"]]
+    assert [item["id"] for item in exported["exports"]] == [pack["id"]]
+    assert len(list((checkout / evidence.EXPORT_DIR).iterdir())) == 1
+    assert (log["pack_id"], log["command"]) == (pack["id"], "python reproduce.py")
+    assert log["sha256"] == hashlib.sha256(log_path.read_bytes()).hexdigest()
+    assert log_path.read_text(encoding="utf-8") == "".join(
+        f"{artifact['path']} {artifact['bytes']}\n" for artifact in pack["artifacts"]
     )
 
-    def stub_run_json(command: list[str], *, cwd: Path, output_path: Path) -> dict[str, Any]:
-        payload = (
-            {"pack_count": 1, "packs": [{"id": "pack_a"}]}
-            if "--export-dir" not in command
-            else {"exports": [{"id": "pack_a", "sha256": "abc", "bytes": 10}]}
-        )
-        output_path.write_text(json.dumps(payload), encoding="utf-8")
-        return payload
 
-    def stub_run_log(command: str, *, cwd: Path, log_path: Path) -> None:
-        assert command == "python reproduce_pack_a.py"
-        log_path.write_text("reproduced\n", encoding="utf-8")
+def test_a_changed_pack_gives_no_packet(checkout: Path, tmp_path: Path) -> None:
+    """The verifier refuses a file that differs from its digest, and nothing is reproduced."""
+    (pack,) = evidence.load_manifest(checkout)["packs"]
+    changed = checkout / pack["artifacts"][0]["path"]
+    changed.write_bytes(changed.read_bytes()[:-1] + b" ")
+    output = tmp_path / "release"
 
-    monkeypatch.setattr(evidence, "run_json_command", stub_run_json)
-    monkeypatch.setattr(evidence, "run_log_command", stub_run_log)
-
-    exit_code = evidence.main(
-        [
-            "--pack-id",
-            "pack_a",
-            "--output-dir",
-            str(output_dir),
-            "--export-dir",
-            str(export_dir),
-        ]
-    )
-
-    packets = list(output_dir.glob("hardware_result_pack_evidence_*.json"))
-    assert exit_code == 0
-    assert len(packets) == 1
-    payload = json.loads(packets[0].read_text(encoding="utf-8"))
-    assert payload["hardware_evidence_cited"] is True
-    assert payload["verifier_summary_path"].endswith(".json")
-    assert payload["export_summary_path"].endswith(".json")
-    assert payload["reproduction_logs"][0]["pack_id"] == "pack_a"
-    assert len(payload["reproduction_logs"][0]["sha256"]) == 64
+    with pytest.raises(RuntimeError, match="command failed"):
+        evidence.main(["--repo-root", str(checkout), "--output-dir", str(output)])
+    assert not list(output.glob("hardware_result_pack_evidence_*.json"))
+    assert not list(output.glob("*_reproduction_*"))
 
 
 def test_run_json_command_captures_stdout_and_parses(tmp_path: Path) -> None:
@@ -213,34 +219,21 @@ def test_parse_pack_ids_empty_is_none() -> None:
     assert evidence.parse_pack_ids([]) is None
 
 
-def test_main_raises_when_no_packs_selected(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_main_raises_when_no_packs_selected(checkout: Path) -> None:
     """The citing path fails closed when the manifest yields no packs."""
-    monkeypatch.setattr(evidence, "REPO_ROOT", tmp_path)
-    monkeypatch.setattr(evidence, "load_manifest", lambda: {"schema_version": 1, "packs": []})
+    _write_manifest(checkout, [])
     with pytest.raises(RuntimeError, match="no hardware result packs selected"):
-        evidence.main(["--output-dir", str(tmp_path / "release")])
+        evidence.main(["--repo-root", str(checkout)])
 
 
-def test_main_raises_when_pack_lacks_reproduce_command(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A selected pack without a reproduce command fails closed."""
-    monkeypatch.setattr(evidence, "REPO_ROOT", tmp_path)
-    monkeypatch.setattr(
-        evidence,
-        "load_manifest",
-        lambda: {"schema_version": 1, "packs": [{"id": "pack_x"}]},
-    )
-
-    def stub_run_json(command: list[str], *, cwd: Path, output_path: Path) -> dict[str, Any]:
-        output_path.write_text("{}", encoding="utf-8")
-        return {"packs": [{"id": "pack_x"}]}
-
-    monkeypatch.setattr(evidence, "run_json_command", stub_run_json)
+def test_main_raises_when_pack_lacks_reproduce_command(checkout: Path) -> None:
+    """A verified pack without a reproduce command fails closed."""
+    (pack,) = evidence.load_manifest(checkout)["packs"]
+    del pack["reproduce_command"]
+    _write_manifest(checkout, [pack])
     with pytest.raises(RuntimeError, match="does not declare reproduce_command"):
-        evidence.main(["--pack-id", "pack_x", "--output-dir", str(tmp_path / "release")])
+        evidence.main(["--repo-root", str(checkout)])
+    assert not list(checkout.rglob("hardware_result_pack_evidence_*.json"))
 
 
 def _non_executable_file(tmp_path: Path) -> Path:
@@ -283,16 +276,8 @@ def test_run_json_command_refuses_a_directory_or_a_non_executable_file(tmp_path:
             evidence.run_json_command([str(target)], cwd=tmp_path, output_path=tmp_path / "o.json")
 
 
-def test_module_runs_as_a_script_and_prints_its_usage(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_module_runs_as_a_script_and_prints_its_usage() -> None:
     """Running the module as a script reaches its argument parser."""
-    monkeypatch.setattr(sys, "argv", ["hardware_result_pack_evidence", "--help"])
-    # Run a fresh copy, as python -m does, rather than over the already imported module.
-    monkeypatch.delitem(sys.modules, "scpn_quantum_control.hardware_result_pack_evidence")
-
-    with pytest.raises(SystemExit) as exit_info:
-        runpy.run_module("scpn_quantum_control.hardware_result_pack_evidence", run_name="__main__")
-
-    assert exit_info.value.code == 0
-    assert "usage" in capsys.readouterr().out.lower()
+    done = run_module("scpn_quantum_control.hardware_result_pack_evidence", "--help")
+    assert done.returncode == 0, done.stderr
+    assert "usage" in done.stdout.lower()

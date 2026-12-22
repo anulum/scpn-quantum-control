@@ -11,12 +11,11 @@ from __future__ import annotations
 
 import copy
 import json
-import subprocess
-import sys
 from pathlib import Path
 from typing import cast
 
 import pytest
+from _script_process import REPOSITORY, run_script
 
 from scpn_quantum_control.analysis.entanglement_sync_evidence import (
     ENTANGLEMENT_SYNC_CLAIM_BOUNDARY,
@@ -149,25 +148,10 @@ def test_writer_and_main_emit_atomic_valid_files(
 
 def test_repository_runner_executes_real_cli(tmp_path: Path) -> None:
     """Exercise the repository script in a clean output directory."""
-    repository = Path(__file__).parents[1]
-    runner = repository / "scripts" / "run_entanglement_sync_evidence.py"
+    runner = REPOSITORY / "scripts" / "run_entanglement_sync_evidence.py"
     json_path = tmp_path / "runner.json"
     markdown_path = tmp_path / "runner.md"
-    completed = subprocess.run(
-        [
-            sys.executable,
-            str(runner),
-            "--json-output",
-            str(json_path),
-            "--markdown-output",
-            str(markdown_path),
-        ],
-        cwd=repository,
-        check=False,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
+    completed = run_script(runner, "--json-output", json_path, "--markdown-output", markdown_path)
     assert completed.returncode == 0, completed.stderr
     assert "functional_passed=true" in completed.stdout
     assert (

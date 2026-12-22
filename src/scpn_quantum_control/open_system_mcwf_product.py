@@ -30,12 +30,12 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import subprocess
-import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final, Literal
 
+from ._catalogue import index_rows
+from ._child_process import run_probe_program
 from .phase.mcwf_evidence import MCWFEnsembleEvidence, materialise_mcwf_ensemble_evidence
 from .phase.open_system_objectives import (
     OPEN_SYSTEM_OBJECTIVE_CLAIM_BOUNDARY,
@@ -570,22 +570,9 @@ _SURFACES: Final[tuple[OpenSystemSurfaceRow, ...]] = _build_surfaces()
 _BOUNDARIES: Final[tuple[OpenSystemBoundaryRow, ...]] = _build_boundaries()
 
 
-def _surface_map() -> dict[str, OpenSystemSurfaceRow]:
-    """Return surface_id → row map; refuse blanks/duplicates."""
-    mapping: dict[str, OpenSystemSurfaceRow] = {}
-    for row in _SURFACES:
-        key = row.surface_id.strip()
-        if not key:
-            raise RuntimeError("open-system surface catalogue contains blank surface_id")
-        if key in mapping:
-            raise RuntimeError(f"duplicate surface_id in catalogue: {key!r}")
-        mapping[key] = row
-    if not mapping:
-        raise RuntimeError("open-system surface catalogue must be non-empty")
-    return mapping
-
-
-_SURFACE_BY_ID: Final[Mapping[str, OpenSystemSurfaceRow]] = _surface_map()
+_SURFACE_BY_ID: Final[Mapping[str, OpenSystemSurfaceRow]] = index_rows(
+    _SURFACES, "surface_id", catalogue="open-system surface catalogue"
+)
 
 
 def list_open_system_surface_ids() -> tuple[str, ...]:
@@ -703,6 +690,20 @@ def _digest_payload(payload: Mapping[str, object]) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+_SAMPLED_FIELDS: Final[Mapping[str, type]] = {
+    "n_trajectories": int,
+    "time_steps": int,
+    "final_mean_order_parameter": float,
+    "final_std_order_parameter": float,
+    "total_jumps": int,
+}
+_PROBE_FIELDS: Final[Mapping[str, Mapping[str, type]]] = {
+    "trajectory": _SAMPLED_FIELDS,
+    "ensemble": _SAMPLED_FIELDS,
+    "reproducibility": {"certificate": dict},
+}
+
+
 def _run_ambient_mcwf_json(
     mode: Literal["trajectory", "ensemble", "reproducibility"],
     *,
@@ -782,27 +783,7 @@ else:
     raise SystemExit(f"unknown mode {{mode!r}}")
 print(json.dumps(out))
 """
-    try:
-        completed = subprocess.run(
-            [sys.executable, "-c", script],
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=120,
-        )
-    except subprocess.CalledProcessError as exc:
-        err = (exc.stderr or exc.stdout or str(exc)).strip()
-        raise ValueError(f"ambient MCWF subprocess failed: {err}") from exc
-    except subprocess.TimeoutExpired as exc:
-        raise ValueError("ambient MCWF subprocess timed out") from exc
-    line = completed.stdout.strip().splitlines()[-1] if completed.stdout.strip() else ""
-    try:
-        payload = json.loads(line)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"ambient MCWF subprocess returned non-JSON: {line!r}") from exc
-    if not isinstance(payload, dict):
-        raise ValueError("ambient MCWF subprocess payload must be an object")
-    return payload
+    return run_probe_program("MCWF", script, timeout=120, fields=_PROBE_FIELDS[mode])
 
 
 def materialise_mcwf_ensemble_probe(
@@ -833,6 +814,11 @@ def materialise_mcwf_ensemble_probe(
         )
     if n_trajectories < 1:
         raise ValueError("n_trajectories must be positive")
+    for name, value in (("t_max", t_max), ("gamma_amp", gamma_amp), ("gamma_deph", gamma_deph)):
+        if not math.isfinite(value) or value < 0.0:
+            raise ValueError(f"{name} must be finite and non-negative")
+    if not math.isfinite(dt) or dt <= 0.0:
+        raise ValueError("dt must be finite and positive")
     mode: Literal["trajectory", "ensemble"] = (
         "trajectory" if row.kind == "mcwf_trajectory" else "ensemble"
     )
@@ -845,20 +831,11 @@ def materialise_mcwf_ensemble_probe(
         gamma_amp=gamma_amp,
         gamma_deph=gamma_deph,
     )
-    try:
-        n_traj = int(raw["n_trajectories"])
-        time_steps = int(raw["time_steps"])
-        final_mean = float(raw["final_mean_order_parameter"])
-        final_std = float(raw["final_std_order_parameter"])
-        total_jumps = int(raw["total_jumps"])
-    except (KeyError, TypeError, ValueError) as exc:
-        raise ValueError(f"ambient MCWF payload missing fields: {raw!r}") from exc
-    if time_steps < 1 or n_traj < 1:
-        raise ValueError("ambient MCWF result must be non-empty")
-    if not math.isfinite(final_mean) or not math.isfinite(final_std):
-        raise ValueError("ambient MCWF result must be finite")
-    if total_jumps < 0:
-        raise ValueError("total_jumps must be non-negative")
+    n_traj = int(raw["n_trajectories"])
+    time_steps = int(raw["time_steps"])
+    final_mean = float(raw["final_mean_order_parameter"])
+    final_std = float(raw["final_std_order_parameter"])
+    total_jumps = int(raw["total_jumps"])
     digest = _digest_payload(
         {
             "schema": "open_system_mcwf_ensemble_probe.v1",
@@ -896,10 +873,17 @@ def materialise_reproducibility_probe(
     *,
     seed: int = _DEMO_SEED,
     n_trajectories: int = _DEMO_N_TRAJECTORIES,
+    unseeded_variance_claim: bool = False,
     demo_label: str = "mcwf_reproducibility_demo",
 ) -> MaterialisedReproducibilityProbe:
-    """Run the same seeded ensemble twice and certify reproducibility."""
-    decision = decide_open_system_path("mcwf_ensemble", unseeded_variance_claim=False)
+    """Run the same seeded ensemble twice and certify reproducibility.
+
+    A claim about the variance of unseeded runs (``unseeded_variance_claim``) is refused
+    before any run, because two runs with one seed say nothing about it.
+    """
+    decision = decide_open_system_path(
+        "mcwf_ensemble", unseeded_variance_claim=unseeded_variance_claim
+    )
     if not decision.allowed:
         raise ValueError("reproducibility probe refused: " + "; ".join(decision.blockers))
     if n_trajectories < 1:
@@ -913,12 +897,7 @@ def materialise_reproducibility_probe(
         gamma_amp=0.05,
         gamma_deph=0.02,
     )
-    cert_obj = raw.get("certificate")
-    if not isinstance(cert_obj, dict):
-        raise ValueError("ambient reproducibility payload missing certificate object")
-    if cert_obj.get("passed") is not True:
-        raise ValueError("ambient MCWF reproducibility certificate did not pass")
-    cert_dict: dict[str, object] = dict(cert_obj)
+    cert_dict: dict[str, object] = raw["certificate"]
     digest = _digest_payload(
         {
             "schema": "open_system_mcwf_reproducibility_probe.v1",

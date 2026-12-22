@@ -16,10 +16,12 @@ blank line, which is also not one.
 
 from __future__ import annotations
 
+import os
 import shutil
 from pathlib import Path
 
 import pytest
+from _script_process import run_script
 
 from tools import audit_julia_documentation as gate
 
@@ -81,8 +83,10 @@ def test_the_live_tier_is_fully_documented() -> None:
     assert undocumented == ()
 
 
-def test_missing_julia_refuses_rather_than_passing(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Without Julia the gate raises; it must never report a clean surface."""
-    monkeypatch.setattr(shutil, "which", lambda _name: None)
-    with pytest.raises(gate.JuliaUnavailableError):
-        gate.julia_executable()
+def test_missing_julia_refuses_rather_than_passing(tmp_path: Path) -> None:
+    """Without Julia the gate stops; it must never report a clean surface."""
+    result = run_script(Path(gate.__file__), env={**os.environ, "PATH": str(tmp_path)})
+
+    assert result.returncode == 1
+    assert "JuliaUnavailableError: julia is not on PATH" in result.stderr
+    assert result.stdout == ""

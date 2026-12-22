@@ -50,7 +50,7 @@ import math
 import os
 import platform
 import shutil
-import subprocess  # nosec B404
+import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from importlib import metadata
@@ -58,8 +58,6 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-
-from .rust_import import optional_rust_engine
 
 # Schema identifiers. Bump the trailing version when the artefact shape changes
 # so a reader can branch on layout instead of guessing.
@@ -71,12 +69,10 @@ MANIFEST_SCHEMA = "scpn-quantum-control.tier-benchmark-manifest.v1"
 STATUS_MEASURED = "measured"
 STATUS_UNAVAILABLE = "unavailable"
 
-# A directory inside the working tree, used only as the ``cwd`` for the
-# provenance ``git rev-parse`` (which walks up to the enclosing repository).
-# Outside a checkout — e.g. an installed wheel — the command fails gracefully
-# and the commit is reported as ``unknown``.
-_PROVENANCE_ROOT = Path(__file__).resolve().parents[3]
-_Command = tuple[str, ...]
+# A running Git hook names its own repository in these variables.
+_GIT_LOCATION_VARIABLES = frozenset(
+    {"GIT_COMMON_DIR", "GIT_DIR", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_WORK_TREE"}
+)
 
 
 # ---------------------------------------------------------------------------
@@ -236,10 +232,8 @@ class PrimitiveResult:
 
     def fastest_backend(self) -> str | None:
         """Return the measured backend with the lowest P50, or ``None``."""
-        measured = [row for row in self.rows if row.stats is not None]
-        if not measured:
-            return None
-        return min(measured, key=lambda row: row.stats.p50_us).backend  # type: ignore[union-attr]
+        measured = [(row.stats.p50_us, row.backend) for row in self.rows if row.stats is not None]
+        return min(measured, key=lambda entry: entry[0])[1] if measured else None
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-ready mapping of the primitive result."""
@@ -258,63 +252,46 @@ class PrimitiveResult:
 # ---------------------------------------------------------------------------
 
 
-def _cpu_model() -> str:
-    """Return the CPU model string from ``/proc/cpuinfo`` when available."""
-    cpuinfo = Path("/proc/cpuinfo")
-    if cpuinfo.exists():
-        for line in cpuinfo.read_text(encoding="utf-8").splitlines():
-            if line.startswith("model name"):
-                return line.split(":", 1)[1].strip()
-    return platform.processor() or "unknown"
+def _cpu_model(cpuinfo: Path) -> str:
+    """Return the first model that ``cpuinfo`` names, else the name the platform reports."""
+    try:
+        lines = cpuinfo.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        lines = []
+    names = [line.split(":", 1)[1].strip() for line in lines if line.startswith("model name")]
+    return names[0] if names else platform.processor() or "unknown"
 
 
 def _affinity() -> list[int] | None:
-    """Return the CPU affinity set, or ``None`` where it is unavailable."""
-    getaffinity = getattr(os, "sched_getaffinity", None)
-    if getaffinity is None:
-        return None
-    return sorted(getaffinity(0))
+    """Return the CPU affinity set, or ``None`` on a system without that query."""
+    return sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else None
 
 
 def _loadavg() -> list[float] | None:
-    """Return the 1/5/15-minute load average, or ``None`` where unavailable."""
+    """Return the 1/5/15-minute load average, or ``None`` where it is unavailable."""
     try:
         return [round(value, 2) for value in os.getloadavg()]
-    except (OSError, AttributeError):
+    except (AttributeError, OSError):
         return None
 
 
-def _resolve_executable(command: str) -> str | None:
-    """Resolve an executable name to an absolute, executable file path."""
-    located = shutil.which(command)
+def _run_provenance_command(
+    program: str, *arguments: str, cwd: Path | None = None
+) -> subprocess.CompletedProcess[str] | None:
+    """Run a fixed provenance command, or return ``None`` when its program cannot be started."""
+    located = shutil.which(program)
     if located is None:
         return None
     try:
-        resolved = Path(located).resolve(strict=True)
-    except OSError:
-        return None
-    if not resolved.is_file() or not os.access(resolved, os.X_OK):
-        return None
-    return str(resolved)
-
-
-def _run_admitted_command(
-    command: _Command,
-    *,
-    cwd: Path | None = None,
-) -> subprocess.CompletedProcess[str] | None:
-    """Run a fixed provenance command only after executable admission."""
-    if not command:
-        raise ValueError("command must contain an executable")
-    executable = _resolve_executable(command[0])
-    if executable is None:
-        return None
-    admitted = (executable, *command[1:])
-    try:
-        return subprocess.run(  # nosec B603
-            admitted,
+        return subprocess.run(
+            [os.path.abspath(located), *arguments],
             cwd=cwd,
             capture_output=True,
+            env={
+                name: value
+                for name, value in os.environ.items()
+                if name not in _GIT_LOCATION_VARIABLES
+            },
             text=True,
             check=False,
             shell=False,
@@ -323,36 +300,38 @@ def _run_admitted_command(
         return None
 
 
-def _git_commit() -> str:
-    """Return the HEAD commit, or ``unknown`` outside a checkout."""
-    result = _run_admitted_command(("git", "rev-parse", "HEAD"), cwd=_PROVENANCE_ROOT)
-    if result is None:
-        return "unknown"
-    return result.stdout.strip() or "unknown"
+def _git_commit(source: Path) -> str:
+    """Return the commit of the checkout that tracks ``source``, or ``unknown``.
+
+    An installed copy often lies inside an unrelated repository, for example in the
+    virtual environment of another project. That commit says nothing about this code.
+    """
+    file = source.resolve()
+    answer = "unknown"
+    for query in (("ls-files", "--error-unmatch", "--", file.name), ("rev-parse", "HEAD")):
+        result = _run_provenance_command("git", *query, cwd=file.parent)
+        if result is None or result.returncode != 0:
+            return "unknown"
+        answer = result.stdout.strip()
+    return answer
 
 
 def _rustc_version() -> str:
     """Return the host ``rustc`` version line, or ``absent`` when not installed."""
-    result = _run_admitted_command(("rustc", "--version"))
+    result = _run_provenance_command("rustc", "--version")
     if result is None:
         return "absent"
     return result.stdout.strip() or "absent"
 
 
-def _engine_label() -> str:
-    """Return an identifier for the installed Rust engine, or its absence."""
-    engine = optional_rust_engine()
-    if engine is None:
-        return "absent"
-    return str(getattr(engine, "__version__", "installed"))
-
-
 def _distribution_version(name: str) -> str:
-    """Return an installed distribution version, or ``absent`` when missing."""
+    """Return an installed version, ``absent`` without one, ``unknown`` when it is unreadable."""
     try:
         return metadata.version(name)
     except metadata.PackageNotFoundError:
         return "absent"
+    except OSError:
+        return "unknown"
 
 
 @dataclass(frozen=True)
@@ -390,19 +369,39 @@ class Provenance:
         }
 
 
-def capture_provenance() -> Provenance:
-    """Capture the current host, toolchain, and revision provenance."""
+def capture_provenance(
+    *, source: Path = Path(__file__), cpuinfo: Path = Path("/proc/cpuinfo")
+) -> Provenance:
+    """Capture the current host, toolchain, and revision provenance.
+
+    Parameters
+    ----------
+    source
+        File of the measured code. The commit is that of the checkout which tracks
+        this file, and ``unknown`` when none does.
+    cpuinfo
+        Processor description of a Linux system. Where it is missing or names no
+        model, the platform names the processor.
+
+    Returns
+    -------
+    Provenance
+        What this host can tell about itself. A package or a compiler that is not
+        installed is ``absent``; the affinity and the load are ``None`` on a system
+        that does not report them.
+
+    """
     return Provenance(
-        cpu_model=_cpu_model(),
+        cpu_model=_cpu_model(cpuinfo),
         cpu_count=os.cpu_count(),
         python=platform.python_version(),
         numpy=np.__version__,
-        engine=_engine_label(),
+        engine=_distribution_version("scpn-quantum-engine"),
         juliacall=_distribution_version("juliacall"),
         rustc=_rustc_version(),
         platform=platform.platform(),
         machine=platform.machine(),
-        commit=_git_commit(),
+        commit=_git_commit(source),
         cpu_affinity=_affinity(),
         loadavg=_loadavg(),
     )

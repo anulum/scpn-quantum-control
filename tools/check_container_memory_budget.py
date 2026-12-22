@@ -11,7 +11,8 @@ Run after installing the real package/dependencies. The caller supplies the
 Docker memory limit in bytes; this command never creates a container, changes
 its limits or allocates the estimated buffers. Exit zero prints JSON evidence;
 an invalid limit, override or failed admission invariant exits nonzero.
-Injected filesystem tests are not a substitute for the hosted container run.
+The hosted container run is the qualifying one; a limited control group of a
+development machine shows the same program at work, not the container.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from dataclasses import dataclass
 
 from scpn_quantum_control.dense_budget import (
     DEFAULT_DENSE_BUDGET_ENV,
@@ -26,8 +28,57 @@ from scpn_quantum_control.dense_budget import (
     DenseAllocationError,
     cgroup_headroom_bytes,
     dense_budget_bytes,
+    dense_object_bytes,
     require_dense_allocation,
 )
+
+
+@dataclass(frozen=True)
+class Readings:
+    """What the installed package reports inside a container.
+
+    Parameters
+    ----------
+    limit_bytes
+        Memory limit that the container was started with.
+    cgroup_headroom_bytes
+        Memory its control groups still allow, or ``None`` when none is limited.
+    default_budget_bytes
+        Budget for dense arrays without any override.
+    small_admitted
+        Whether an array of two bytes is admitted.
+    above_limit_admitted
+        Whether an array larger than the limit is admitted.
+
+    """
+
+    limit_bytes: int
+    cgroup_headroom_bytes: int | None
+    default_budget_bytes: int
+    small_admitted: bool
+    above_limit_admitted: bool
+
+    def fault(self) -> str | None:
+        """Return the first property that does not hold, or ``None``."""
+        headroom = self.cgroup_headroom_bytes
+        if headroom is None or not 0 < headroom <= self.limit_bytes:
+            return "no positive cgroup headroom within the declared limit"
+        if not 0 < self.default_budget_bytes <= int(self.limit_bytes * DEFAULT_DENSE_RAM_FRACTION):
+            return "default budget is outside the container admission bound"
+        if not self.small_admitted:
+            return "a dense allocation of two bytes was refused"
+        if self.above_limit_admitted:
+            return "above-limit dense allocation was admitted"
+        return None
+
+
+def admitted(n_qubits: int) -> bool:
+    """Tell whether the default budget admits a byte vector over this many qubits."""
+    try:
+        require_dense_allocation(n_qubits, rank=1, dtype="uint8")
+    except DenseAllocationError:
+        return False
+    return True
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -64,32 +115,25 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("limit must be between 1 MiB and 8 GiB")
     if DEFAULT_DENSE_BUDGET_ENV in os.environ:
         raise RuntimeError("an environment override masks the default budget")
-    headroom = cgroup_headroom_bytes()
-    if headroom is None or not 0 < headroom <= limit:
-        raise RuntimeError("no positive cgroup headroom within the declared limit")
-    budget = dense_budget_bytes()
-    if not 0 < budget <= int(limit * DEFAULT_DENSE_RAM_FRACTION):
-        raise RuntimeError("default budget is outside the container admission bound")
-    small = require_dense_allocation(1, rank=1, dtype="uint8")
     qubits = limit.bit_length()
-    try:
-        require_dense_allocation(qubits, rank=1, dtype="uint8")
-    except DenseAllocationError:
-        pass
-    else:
-        raise RuntimeError("above-limit dense allocation was admitted")
-    print(
-        json.dumps(
-            {
-                "limit_bytes": limit,
-                "cgroup_headroom_bytes": headroom,
-                "default_budget_bytes": budget,
-                "small_admitted_bytes": small.bytes_required,
-                "refused_bytes": 1 << qubits,
-            },
-            sort_keys=True,
-        )
+    readings = Readings(
+        limit_bytes=limit,
+        cgroup_headroom_bytes=cgroup_headroom_bytes(),
+        default_budget_bytes=dense_budget_bytes(),
+        small_admitted=admitted(1),
+        above_limit_admitted=admitted(qubits),
     )
+    fault = readings.fault()
+    if fault is not None:
+        raise RuntimeError(fault)
+    evidence = {
+        "limit_bytes": limit,
+        "cgroup_headroom_bytes": readings.cgroup_headroom_bytes,
+        "default_budget_bytes": readings.default_budget_bytes,
+        "small_admitted_bytes": dense_object_bytes(1, rank=1, dtype="uint8"),
+        "refused_bytes": dense_object_bytes(qubits, rank=1, dtype="uint8"),
+    }
+    print(json.dumps(evidence, sort_keys=True))
     return 0
 
 

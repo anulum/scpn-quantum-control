@@ -24,20 +24,21 @@ every case is recorded as a ``hard_gap`` with setup instructions and
 from __future__ import annotations
 
 import os
-import shutil
+import re
 
-# Subprocess is used only through _run_admitted_subprocess.
-import subprocess  # nosec B404
+# Subprocess is used only through _run_tool.
+import subprocess
 import tempfile
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from glob import glob
 from pathlib import Path
 from types import MappingProxyType
 
 import numpy as np
 from numpy.typing import NDArray
+
+from .._child_process import find_executable
 
 FloatArray = NDArray[np.float64]
 _Command = tuple[str, ...]
@@ -190,42 +191,21 @@ def _resolve_enzyme_plugin() -> str | None:
         if candidate.is_absolute() and candidate.is_file():
             return str(candidate.resolve(strict=True))
         return None
-    candidates = sorted(
-        glob(str(Path.home() / ".local" / "opt" / "enzyme-*" / "lib" / "LLVMEnzyme-*.so"))
-    )
-    for plugin_candidate in reversed(candidates):
-        path = Path(plugin_candidate)
-        if path.is_absolute() and path.is_file():
-            return str(path.resolve(strict=True))
-    return None
+    installed = Path.home().glob(".local/opt/enzyme-*/lib/LLVMEnzyme-*.so")
+    newest = max((path for path in installed if path.is_file()), key=_version_order, default=None)
+    return None if newest is None else str(newest.resolve(strict=True))
 
 
-def _resolve_executable(command: str) -> str | None:
-    """Return an absolute executable path for a PATH-resolved command."""
-    resolved = shutil.which(command)
-    if not resolved:
-        return None
-    path = Path(resolved).resolve(strict=True)
-    if not path.is_file() or not os.access(path, os.X_OK):
-        return None
-    return str(path)
+def _version_order(plugin: Path) -> tuple[list[int], str]:
+    """Order plugins by the numbers of their release folder and LLVM version."""
+    location = "/".join(plugin.parts[-3:])
+    return [int(number) for number in re.findall(r"\d+", location)], location
 
 
-def _run_admitted_subprocess(
-    command: _Command,
-    *,
-    timeout_seconds: int,
-) -> subprocess.CompletedProcess[str]:
-    """Run a prevalidated no-shell subprocess and capture text output."""
-    if not command:
-        raise ValueError("subprocess command must be non-empty")
-    executable = Path(command[0]).resolve(strict=True)
-    if not executable.is_file() or not os.access(executable, os.X_OK):
-        raise ValueError(f"subprocess executable is not executable: {command[0]}")
-    admitted = (str(executable), *command[1:])
-    # The executable is absolute, validated, and always run with shell=False.
-    return subprocess.run(  # nosec B603
-        admitted,
+def _run_tool(command: _Command, *, timeout_seconds: int) -> subprocess.CompletedProcess[str]:
+    """Run a command that starts with an absolute path, without a shell, and capture its text."""
+    return subprocess.run(
+        command,
         capture_output=True,
         text=True,
         timeout=timeout_seconds,
@@ -237,8 +217,8 @@ def _run_admitted_subprocess(
 def _probe_version(executable: str) -> str:
     """Return the first --version line for an executable, or 'unknown'."""
     try:
-        completed = _run_admitted_subprocess((executable, "--version"), timeout_seconds=30)
-    except (OSError, subprocess.TimeoutExpired, ValueError):
+        completed = _run_tool((executable, "--version"), timeout_seconds=30)
+    except (OSError, subprocess.TimeoutExpired):
         return "unknown"
     line = completed.stdout.strip().splitlines()
     return line[0].strip() if line else "unknown"
@@ -246,8 +226,8 @@ def _probe_version(executable: str) -> str:
 
 def resolve_enzyme_toolchain() -> _EnzymeToolchain | None:
     """Resolve clang, opt and the Enzyme plugin, or return None when any is absent."""
-    clang = _resolve_executable("clang")
-    opt = _resolve_executable("opt")
+    clang = find_executable("clang")
+    opt = find_executable("opt")
     plugin = _resolve_enzyme_plugin()
     if not clang or not opt or not plugin:
         return None
@@ -275,8 +255,24 @@ int main(void) {{
 
 
 @dataclass(frozen=True)
-class _EnzymeCase:
-    """One battery specification: a C kernel body and its analytic reference gradient."""
+class EnzymeKernel:
+    """A scalar C function of a vector and its analytic gradient.
+
+    Attributes
+    ----------
+    case_id
+        Name of the evidence row.
+    operation_family
+        Family of the operation, such as ``scalar``, ``vector`` or ``matrix``.
+    body
+        C statements that return a ``double`` computed from ``const double* x``
+        with ``int n`` values. They are compiled and run on this machine.
+    inputs
+        Values of ``x``.
+    reference_gradient
+        Function that returns the analytic gradient for ``inputs``.
+
+    """
 
     case_id: str
     operation_family: str
@@ -285,24 +281,24 @@ class _EnzymeCase:
     reference_gradient: Callable[[FloatArray], FloatArray]
 
 
-def _battery() -> tuple[_EnzymeCase, ...]:
+def _battery() -> tuple[EnzymeKernel, ...]:
     """Return the scalar, vector and matrix Enzyme execution battery."""
     return (
-        _EnzymeCase(
+        EnzymeKernel(
             "scalar_square",
             "scalar",
             "    return x[0] * x[0];",
             np.array([3.0]),
             lambda x: 2.0 * x,
         ),
-        _EnzymeCase(
+        EnzymeKernel(
             "vector_sum_squares_4",
             "vector",
             "    double s = 0.0;\n    for (int i = 0; i < n; i++) s += x[i] * x[i];\n    return s;",
             np.array([1.0, 2.0, 3.0, 4.0]),
             lambda x: 2.0 * x,
         ),
-        _EnzymeCase(
+        EnzymeKernel(
             "vector_weighted_sum_4",
             "vector",
             (
@@ -313,14 +309,14 @@ def _battery() -> tuple[_EnzymeCase, ...]:
             np.array([1.0, 1.0, 1.0, 1.0]),
             lambda x: np.array([0.5, -1.0, 2.0, 3.0]),
         ),
-        _EnzymeCase(
+        EnzymeKernel(
             "matrix_trace_2x2",
             "matrix",
             "    return x[0] + x[3];",
             np.array([2.0, 1.0, 1.0, 3.0]),
             lambda x: np.array([1.0, 0.0, 0.0, 1.0]),
         ),
-        _EnzymeCase(
+        EnzymeKernel(
             "matrix_frobenius_3x3",
             "matrix",
             "    double s = 0.0;\n    for (int i = 0; i < n; i++) s += x[i] * x[i];\n    return s;",
@@ -330,7 +326,32 @@ def _battery() -> tuple[_EnzymeCase, ...]:
     )
 
 
-def _run_enzyme_case(case: _EnzymeCase, toolchain: _EnzymeToolchain) -> EnzymeToolchainADCase:
+def _enzyme_gap(case: EnzymeKernel, failure_class: str) -> EnzymeToolchainADCase:
+    """Return the record of a case that did not produce a gradient."""
+    return EnzymeToolchainADCase(
+        case_id=case.case_id,
+        operation_family=case.operation_family,
+        operand_dimension=int(case.inputs.size),
+        status="hard_gap",
+        gradient_error=None,
+        runtime_seconds=None,
+        failure_class=failure_class,
+        claim_boundary=_ENZYME_EXECUTION_CLAIM_BOUNDARY,
+    )
+
+
+def _enzyme_steps(base: Path, toolchain: _EnzymeToolchain) -> tuple[_Command, ...]:
+    """Return the commands that turn ``kernel.c`` in a folder into ``kernel.exe``."""
+    source, ir, ad = (str(base / name) for name in ("kernel.c", "kernel.ll", "kernel_ad.ll"))
+    plugin = f"-load-pass-plugin={toolchain.plugin}"
+    return (
+        (toolchain.clang, "-S", "-emit-llvm", "-O2", source, "-o", ir),
+        (toolchain.opt, plugin, "-passes=enzyme", ir, "-S", "-o", ad),
+        (toolchain.clang, ad, "-o", str(base / "kernel.exe"), "-lm"),
+    )
+
+
+def _run_enzyme_case(case: EnzymeKernel, toolchain: _EnzymeToolchain) -> EnzymeToolchainADCase:
     """Compile, differentiate, link and run one case through the real toolchain."""
     dimension = int(case.inputs.size)
     inputs = ", ".join(f"{value:.17g}" for value in case.inputs.tolist())
@@ -341,71 +362,20 @@ def _run_enzyme_case(case: _EnzymeCase, toolchain: _EnzymeToolchain) -> EnzymeTo
         with tempfile.TemporaryDirectory(prefix="scpn-enzyme-") as work:
             base = Path(work)
             (base / "kernel.c").write_text(source, encoding="utf-8")
-            ir = base / "kernel.ll"
-            ad = base / "kernel_ad.ll"
-            exe = base / "kernel.exe"
-            steps: tuple[_Command, ...] = (
-                (
-                    toolchain.clang,
-                    "-S",
-                    "-emit-llvm",
-                    "-O2",
-                    str(base / "kernel.c"),
-                    "-o",
-                    str(ir),
-                ),
-                (
-                    toolchain.opt,
-                    f"-load-pass-plugin={toolchain.plugin}",
-                    "-passes=enzyme",
-                    str(ir),
-                    "-S",
-                    "-o",
-                    str(ad),
-                ),
-                (toolchain.clang, str(ad), "-o", str(exe), "-lm"),
-            )
-            for command in steps:
-                completed = _run_admitted_subprocess(command, timeout_seconds=120)
+            for command in _enzyme_steps(base, toolchain):
+                completed = _run_tool(command, timeout_seconds=120)
                 if completed.returncode != 0:
                     stage = Path(command[0]).name
                     detail = completed.stderr.strip().splitlines()
                     reason = detail[-1] if detail else f"{stage} returned {completed.returncode}"
-                    return EnzymeToolchainADCase(
-                        case_id=case.case_id,
-                        operation_family=case.operation_family,
-                        operand_dimension=dimension,
-                        status="hard_gap",
-                        gradient_error=None,
-                        runtime_seconds=None,
-                        failure_class=f"{stage}: {reason}"[:200],
-                        claim_boundary=_ENZYME_EXECUTION_CLAIM_BOUNDARY,
-                    )
-            run = _run_admitted_subprocess((str(exe),), timeout_seconds=60)
+                    return _enzyme_gap(case, f"{stage}: {reason}"[:200])
+            run = _run_tool((str(base / "kernel.exe"),), timeout_seconds=60)
             runtime_seconds = time.perf_counter() - start
             if run.returncode != 0:
-                return EnzymeToolchainADCase(
-                    case_id=case.case_id,
-                    operation_family=case.operation_family,
-                    operand_dimension=dimension,
-                    status="hard_gap",
-                    gradient_error=None,
-                    runtime_seconds=None,
-                    failure_class=f"execution returned {run.returncode}",
-                    claim_boundary=_ENZYME_EXECUTION_CLAIM_BOUNDARY,
-                )
+                return _enzyme_gap(case, f"execution returned {run.returncode}")
             produced = np.array([float(token) for token in run.stdout.split()], dtype=np.float64)
     except (OSError, subprocess.TimeoutExpired, ValueError) as error:
-        return EnzymeToolchainADCase(
-            case_id=case.case_id,
-            operation_family=case.operation_family,
-            operand_dimension=dimension,
-            status="hard_gap",
-            gradient_error=None,
-            runtime_seconds=None,
-            failure_class=f"{type(error).__name__}: {str(error)[:160]}",
-            claim_boundary=_ENZYME_EXECUTION_CLAIM_BOUNDARY,
-        )
+        return _enzyme_gap(case, f"{type(error).__name__}: {str(error)[:160]}")
     reference = np.asarray(case.reference_gradient(case.inputs), dtype=np.float64)
     gradient_error = float(np.max(np.abs(produced - reference)))
     return EnzymeToolchainADCase(
@@ -424,14 +394,37 @@ def run_enzyme_toolchain_execution_evidence(
     *,
     artifact_id: str = "enzyme-toolchain-ad-execution",
     gradient_parity_tolerance: float = 1e-9,
+    kernels: Sequence[EnzymeKernel] | None = None,
 ) -> EnzymeToolchainADExecutionEvidence:
     """Capture real Enzyme/LLVM reverse-mode AD execution evidence beyond scalar replay.
 
     Resolves the installed Enzyme/LLVM toolchain and runs the scalar, vector and matrix
     battery through it. When the toolchain is absent every case is recorded as a gated
     hard gap with setup instructions instead of being fabricated.
+
+    Parameters
+    ----------
+    artifact_id
+        Name of the evidence.
+    gradient_parity_tolerance
+        Largest admitted absolute difference from the analytic gradient.
+    kernels
+        Functions to differentiate in place of the battery.
+
+    Returns
+    -------
+    EnzymeToolchainADExecutionEvidence
+        One row for each kernel. A kernel that a stage of the toolchain refuses
+        is a hard gap that names the stage.
+
+    Raises
+    ------
+    ValueError
+        If there is no kernel, an available toolchain executed none, or a
+        gradient differs from its reference by more than the tolerance.
+
     """
-    battery = _battery()
+    battery = _battery() if kernels is None else tuple(kernels)
     toolchain = resolve_enzyme_toolchain()
     if toolchain is None:
         cases = tuple(

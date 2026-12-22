@@ -9,40 +9,23 @@
 
 from __future__ import annotations
 
-import importlib.util
+import os
 import subprocess
-import sys
 from pathlib import Path
-from types import ModuleType
 
 import pytest
+from _script_process import run_script
+
+from tools import audit_license_readiness as _audit_license_readiness
+
+_TOOL = Path("tools/audit_license_readiness.py")
 
 
-def _load_tool_module(module_name: str, filename: str) -> ModuleType:
-    tools_root = Path(__file__).resolve().parents[1] / "tools"
-    module_path = tools_root / filename
-    if str(tools_root) not in sys.path:
-        sys.path.insert(0, str(tools_root))
-    spec = importlib.util.spec_from_file_location(module_name, module_path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"Cannot load {module_name} from {module_path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[module_name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-_audit_license_readiness = _load_tool_module(
-    "audit_license_readiness_for_tests",
-    "audit_license_readiness.py",
-)
 audit_license_readiness = _audit_license_readiness.audit_license_readiness
 check_project_metadata = _audit_license_readiness.check_project_metadata
 check_required_text = _audit_license_readiness.check_required_text
 format_license_readiness = _audit_license_readiness.format_license_readiness
-iter_header_scan_files = _audit_license_readiness._iter_header_scan_files
-git_tracked_files = _audit_license_readiness._git_tracked_files
-header_blockers = _audit_license_readiness._header_blockers
+check_spdx_headers = _audit_license_readiness.check_spdx_headers
 main = _audit_license_readiness.main
 
 
@@ -296,43 +279,52 @@ def test_metadata_and_required_text_report_structural_failures(tmp_path: Path) -
     assert "missing required wording" in summary
 
 
-def test_git_tracked_files_handles_process_failure_and_sorted_success(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Tracked files come back sorted, or None when git fails."""
+def _track(root: Path, *names: str) -> None:
+    """Make ``root`` a repository that tracks ``names``."""
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    subprocess.run(["git", "-C", str(root), "add", "-f", "--", *names], check=True)
 
-    def raise_oserror(*args: object, **kwargs: object) -> subprocess.CompletedProcess[str]:
-        del args, kwargs
-        raise OSError("git unavailable")
 
-    monkeypatch.setattr(_audit_license_readiness.subprocess, "run", raise_oserror)
-    assert git_tracked_files(tmp_path) is None
+def test_the_scan_reads_the_tracked_files_of_a_repository(tmp_path: Path) -> None:
+    """Tracked files are scanned in order under their exact names; a plain folder is read whole."""
+    for name in ("z.py", "a.rs", "ž.py", "untracked.py"):
+        (tmp_path / name).write_text("", encoding="utf-8")
+    plain = check_spdx_headers(tmp_path)
+    assert plain.details["scanned"] == ["a.rs", "untracked.py", "z.py", "ž.py"]
 
-    def successful(*args: object, **kwargs: object) -> subprocess.CompletedProcess[str]:
-        del args, kwargs
-        return subprocess.CompletedProcess([], 0, stdout="z.py\0a.rs\0", stderr="")
+    _track(tmp_path, "z.py", "a.rs", "ž.py")
 
-    monkeypatch.setattr(_audit_license_readiness.subprocess, "run", successful)
-    assert git_tracked_files(tmp_path) == (tmp_path / "a.rs", tmp_path / "z.py")
+    tracked = check_spdx_headers(tmp_path)
+    assert tracked.details == {"scanned_count": 3, "scanned": ["a.rs", "z.py", "ž.py"]}
+
+
+def test_a_machine_without_git_scans_the_files_of_the_folder(tmp_path: Path) -> None:
+    """The audit without Git still finds an untracked source without its licence header."""
+    _write_ready_project(tmp_path)
+    (tmp_path / "src" / "bare.py").write_text("VALUE = 1\n", encoding="utf-8")
+    _track(tmp_path, "pyproject.toml")
+    empty = tmp_path / "no-tools"
+    empty.mkdir()
+
+    result = run_script(_TOOL, "--root", tmp_path, env={**os.environ, "PATH": str(empty)})
+
+    assert result.returncode == 1, result.stderr
+    assert "src/bare.py" in result.stdout
 
 
 def test_header_scan_filters_missing_unsupported_and_ignored_tracked_paths(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
-    """Missing, unsupported and ignored paths are not scanned."""
-    ignored = tmp_path / "target" / "ignored.py"
-    ignored.parent.mkdir()
-    ignored.write_text("print('ignored')\n", encoding="utf-8")
-    unsupported = tmp_path / "notes.txt"
-    unsupported.write_text("notes\n", encoding="utf-8")
-    missing = tmp_path / "missing.py"
-    monkeypatch.setattr(
-        _audit_license_readiness,
-        "_git_tracked_files",
-        lambda root: (root / "studio-web" / "pnpm-lock.yaml", ignored, unsupported, missing),
-    )
+    """Tracked files that are gone, generated, excluded or of another kind are not scanned."""
+    names = ("studio-web/pnpm-lock.yaml", "target/ignored.py", "notes.txt", "missing.py", "a.py")
+    for name in names:
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("x\n", encoding="utf-8")
+    _track(tmp_path, *names)
+    (tmp_path / "missing.py").unlink()
 
-    assert tuple(iter_header_scan_files(tmp_path)) == ()
+    assert check_spdx_headers(tmp_path).details == {"scanned_count": 1, "scanned": ["a.py"]}
 
 
 @pytest.mark.parametrize(
@@ -343,14 +335,19 @@ def test_header_scan_filters_missing_unsupported_and_ignored_tracked_paths(
         "# SCPN Quantum Control — ",
     ],
 )
-def test_header_parser_rejects_malformed_descriptions(description_line: str) -> None:
+def test_header_parser_rejects_malformed_descriptions(
+    tmp_path: Path, description_line: str
+) -> None:
     """A malformed description header is named."""
     lines = _canonical_header("#", "Test module")
     lines[6] = description_line
 
-    blockers = header_blockers("module.py", lines, "#")
+    (tmp_path / "module.py").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-    assert blockers == ("module.py: malformed Project — Description header line",)
+    check = check_spdx_headers(tmp_path)
+
+    assert not check.valid
+    assert check.blockers == ("module.py: malformed Project — Description header line",)
 
 
 def test_license_readiness_cli_supports_json_and_failure_text(

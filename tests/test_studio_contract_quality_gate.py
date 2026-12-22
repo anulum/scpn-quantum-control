@@ -9,7 +9,7 @@
 
 from __future__ import annotations
 
-import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -56,59 +56,81 @@ def test_default_cli_checks_actual_ownership(capsys: pytest.CaptureFixture[str])
     assert "7 required real consumers" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("error", [ValueError("drift"), KeyError("owner"), OSError("missing")])
+@pytest.mark.parametrize(
+    ("policy", "reason"),
+    [
+        (None, "studio_contract_policy.json"),
+        ('{"schema_version": 1, "schema_version": 1, "cohorts": []}', "duplicate"),
+    ],
+)
 def test_invalid_ownership_fails_before_launch(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], error: Exception
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], policy: str | None, reason: str
 ) -> None:
-    """Refuse bad registry/workflow without a success-shaped result."""
+    """Refuse a checkout without a usable registry, and start none of its consumers."""
+    (tmp_path / "tools").mkdir()
+    if policy is not None:
+        (tmp_path / "tools" / "studio_contract_policy.json").write_text(policy, encoding="utf-8")
 
-    def reject(python: str) -> list[quality.Gate]:
-        raise error
+    assert quality.main(["--run", "--root", str(tmp_path)]) == 1
+    streams = capsys.readouterr()
+    assert streams.err.startswith("Shared contract ownership refused: ")
+    assert reason in streams.err
+    assert streams.out == ""
 
-    monkeypatch.setattr(quality, "build_contract_conformance_gates", reject)
-    assert quality.main([]) == 1
-    assert "ownership refused" in capsys.readouterr().err
+
+def _gate(folder: Path, name: str, program: str) -> quality.Gate:
+    """Return a consumer that leaves its name in ``folder`` and then runs ``program``."""
+    mark = f"open({name!r}, 'x').close()"
+    return (name, folder, [sys.executable, "-c", f"{mark}\n{program}"])
 
 
-@pytest.mark.parametrize("status", [3, -9])
+@pytest.mark.parametrize(
+    ("program", "expected", "reason"),
+    [
+        ("raise SystemExit(3)", 3, ""),
+        ("import os; os.kill(os.getpid(), 9)", 1, ""),
+        ("import time; time.sleep(60)", 124, "Shared contract timed out: second\n"),
+    ],
+)
 def test_consumer_failure_stops_the_required_cohort(
-    monkeypatch: pytest.MonkeyPatch, status: int
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    program: str,
+    expected: int,
+    reason: str,
 ) -> None:
-    """A failed actual command cannot fall through to the next consumer."""
-    calls: list[list[str]] = []
+    """A failed consumer cannot fall through to the next one and is not started again."""
+    gates = [
+        _gate(tmp_path, name, program if name == "second" else "")
+        for name in ("first", "second", "third")
+    ]
 
-    def fail(
-        command: list[str], *, cwd: Path, check: bool, timeout: int
-    ) -> subprocess.CompletedProcess[str]:
-        calls.append(command)
-        assert timeout == 120 and not check and cwd.is_dir()
-        return subprocess.CompletedProcess(command, status)
-
-    monkeypatch.setattr("tools.studio_contract_quality_gates.subprocess.run", fail)
-    assert quality.main(["--run"]) == (status if status > 0 else 1)
-    assert len(calls) == 1
+    assert quality.run_consumers(gates, timeout=2.0 if expected == 124 else 120.0) == expected
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["first", "second"]
+    assert capsys.readouterr().err == reason
 
 
-@pytest.mark.parametrize("kind", ["missing", "timeout"])
-def test_unavailable_runtime_and_timeout_fail_closed(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], kind: str
+def test_unavailable_runtime_fails_closed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Runtime launch failures remain observable and are never retried."""
-    calls = 0
+    """A consumer whose program is not installed names itself and stops the cohort."""
+    gates = [("wasm", tmp_path, [str(tmp_path / "cargo")]), _gate(tmp_path, "later", "")]
 
-    def refuse(
-        command: list[str], *, cwd: Path, check: bool, timeout: int
-    ) -> subprocess.CompletedProcess[str]:
-        nonlocal calls
-        calls += 1
-        if kind == "timeout":
-            raise subprocess.TimeoutExpired(command, timeout)
-        raise OSError("runtime missing")
+    assert quality.run_consumers(gates) == 127
+    assert "Shared contract runtime unavailable: wasm: " in capsys.readouterr().err
+    assert list(tmp_path.iterdir()) == []
 
-    monkeypatch.setattr("tools.studio_contract_quality_gates.subprocess.run", refuse)
-    assert quality.main(["--run"]) == (124 if kind == "timeout" else 127)
-    assert calls == 1
-    assert ("timed out" if kind == "timeout" else "unavailable") in capsys.readouterr().err
+
+def test_passing_consumers_all_run(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Every consumer runs once, in order, in its own folder."""
+    gates = [_gate(tmp_path, name, "") for name in ("one", "two")]
+
+    assert quality.run_consumers(gates) == 0
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["one", "two"]
+    assert capsys.readouterr().out.splitlines() == [
+        "Required shared contract: one",
+        "Required shared contract: two",
+    ]
 
 
 def test_module_entrypoint_checks_real_ownership() -> None:

@@ -17,11 +17,12 @@ against the working tree.
 from __future__ import annotations
 
 import json
-import shutil
-import subprocess  # nosec B404
+import os
+import subprocess
 from pathlib import Path
 
 import pytest
+from _script_process import run_script
 
 from tools import check_published_record_freeze as freeze
 
@@ -94,14 +95,26 @@ class TestManifestRoundTrip:
         assert "paper/submissions/s1/main.tex" in records
         assert "paper/submissions/s1/build.pdf" not in records
 
-    def test_no_git_executable_falls_back_to_plain_walk(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Without a git executable every file of the frozen tree is hashed."""
-        monkeypatch.setattr(shutil, "which", lambda _name: None)
+    def test_no_git_executable_falls_back_to_plain_walk(self, tmp_path: Path) -> None:
+        """A machine without Git pins every file of the tree, also one Git does not track."""
         root = _make_repo(tmp_path)
-        records = freeze.build_manifest(root)
-        assert "paper/submissions/s1/main.tex" in records
+        subprocess.run(["git", "init", "-q", str(root)], check=True)
+        subprocess.run(["git", "-C", str(root), "add", "docs"], check=True)
+        empty = tmp_path / "no-tools"
+        empty.mkdir()
+
+        result = run_script(
+            Path(freeze.__file__),
+            "--root",
+            root,
+            "--update",
+            env={**os.environ, "PATH": str(empty)},
+        )
+
+        assert result.returncode == 0, result.stderr
+        manifest = root / "data" / "published_record_freeze.json"
+        records = json.loads(manifest.read_text(encoding="utf-8"))["records"]
+        assert set(records) == {"docs/preprint.md", "paper/submissions/s1/main.tex"}
 
 
 class TestDriftDetection:

@@ -22,14 +22,38 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   repository, for example in its virtual environment, recorded the commit of that repository; it now records `unknown`.
 - Fixed: the provenance queries no longer lock the Git index. A query stopped at its time limit left `index.lock`
   behind, and the next commit in that checkout failed.
+- Fixed: the tier benchmarks of `oscillatools` follow the same two rules: they name only the commit of the checkout that
+  tracks them, and the variables of a running Git hook do not redirect the query.
+- Fixed: the evidence products, the competitor adapters and the differentiable comparisons start Python children with
+  the interpreter of the running environment. Before, they followed its symbolic link to the base interpreter, whose
+  packages can differ or be absent.
+- Fixed: the Enzyme runner chooses the newest installed plugin by version number. Before, version 9 won over version 22.
+- Fixed: the documentation-debt baseline refuses a folder without the measured scopes and an interpreter without Ruff.
+  Before, both counted as zero findings.
 - Fixed: the local job service handles a stop signal from the moment it prints its address. Before, a signal sent right
   after that line ended it without closing its journal. Ctrl+C now lets it finish the answer it is sending, as SIGTERM
   did; before, it could cut the answer off and print a traceback.
+- Fixed: the probes of the error-mitigation and open-system products refuse expectation values, rates and times that are
+  not finite before they start a child process. Before, the child failed on them and the message held its whole
+  traceback.
+- Changed: a failed probe names its cause in one line, and a probe whose child leaves out a result names the missing
+  field and its type.
+- Added: `scripts/export_s3_hardware_dossiers.py` and the hardware result-pack evidence program take `--repo-root`, so
+  they can work on another checkout of the repository.
+- Fixed: `scpn-bench` says why Git could not compare the regenerated artefacts, and names changed files that are not
+  ASCII as they are written on disk.
 - Changed: `capture_provenance()["git"]["dirty"]` is `None` when the state of the checkout is unknown. Before, it was
   `True`.
 - Fixed: benchmark records of an interactive session name `python` as their command. Before, the command was empty and
   the validation of the timing rows refused it.
 - Changed: `dependency_versions` of the decisive-run harness accepts the distribution names to look up.
+- Fixed: the provenance of the tier benchmarks records the installed version of the Rust engine. Before, it said only
+  `installed`. A version that cannot be read is `unknown`, and a process without a free file handle still gets a record.
+- Added: `capture_provenance` of `oscillatools` takes the measured source file and the processor description to read.
+- Added: `run_enzyme_toolchain_execution_evidence` takes the C functions to differentiate (`EnzymeKernel`), and
+  `run_transform_algebra_audit` the adapter that maps the quantum gradient.
+- Added: public entries for steps that callers could not reach: `TransformAlgebraCase.from_comparison`,
+  `ProgramADReplayResult.from_engine_json` and `run_solver_process` for one external Kuramoto solver.
 - Fixed: the framework overlay installs the newest PyTorch release on which the dynamic compile audits were qualified,
   now 2.15. Before, it took the newest release on the index, and the audits refused PyTorch 2.16.
 - Fixed: the overlay manifest records the version of each framework from its own distribution. Before, a companion such
@@ -43,6 +67,13 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   workflows, with its release named beside it.
 - Tests: 54 test files run repository scripts and modules in processes of their own instead of executing them inside
   the test process, 38 of them with a replaced `sys.argv`. CONTRIBUTING asks for real inputs in place of stand-ins.
+- Tests: more test files start real programs in place of a replaced `subprocess.run`, `shutil.which` or `sys.argv`: the
+  Enzyme toolchain, Git, Ruff, mypy, Cargo, bubblewrap and the competitor packages. A test that needs a tool the machine
+  does not have is skipped and names that tool.
+- Tests: the replay artefact is checked against the compiled engine, in an environment without it and with a damaged
+  installation of it. The container memory check runs in a real limited control group.
+- Tests: fifteen test files reach the code through its public entries instead of private helpers, among them the bench
+  command, the tier benchmarks, the Enzyme evidence, the transform-algebra audit and the job service.
 - Coverage: the focused lanes that start such processes record them through `tools/child_process.coveragerc`. Their
   thresholds stay at exactly 100 % of statements and branches.
 - Preflight: the local resource-budget and whole-program-frontend lanes combine the coverage database they wrote.

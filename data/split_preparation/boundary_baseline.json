@@ -1815,7 +1815,7 @@
       "source": "src/scpn_quantum_control/benchmarks/differentiable_external_comparison.py",
       "scope": "_installed_version",
       "call_sha256": "c0b0fcd67f7efc2c869b33547a90f3ea5fda2fc2d433c74d32ddb46e72abca69",
-      "source_sha256": "a68d5f389d35aeb3d4d0e2cd1e5cdfe12c2d635325c719d2bcdaf16a70acbf94",
+      "source_sha256": "8e40efca8a48faee5d4d5334bd2a1a5672afed7a7aee7b9f5639ca526ed4a85b",
       "role": "external",
       "reason": "The sole caller obtains dependency names from the literal packages_by_backend table; fallback imports external toolchain and framework modules.",
       "count": 1
@@ -1824,9 +1824,9 @@
       "source": "src/scpn_quantum_control/benchmarks/kuramoto_external_competitors.py",
       "scope": "_python_module_present",
       "call_sha256": "86983db37d336fc0e0c74bf747bf48b7fa06f674cbecfd6bbb1ec96df5435a87",
-      "source_sha256": "199cb2e62a7c727a71069f2b38340fb53023b8c09981158e592da8a63cdaba23",
+      "source_sha256": "6dbf701d2ce7de8119d2d8d5d74f39b5084a15586540ab8452e32a69a77d96ce",
       "role": "external",
-      "reason": "The probe callers pass the literal external names jitcdde and scipy.",
+      "reason": "The one caller passes the literal external name jitcdde.",
       "count": 1
     },
     {

@@ -10,13 +10,13 @@
 from __future__ import annotations
 
 import argparse
-import os
-import shutil
-import subprocess  # nosec B404
+import subprocess
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+
+from ._child_process import find_executable
 
 
 @dataclass(frozen=True)
@@ -671,12 +671,13 @@ def _selected_harnesses(
     group: str,
     *,
     include_gpu: bool,
-    include_scaling: bool = False,
-    include_readout: bool = False,
+    include_scaling: bool,
+    include_readout: bool,
+    registry: Sequence[Harness],
 ) -> list[Harness]:
     wanted_groups = {"methods", "fim"} if group == "all" else {group}
     selected: list[Harness] = []
-    for harness in HARNESS_REGISTRY:
+    for harness in registry:
         if not harness.groups.intersection(wanted_groups):
             continue
         if harness.optional_flag == "gpu" and not include_gpu:
@@ -689,18 +690,6 @@ def _selected_harnesses(
     return selected
 
 
-def _resolve_executable(command: str) -> str | None:
-    """Resolve a command name or absolute path to an executable file."""
-    command_path = Path(command)
-    located = command if command_path.is_absolute() else shutil.which(command)
-    if located is None:
-        return None
-    admitted = Path(located)
-    if not admitted.is_file() or not os.access(admitted, os.X_OK):
-        return None
-    return str(admitted)
-
-
 def _run_admitted_process(
     command: _Command,
     *,
@@ -708,11 +697,11 @@ def _run_admitted_process(
     capture_output: bool = False,
 ) -> subprocess.CompletedProcess[str]:
     """Run a fixed command after executable admission."""
-    executable = _resolve_executable(command[0])
+    executable = find_executable(command[0])
     if executable is None:
         return subprocess.CompletedProcess(command, 127, stdout="", stderr="executable not found")
     admitted = (executable, *command[1:])
-    return subprocess.run(  # nosec B603
+    return subprocess.run(
         admitted,
         cwd=cwd,
         check=False,
@@ -722,19 +711,19 @@ def _run_admitted_process(
     )
 
 
-def _run_harness(harness: Harness) -> int:
+def _run_harness(harness: Harness, repository: Path) -> int:
     try:
-        script_path = _validated_harness_script(harness)
+        script_path = _validated_harness_script(harness, repository)
     except FileNotFoundError as exc:
         print(f"[scpn-bench] missing harness script: {exc}", file=sys.stderr)
         return 2
     command = (PYTHON, str(script_path))
     print(f"[scpn-bench] run {harness.label}: {' '.join(command)}", flush=True)
-    completed = _run_admitted_process(command, cwd=REPO_ROOT)
+    completed = _run_admitted_process(command, cwd=repository)
     return completed.returncode
 
 
-def _validated_harness_script(harness: Harness) -> Path:
+def _validated_harness_script(harness: Harness, repository: Path) -> Path:
     """Return the validated repository-local script path for a harness."""
     if harness.policy.classification != "trusted_offline_executable":
         raise PermissionError(f"harness {harness.label!r} is not executable by scpn-bench")
@@ -746,53 +735,78 @@ def _validated_harness_script(harness: Harness) -> Path:
         raise PermissionError(f"harness {harness.label!r} allows hardware submission")
     if not harness.policy.subprocess_allowed:
         raise PermissionError(f"harness {harness.label!r} disallows subprocess execution")
-    script_path = (REPO_ROOT / harness.script).resolve()
-    if not script_path.is_relative_to(REPO_ROOT):
+    root = repository.resolve()
+    script_path = (root / harness.script).resolve()
+    if not script_path.is_relative_to(root):
         raise ValueError(f"harness script must stay inside repository: {harness.script}")
     if not script_path.exists():
         raise FileNotFoundError(f"harness script does not exist: {harness.script}")
-    for root in harness.policy.allowed_write_roots:
-        root_path = (REPO_ROOT / root).resolve()
-        if not root_path.is_relative_to(REPO_ROOT):
-            raise ValueError(f"allowed write root must stay inside repository: {root}")
+    for write_root in harness.policy.allowed_write_roots:
+        if not (root / write_root).resolve().is_relative_to(root):
+            raise ValueError(f"allowed write root must stay inside repository: {write_root}")
     return script_path
 
 
-def _validate_harness_policy(harness: Harness) -> None:
-    """Fail closed before launching a fixed benchmark harness."""
-    _validated_harness_script(harness)
-
-
-def _print_diff_summary() -> int:
-    command = ("git", "diff", "--stat", "--", *ARTEFACT_PATHS)
-    completed = _run_admitted_process(command, cwd=REPO_ROOT)
-    if completed.returncode != 0:
-        return completed.returncode
-    name_only = _run_admitted_process(
-        ("git", "diff", "--name-only", "--", *ARTEFACT_PATHS),
-        cwd=REPO_ROOT,
+def _print_diff_summary(repository: Path) -> int:
+    """Name the committed artefacts that differ in the working tree."""
+    names = _run_admitted_process(
+        ("git", "diff", "--name-only", "-z", "--", *ARTEFACT_PATHS),
+        cwd=repository,
         capture_output=True,
     )
-    if name_only.returncode != 0:
-        return name_only.returncode
-    changed = [line for line in name_only.stdout.splitlines() if line.strip()]
-    if changed:
-        print("[scpn-bench] regenerated artefacts differ from committed files:")
-        for path in changed:
-            print(f"  {path}")
-        return 2
-    print("[scpn-bench] regenerated artefacts match committed files.")
-    return 0
+    if names.returncode != 0:
+        print(f"[scpn-bench] artefacts not compared: {names.stderr.strip()}", file=sys.stderr)
+        return names.returncode
+    changed = [name for name in names.stdout.split("\0") if name]
+    if not changed:
+        print("[scpn-bench] regenerated artefacts match committed files.")
+        return 0
+    _run_admitted_process(("git", "diff", "--stat", "--", *ARTEFACT_PATHS), cwd=repository)
+    print("[scpn-bench] regenerated artefacts differ from committed files:")
+    for path in changed:
+        print(f"  {path}")
+    return 2
 
 
-def run(argv: Sequence[str] | None = None) -> int:
-    """Run selected benchmark harnesses and enforce committed artefact parity."""
+def run(
+    argv: Sequence[str] | None = None,
+    *,
+    registry: Sequence[Harness] = HARNESS_REGISTRY,
+    repository: Path = REPO_ROOT,
+) -> int:
+    """Run selected benchmark harnesses and enforce committed artefact parity.
+
+    Parameters
+    ----------
+    argv
+        Command-line arguments; those of the process unless given.
+    registry
+        Harnesses to select from.
+    repository
+        Checkout with the harness scripts and the committed artefacts.
+
+    Returns
+    -------
+    int
+        Zero when every harness passed and no artefact changed, one after a failed
+        harness, two for an empty selection or a changed artefact, or the status of
+        Git when it cannot compare the artefacts.
+
+    Raises
+    ------
+    PermissionError
+        If the policy of a selected harness does not allow an offline run.
+    ValueError
+        If a script or a folder it may write to lies outside ``repository``.
+
+    """
     ns = _parse_args(sys.argv[1:] if argv is None else argv)
     harnesses = _selected_harnesses(
         ns.group,
         include_gpu=ns.include_gpu,
         include_scaling=ns.include_scaling,
         include_readout=ns.include_readout,
+        registry=registry,
     )
     if not harnesses:
         print("[scpn-bench] no harnesses selected", file=sys.stderr)
@@ -807,7 +821,7 @@ def run(argv: Sequence[str] | None = None) -> int:
 
     failures: list[tuple[Harness, int]] = []
     for harness in harnesses:
-        returncode = _run_harness(harness)
+        returncode = _run_harness(harness, repository)
         if returncode != 0:
             failures.append((harness, returncode))
             print(
@@ -817,7 +831,7 @@ def run(argv: Sequence[str] | None = None) -> int:
             if not ns.keep_going:
                 break
 
-    diff_status = 0 if ns.no_diff else _print_diff_summary()
+    diff_status = 0 if ns.no_diff else _print_diff_summary(repository)
     if failures:
         print("[scpn-bench] failed harnesses:", file=sys.stderr)
         for harness, returncode in failures:

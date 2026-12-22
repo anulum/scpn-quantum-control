@@ -26,14 +26,15 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import subprocess
-import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final, Literal
 
 import numpy as np
 from numpy.typing import NDArray
+
+from ._catalogue import index_rows
+from ._child_process import run_probe_program
 
 QgtCapabilityKind = Literal[
     "pgbo_tensor",
@@ -466,22 +467,9 @@ _CAPABILITIES: Final[tuple[QgtCapabilityRow, ...]] = _build_capabilities()
 _BOUNDARIES: Final[tuple[QgtBoundaryRow, ...]] = _build_boundaries()
 
 
-def _capability_map() -> dict[str, QgtCapabilityRow]:
-    """Return capability_id → row map; refuse blanks/duplicates."""
-    mapping: dict[str, QgtCapabilityRow] = {}
-    for row in _CAPABILITIES:
-        key = row.capability_id.strip()
-        if not key:
-            raise RuntimeError("QGT capability catalogue contains blank capability_id")
-        if key in mapping:
-            raise RuntimeError(f"duplicate capability_id in catalogue: {key!r}")
-        mapping[key] = row
-    if not mapping:
-        raise RuntimeError("QGT capability catalogue must be non-empty")
-    return mapping
-
-
-_CAPABILITY_BY_ID: Final[Mapping[str, QgtCapabilityRow]] = _capability_map()
+_CAPABILITY_BY_ID: Final[Mapping[str, QgtCapabilityRow]] = index_rows(
+    _CAPABILITIES, "capability_id", catalogue="QGT capability catalogue"
+)
 
 
 def list_qgt_capability_ids() -> tuple[str, ...]:
@@ -594,13 +582,13 @@ def _digest_payload(payload: Mapping[str, object]) -> str:
 
 
 def _demo_coupling_system(
-    n_oscillators: int = 2,
+    n_oscillators: int,
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """Return a small deterministic coupling system for demos."""
     if n_oscillators < 2:
         raise ValueError("n_oscillators must be at least 2")
     if n_oscillators > MAX_OSCILLATORS:
-        raise ValueError(f"n_oscillators must be <= {MAX_OSCILLATORS}")
+        raise ValueError(f"n_oscillators={n_oscillators} exceeds product cap {MAX_OSCILLATORS}")
     if n_oscillators == 2:
         coupling = np.array([[0.0, 0.3], [0.3, 0.0]], dtype=np.float64)
         omega = np.array([1.0, -1.0], dtype=np.float64)
@@ -619,13 +607,9 @@ def _run_ambient_pgbo_json(
     epsilon: float,
 ) -> dict[str, Any]:
     """Run ambient compute_pgbo_tensor in a clean subprocess (pytest-cov safe)."""
-    if n_oscillators == 2:
-        k_lit = "[[0.0, 0.3], [0.3, 0.0]]"
-        o_lit = "[1.0, -1.0]"
-    else:
-        coupling, omega = _demo_coupling_system(n_oscillators)
-        k_lit = json.dumps(coupling.tolist())
-        o_lit = json.dumps(omega.tolist())
+    coupling, omega = _demo_coupling_system(n_oscillators)
+    k_lit = json.dumps(coupling.tolist())
+    o_lit = json.dumps(omega.tolist())
     script = f"""
 import json
 import numpy as np
@@ -640,32 +624,21 @@ out = {{
     "total_curvature": float(r.total_curvature),
     "parameter_labels": [str(x) for x in r.parameter_labels],
     "metric_frobenius": float(np.linalg.norm(metric, ord="fro")),
-    "metric_shape": list(metric.shape),
-    "metric_finite": bool(np.all(np.isfinite(metric))),
 }}
 print(json.dumps(out))
 """
-    try:
-        completed = subprocess.run(
-            [sys.executable, "-c", script],
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=120,
-        )
-    except subprocess.CalledProcessError as exc:
-        err = (exc.stderr or exc.stdout or str(exc)).strip()
-        raise ValueError(f"ambient PGBO subprocess failed: {err}") from exc
-    except subprocess.TimeoutExpired as exc:
-        raise ValueError("ambient PGBO subprocess timed out") from exc
-    line = completed.stdout.strip().splitlines()[-1] if completed.stdout.strip() else ""
-    try:
-        payload = json.loads(line)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"ambient PGBO subprocess returned non-JSON: {line!r}") from exc
-    if not isinstance(payload, dict):
-        raise ValueError("ambient PGBO subprocess payload must be an object")
-    return payload
+    return run_probe_program(
+        "PGBO",
+        script,
+        timeout=120,
+        fields={
+            "n_parameters": int,
+            "metric_determinant": float,
+            "total_curvature": float,
+            "parameter_labels": list,
+            "metric_frobenius": float,
+        },
+    )
 
 
 def materialise_pgbo_tensor_probe(
@@ -694,36 +667,14 @@ def materialise_pgbo_tensor_probe(
         raise ValueError(
             f"materialise_pgbo_tensor_probe requires tensor-family capability, got {row.kind!r}"
         )
-    if n_oscillators > MAX_OSCILLATORS:
-        raise ValueError(f"n_oscillators={n_oscillators} exceeds product cap {MAX_OSCILLATORS}")
     if not math.isfinite(epsilon) or epsilon <= 0.0:
         raise ValueError("epsilon must be finite and positive")
     raw = _run_ambient_pgbo_json(n_oscillators=n_oscillators, epsilon=epsilon)
-    try:
-        n_parameters = int(raw["n_parameters"])
-        metric_determinant = float(raw["metric_determinant"])
-        total_curvature = float(raw["total_curvature"])
-        labels_raw = raw["parameter_labels"]
-        frobenius = float(raw["metric_frobenius"])
-        metric_finite = bool(raw["metric_finite"])
-        shape = raw["metric_shape"]
-    except (KeyError, TypeError, ValueError) as exc:
-        raise ValueError(f"ambient PGBO payload missing fields: {raw!r}") from exc
-    if n_parameters < 1:
-        raise ValueError("ambient PGBO result must have positive n_parameters")
-    if not isinstance(labels_raw, list) or len(labels_raw) != n_parameters:
-        raise ValueError("ambient parameter_labels must match n_parameters")
-    if not metric_finite:
-        raise ValueError("ambient metric_tensor must be finite")
-    if not isinstance(shape, list) or len(shape) != 2 or shape[0] != shape[1]:
-        raise ValueError("ambient metric_tensor must be square")
-    if not math.isfinite(metric_determinant):
-        raise ValueError("metric_determinant must be finite")
-    if not math.isfinite(total_curvature) or total_curvature < 0.0:
-        raise ValueError("total_curvature must be finite and non-negative")
-    if not math.isfinite(frobenius) or frobenius < 0.0:
-        raise ValueError("metric_frobenius must be finite and non-negative")
-    labels = tuple(str(item) for item in labels_raw)
+    n_parameters = int(raw["n_parameters"])
+    metric_determinant = float(raw["metric_determinant"])
+    total_curvature = float(raw["total_curvature"])
+    frobenius = float(raw["metric_frobenius"])
+    labels = tuple(str(item) for item in raw["parameter_labels"])
     digest = _digest_payload(
         {
             "schema": "pgbo_qgt_tensor_probe.v1",

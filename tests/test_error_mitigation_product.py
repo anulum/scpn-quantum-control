@@ -9,12 +9,12 @@
 
 from __future__ import annotations
 
-import builtins
 import subprocess
-from types import ModuleType
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _reduced_environment import python_without, repository_environment
 
 import scpn_quantum_control.error_mitigation_product as mit_product
 from scpn_quantum_control.error_mitigation_product import (
@@ -783,251 +783,73 @@ def test_integrity_rejects_boundary_count_mismatch() -> None:
         assert_error_mitigation_product_integrity(count_b)
 
 
-def test_zne_probe_rejects_missing_ambient_fields(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Reject incomplete ambient ZNE results."""
-
-    def _bad_zne(*_a: object, **_k: object) -> dict[str, object]:
-        return {"not": "enough"}
-
-    monkeypatch.setattr(mit_product, "_run_ambient_mitigation_json", _bad_zne)
-    with pytest.raises(ValueError, match="missing fields"):
-        materialise_zne_probe("zne_richardson")
+@pytest.mark.parametrize("mitigator_id", ["zne_richardson", "zne_uncertainty"])
+def test_zne_probe_refuses_an_overflowing_fit(mitigator_id: str) -> None:
+    """Expectation values at the end of the float range give no finite estimate."""
+    with pytest.raises(ValueError, match="must be finite"):
+        materialise_zne_probe(mitigator_id, expectation_values=(1e308, -1e308, 1e308))
 
 
-def test_zne_probe_rejects_non_finite_ambient_result(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Reject non-finite ambient ZNE estimates."""
-
-    def _nan_zne(*_a: object, **_k: object) -> dict[str, object]:
-        return {
-            "zero_noise_estimate": float("nan"),
-            "fit_residual": 0.0,
-            "order": 1,
-            "n_points": 3,
-        }
-
-    monkeypatch.setattr(mit_product, "_run_ambient_mitigation_json", _nan_zne)
-    with pytest.raises(ValueError, match="finite"):
-        materialise_zne_probe("zne_richardson")
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_zne_probe_refuses_non_finite_expectations(value: float) -> None:
+    """A value that is no finite number is refused before the probe starts."""
+    with pytest.raises(ValueError, match="^expectation_values must be finite$"):
+        materialise_zne_probe(expectation_values=(value, 0.7, 0.5))
 
 
-def test_zne_probe_rejects_negative_ambient_residual(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Reject negative ambient ZNE residuals."""
-
-    def _neg_res(*_a: object, **_k: object) -> dict[str, object]:
-        return {
-            "zero_noise_estimate": 1.0,
-            "fit_residual": -0.1,
-            "order": 1,
-            "n_points": 3,
-        }
-
-    monkeypatch.setattr(mit_product, "_run_ambient_mitigation_json", _neg_res)
-    with pytest.raises(ValueError, match="non-negative"):
-        materialise_zne_probe("zne_richardson")
+def test_zne_probe_reports_why_the_extrapolation_refused() -> None:
+    """Too few points for the order: the message carries the reason and no traceback."""
+    with pytest.raises(ValueError, match="failed: ValueError: Need >= 2 data points for order-1"):
+        materialise_zne_probe(noise_scales=(1,), expectation_values=(0.5,), order=1)
 
 
-def test_zne_probe_rejects_insufficient_ambient_points(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Reject insufficient ambient ZNE points."""
-
-    def _few_pts(*_a: object, **_k: object) -> dict[str, object]:
-        return {
-            "zero_noise_estimate": 1.0,
-            "fit_residual": 0.0,
-            "order": 1,
-            "n_points": 1,
-        }
-
-    monkeypatch.setattr(mit_product, "_run_ambient_mitigation_json", _few_pts)
-    with pytest.raises(ValueError, match="n_points"):
-        materialise_zne_probe("zne_richardson")
-
-
-def test_readout_probe_rejects_missing_ambient_fields(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Reject incomplete ambient readout results."""
-
-    def _bad_ro(*_a: object, **_k: object) -> dict[str, object]:
-        return {"n_qubits": 1}
-
-    monkeypatch.setattr(mit_product, "_run_ambient_mitigation_json", _bad_ro)
-    with pytest.raises(ValueError, match="missing fields"):
-        materialise_readout_probe()
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        (None, "must be a non-empty string"),
+        ("", "must be a non-empty string"),
+        ("  ", "must be a non-empty string"),
+        ("validated on real hardware", "does not state what is not claimed"),
+    ],
+)
+def test_a_stored_registry_states_its_limits(text: str | None, message: str) -> None:
+    """A registry whose Studio boundary is missing, blank or only promotional is refused."""
+    stored = {
+        **build_error_mitigation_product_registry(),
+        "studio_mitigate_claim_boundary": text,
+    }
+    with pytest.raises(ValueError, match=f"^studio_mitigate_claim_boundary {message}$"):
+        assert_error_mitigation_product_integrity(stored)
 
 
-def test_readout_probe_rejects_non_finite_ambient_sum(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Reject non-finite ambient readout sums."""
-
-    def _nan_ro(*_a: object, **_k: object) -> dict[str, object]:
-        return {
-            "n_qubits": 1,
-            "n_basis": 2,
-            "mitigated_probability_sum": float("nan"),
-        }
-
-    monkeypatch.setattr(mit_product, "_run_ambient_mitigation_json", _nan_ro)
-    with pytest.raises(ValueError, match="finite"):
-        materialise_readout_probe()
-
-
-def test_studio_mitigate_claim_boundary_rejects_blank(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Reject a blank ambient Studio mitigation boundary."""
-    monkeypatch.setattr(mit_product, "_studio_mitigate_claim_boundary_text", lambda: "")
-    with pytest.raises(ValueError, match="non-empty"):
-        studio_mitigate_claim_boundary()
-
-
-def test_studio_mitigate_claim_boundary_rejects_missing_honesty(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Require honesty language in the Studio boundary."""
-    monkeypatch.setattr(
-        mit_product,
-        "_studio_mitigate_claim_boundary_text",
-        lambda: "promotional claim without honesty",
+def test_the_studio_boundary_is_available_without_the_studio_platform(tmp_path: Path) -> None:
+    """In an environment without the platform the boundary has the same text."""
+    done = subprocess.run(
+        [
+            python_without(tmp_path / "environment", "scpn-studio-platform"),
+            "-c",
+            "import importlib.util\n"
+            "from scpn_quantum_control.error_mitigation_product import (\n"
+            "    studio_mitigate_claim_boundary,\n"
+            ")\n"
+            "print(importlib.util.find_spec('scpn_studio_platform'))\n"
+            "print(studio_mitigate_claim_boundary(), end='')\n",
+        ],
+        capture_output=True,
+        check=True,
+        env=repository_environment(),
+        text=True,
+        timeout=300,
     )
-    with pytest.raises(ValueError, match="honesty"):
-        studio_mitigate_claim_boundary()
+    assert done.stdout == f"None\n{studio_mitigate_claim_boundary()}"
 
 
-def test_studio_boundary_loader_uses_importable_ambient_constant(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Use the ambient Studio constant when its module is importable."""
-    ambient = ModuleType("scpn_quantum_control.studio.executive_mitigate")
-    boundary = "measured expectation extrapolation; does not run circuits"
-    ambient.__dict__["MITIGATE_CLAIM_BOUNDARY"] = boundary
+def test_the_studio_boundary_is_that_of_the_studio_where_it_is_installed() -> None:
+    """With the platform the text comes from the Studio; the test above compares the copy."""
+    pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
+    from scpn_quantum_control.studio.executive_mitigate import MITIGATE_CLAIM_BOUNDARY as ambient
 
-    def import_ambient(name: str, *_args: object, **_kwargs: object) -> ModuleType:
-        assert name.endswith("studio.executive_mitigate")
-        return ambient
-
-    monkeypatch.setattr(builtins, "__import__", import_ambient)
-    assert mit_product._studio_mitigate_claim_boundary_text() == boundary
-
-
-def test_studio_boundary_loader_uses_mirror_when_import_fails(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Use the local honesty mirror when Studio cannot import."""
-
-    def reject_import(name: str, *_args: object, **_kwargs: object) -> ModuleType:
-        assert name.endswith("studio.executive_mitigate")
-        raise ImportError("Studio unavailable")
-
-    monkeypatch.setattr(builtins, "__import__", reject_import)
-    assert (
-        mit_product._studio_mitigate_claim_boundary_text()
-        == mit_product._STUDIO_MITIGATE_CLAIM_BOUNDARY_MIRROR
-    )
-
-
-def test_studio_boundary_loader_rejects_blank_ambient_constant(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Reject a blank constant from an importable Studio module."""
-    ambient = ModuleType("scpn_quantum_control.studio.executive_mitigate")
-    ambient.__dict__["MITIGATE_CLAIM_BOUNDARY"] = "  "
-
-    def import_ambient(name: str, *_args: object, **_kwargs: object) -> ModuleType:
-        assert name.endswith("studio.executive_mitigate")
-        return ambient
-
-    monkeypatch.setattr(builtins, "__import__", import_ambient)
-    with pytest.raises(ValueError, match="must be non-empty"):
-        mit_product._studio_mitigate_claim_boundary_text()
-
-
-def test_studio_mitigate_claim_boundary_mirror_matches_ambient_when_importable() -> None:
-    """When Studio package loads, ambient constant and product mirror stay lockstep."""
-    try:
-        from scpn_quantum_control.studio.executive_mitigate import (
-            MITIGATE_CLAIM_BOUNDARY as ambient,
-        )
-    except ImportError:
-        pytest.skip("scpn_studio_platform / Studio package not installed on this matrix cell")
-    assert ambient == mit_product._STUDIO_MITIGATE_CLAIM_BOUNDARY_MIRROR
     assert studio_mitigate_claim_boundary() == ambient
-
-
-def test_taxonomy_map_rejects_blank_mitigator_id(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Catalogue map fails closed when a row carries a blank id after construction."""
-    blank = _valid_taxonomy_row()
-    object.__setattr__(blank, "mitigator_id", "  ")
-    monkeypatch.setattr(mit_product, "_TAXONOMY", (blank,))
-    with pytest.raises(RuntimeError, match="blank mitigator_id"):
-        mit_product._taxonomy_map()
-
-
-def test_taxonomy_map_rejects_duplicate_mitigator_id(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Reject duplicate IDs while building the taxonomy map."""
-    row = get_mitigator("zne_richardson")
-    monkeypatch.setattr(mit_product, "_TAXONOMY", (row, row))
-    with pytest.raises(RuntimeError, match="duplicate mitigator_id"):
-        mit_product._taxonomy_map()
-
-
-def test_taxonomy_map_rejects_empty_catalogue(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Reject an empty taxonomy map source."""
-    monkeypatch.setattr(mit_product, "_TAXONOMY", ())
-    with pytest.raises(RuntimeError, match="non-empty"):
-        mit_product._taxonomy_map()
-
-
-def test_ambient_subprocess_called_process_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    """CalledProcessError from ambient mitigation subprocess is fail-closed."""
-
-    def boom(*_a: object, **_k: object) -> object:
-        raise subprocess.CalledProcessError(1, "x", stderr="mitigation boom")
-
-    monkeypatch.setattr(
-        "scpn_quantum_control.error_mitigation_product.subprocess.run",
-        boom,
-    )
-    with pytest.raises(ValueError, match="ambient mitigation subprocess failed"):
-        materialise_zne_probe("zne_richardson")
-
-
-def test_ambient_subprocess_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
-    """TimeoutExpired from ambient mitigation subprocess is fail-closed."""
-
-    def timeout(*_a: object, **_k: object) -> object:
-        raise subprocess.TimeoutExpired(cmd="x", timeout=1)
-
-    monkeypatch.setattr(
-        "scpn_quantum_control.error_mitigation_product.subprocess.run",
-        timeout,
-    )
-    with pytest.raises(ValueError, match="timed out"):
-        materialise_zne_probe("zne_richardson")
-
-
-def test_ambient_subprocess_non_json(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Non-JSON stdout from ambient mitigation subprocess is fail-closed."""
-
-    class _Out:
-        stdout = "not-json\n"
-
-    monkeypatch.setattr(
-        "scpn_quantum_control.error_mitigation_product.subprocess.run",
-        lambda *_a, **_k: _Out(),
-    )
-    with pytest.raises(ValueError, match="non-JSON"):
-        materialise_zne_probe("zne_richardson")
-
-
-def test_ambient_subprocess_non_object_json(monkeypatch: pytest.MonkeyPatch) -> None:
-    """JSON array (not object) payload from ambient mitigation is fail-closed."""
-
-    class _Out:
-        stdout = "[1, 2, 3]\n"
-
-    monkeypatch.setattr(
-        "scpn_quantum_control.error_mitigation_product.subprocess.run",
-        lambda *_a, **_k: _Out(),
-    )
-    with pytest.raises(ValueError, match="must be an object"):
-        materialise_zne_probe("zne_richardson")
 
 
 def test_module_exports_stable() -> None:

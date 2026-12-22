@@ -13,7 +13,7 @@ import argparse
 import dataclasses
 import re
 import shutil
-import subprocess  # nosec B404
+import subprocess
 import sys
 from collections.abc import Iterable
 from pathlib import Path
@@ -92,7 +92,7 @@ def repository_test_paths(root: Path) -> list[Path]:
     git = shutil.which("git")
     tracked: set[Path] = set()
     if git is not None:
-        listed = subprocess.run(  # nosec B603
+        listed = subprocess.run(
             [git, "-C", str(root), "ls-files", "-z", "--", "tests/*.py"],
             capture_output=True,
             check=False,
@@ -127,5 +127,5 @@ def main(argv: list[str] | None = None) -> int:
     return 1 if findings else 0
 
 
-if __name__ == "__main__":  # pragma: no cover
+if __name__ == "__main__":
     raise SystemExit(main(sys.argv[1:]))

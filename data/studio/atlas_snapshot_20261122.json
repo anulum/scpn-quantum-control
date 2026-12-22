@@ -6077,7 +6077,7 @@
           "as_of": "committed declarations carry no observation time",
           "validity_domain": "the input states no validity scope"
         },
-        "source_digest": "51350b3213c0c0c762775051d784f9a763cf8ca38939197c0050b88f92e90a19",
+        "source_digest": "a600a262b265cba55cb599c80b57a028a2bcbbd3d682c6c5ea384dbcbee66915",
         "source_ref": "src/scpn_quantum_control/compiler/mlir.py",
         "status": "current",
         "validity_domain": null
@@ -6591,7 +6591,7 @@
           "as_of": "committed declarations carry no observation time",
           "validity_domain": "the input states no validity scope"
         },
-        "source_digest": "a04486d8aabbc640aa71f455c1fc322f7f41b53ff7797326c469d69aa8dc47ea",
+        "source_digest": "a664cedd18b51d037550feaed4e3337dff955138201ac3230beceef9334a9ac4",
         "source_ref": "README.md",
         "status": "current",
         "validity_domain": null
@@ -7579,8 +7579,8 @@
       }
     ],
     "schema": "quantum_atlas_snapshot.v1",
-    "source_commit": "f6fc314da602396674dad772d763db927b5d0888",
+    "source_commit": "a938f3b0188720467ebc924aaf18a6ee8aa22445",
     "tombstones": []
   },
-  "snapshot_digest": "38362066ee11384bfcf40bf035851214f69e1c98273866a9705f19e6ba5952b3"
+  "snapshot_digest": "d872a2a78fe7cf09a7148b913bde28e252548d60868155bef4860db10e9ac72c"
 }

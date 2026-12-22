@@ -31,7 +31,7 @@ def _run(argv: list[str], env: dict[str, str], cwd: Path) -> bytes:
     return proc.stdout
 
 
-def _namespace(learn: Path, fold: Path, features: Path | None) -> list[str]:
+def _namespace(learn: Path, fold: Path, features: Path) -> list[str]:
     tool = shutil.which("bwrap")
     if tool is None or not sys.platform.startswith("linux"):
         raise ValueError("isolated Garnet replay requires Linux with bubblewrap")
@@ -69,8 +69,7 @@ def _namespace(learn: Path, fold: Path, features: Path | None) -> list[str]:
     for name in MODULES:
         args.extend(["--ro-bind", str(learn / name), "/app/scpn_qc_learn/" + name])
     args.extend(["--ro-bind", str(fold), "/input/fold.json"])
-    if features is not None:
-        args.extend(["--ro-bind", str(features), "/input/features.json"])
+    args.extend(["--ro-bind", str(features), "/input/features.json"])
     return [*args, str(Path(sys.executable).resolve()), "-S", "-P"]
 
 

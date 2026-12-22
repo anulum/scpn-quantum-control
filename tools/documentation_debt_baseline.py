@@ -134,7 +134,7 @@ def _tool_version(python: str, module: str) -> str:
         The version line, stripped.
 
     """
-    result = subprocess.run(  # noqa: S603 - fixed argv, no shell
+    result = subprocess.run(
         [python, "-m", module, "--version"],
         capture_output=True,
         text=True,
@@ -158,7 +158,7 @@ def _source_sha(root: Path) -> str:
 
     """
     try:
-        result = subprocess.run(  # noqa: S603 - fixed argv, no shell
+        result = subprocess.run(
             ["git", "-C", str(root), "rev-parse", "HEAD"],
             capture_output=True,
             text=True,
@@ -212,27 +212,33 @@ def measure_documentation_debt(
     Raises
     ------
     RuntimeError
-        If Ruff fails in a way that is not "findings were reported". Exit code
-        1 means findings exist, which is the expected outcome here; anything
-        else is a broken invocation and must not be recorded as a count.
+        If a scope folder is missing, which Ruff only warns about, or if Ruff
+        reports no result. Exit code 1 means findings exist, which is the
+        expected outcome here, but an interpreter without Ruff ends with it
+        too, so the absence of a report is a failure as well.
 
     """
     repository_root = Path.cwd() if root is None else root
+    missing = [
+        scope for scope in DOCUMENTATION_DEBT_SCOPES if not (repository_root / scope).is_dir()
+    ]
+    if missing:
+        raise RuntimeError(f"{repository_root} has no {', '.join(missing)}; nothing was measured")
     interpreter = python or sys.executable
     command = baseline_command(interpreter)
-    completed = subprocess.run(  # noqa: S603 - fixed argv, no shell
+    completed = subprocess.run(
         command,
         capture_output=True,
         text=True,
         cwd=repository_root,
         check=False,
     )
-    if completed.returncode not in (0, 1):
+    if completed.returncode not in (0, 1) or not completed.stdout:
         raise RuntimeError(
             f"ruff exited {completed.returncode}, which is not a findings result: "
-            f"{completed.stderr.strip()[:200]}"
+            f"{completed.stderr.strip()[-200:]}"
         )
-    findings: list[dict[str, Any]] = json.loads(completed.stdout or "[]")
+    findings: list[dict[str, Any]] = json.loads(completed.stdout)
     return DocumentationDebtBaseline(
         ruff_version=_tool_version(interpreter, "ruff"),
         python_version=f"Python {sys.version.split()[0]}",

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import os
 import shutil
-import subprocess  # nosec B404
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -68,7 +68,7 @@ class SourceCheckout:
         }
         environment["GIT_OPTIONAL_LOCKS"] = "0"
         try:
-            done = subprocess.run(  # nosec B603
+            done = subprocess.run(
                 [str(self.executable), "-C", str(self.folder), *arguments],
                 capture_output=True,
                 check=False,

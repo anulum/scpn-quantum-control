@@ -13,7 +13,7 @@ import argparse
 import json
 import re
 import shutil
-import subprocess  # nosec B404
+import subprocess
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -143,7 +143,7 @@ def _git_tracked_files(project_root: Path) -> tuple[Path, ...] | None:
     git = shutil.which("git")
     if git is None:
         return None
-    listed = subprocess.run(  # nosec B603
+    listed = subprocess.run(
         [git, "-C", str(project_root), "ls-files", "-z"],
         capture_output=True,
         check=False,
@@ -528,5 +528,5 @@ def main(argv: Sequence[str] | None = None) -> int:
     return 0
 
 
-if __name__ == "__main__":  # pragma: no cover
+if __name__ == "__main__":
     raise SystemExit(main())

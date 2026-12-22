@@ -11,10 +11,12 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import math
 import shutil
+from collections.abc import Sequence
 from fractions import Fraction
 from pathlib import Path
 from typing import Any
@@ -23,10 +25,12 @@ from scpn_quantum_control.hardware.job_dossier import HardwareJobDossier
 from scpn_quantum_control.hardware.pulse_feasibility import S3_PULSE_FAMILY, S3_READY_REASON
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-OUT_DIR = REPO_ROOT / "data" / "s3_pulse_ansatz_design"
+OUT_DIR = Path("data") / "s3_pulse_ansatz_design"
 DATE = "2026-05-06"
 ANSATZ_PATH = OUT_DIR / f"s3_ansatz_observable_validation_{DATE}.json"
 PULSE_PATH = OUT_DIR / f"s3_pulse_feasibility_summary_{DATE}.json"
+PREVIOUS = "previous.json"
+RECOVERY = "recovery-needed"
 
 
 def _sha256(path: Path) -> str:
@@ -291,7 +295,7 @@ def _ansatz_dossier(row: dict[str, Any]) -> HardwareJobDossier:
             "performance, quantum advantage, or backend-independent behaviour."
         ),
         reproducibility_package={
-            "ansatz_validation": str(ANSATZ_PATH.relative_to(REPO_ROOT)),
+            "ansatz_validation": ANSATZ_PATH.as_posix(),
             "dossier_script": "scripts/export_s3_hardware_dossiers.py",
             "bench_command": "scpn-bench s3-hardware-dossiers",
         },
@@ -306,8 +310,6 @@ def _ansatz_dossier(row: dict[str, Any]) -> HardwareJobDossier:
 def _pulse_dossier(targets: list[dict[str, Any]]) -> HardwareJobDossier:
     first = targets[0]
     schedule = first["schedule"]
-    if not isinstance(schedule, dict):
-        raise ValueError("pulse schedule summary must be a mapping")
     return HardwareJobDossier(
         job_id="s3_pulse_feasibility_followup",
         title="S3 pulse-schedule feasibility follow-up run",
@@ -372,7 +374,7 @@ def _pulse_dossier(targets: list[dict[str, Any]]) -> HardwareJobDossier:
             "or establish hardware performance."
         ),
         reproducibility_package={
-            "pulse_feasibility": str(PULSE_PATH.relative_to(REPO_ROOT)),
+            "pulse_feasibility": PULSE_PATH.as_posix(),
             "dossier_script": "scripts/export_s3_hardware_dossiers.py",
             "bench_command": "scpn-bench s3-hardware-dossiers",
         },
@@ -388,42 +390,57 @@ def _markdown(dossiers: list[HardwareJobDossier]) -> str:
     return "\n\n".join(dossier.to_markdown() for dossier in dossiers)
 
 
+def _restore_json(json_path: Path, staging: Path) -> None:
+    """Put the previous JSON report back, or remove a report that had no predecessor."""
+    previous = staging / PREVIOUS
+    try:
+        if previous.exists():
+            previous.replace(json_path)
+        else:
+            json_path.unlink()
+    except OSError as exc:
+        (staging / RECOVERY).touch()
+        raise OSError(f"Could not restore {json_path}; recovery files in {staging}") from exc
+
+
+def _remove_staging(staging: Path) -> None:
+    """Remove the staged files unless they are needed for a recovery by hand."""
+    if not (staging / RECOVERY).exists():
+        shutil.rmtree(staging)
+
+
 def _publish_reports(json_path: Path, md_path: Path, json_bytes: bytes, md_bytes: bytes) -> None:
     """Stage both outputs on the destination filesystem and roll back a failed second rename."""
     staging = json_path.parent / f".{json_path.stem}.pending"
     staging.mkdir()
-    keep_backup = False
     try:
         staged_json, staged_md = staging / json_path.name, staging / md_path.name
         staged_json.write_bytes(json_bytes)
         staged_md.write_bytes(md_bytes)
-        previous = staging / "previous.json"
         if json_path.exists():
-            shutil.copy2(json_path, previous)
+            shutil.copy2(json_path, staging / PREVIOUS)
         staged_json.replace(json_path)
         try:
             staged_md.replace(md_path)
         except OSError:
-            try:
-                if previous.exists():
-                    previous.replace(json_path)
-                else:
-                    json_path.unlink()
-            except OSError as exc:
-                keep_backup = True
-                raise OSError(
-                    f"Could not restore {json_path}; recovery files in {staging}"
-                ) from exc
+            _restore_json(json_path, staging)
             raise
     finally:
-        if not keep_backup:
-            shutil.rmtree(staging)
+        _remove_staging(staging)
 
 
-def main() -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     """Write the S3 hardware dossier artefacts."""
-    ansatz_summary = _load_json(ANSATZ_PATH)
-    pulse_summary = _load_json(PULSE_PATH)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--repo-root",
+        type=Path,
+        default=REPO_ROOT,
+        help="checkout that holds the retained inputs and receives the dossiers; by default this one",
+    )
+    repo_root = parser.parse_args(argv).repo_root
+    ansatz_summary = _load_json(repo_root / ANSATZ_PATH)
+    pulse_summary = _load_json(repo_root / PULSE_PATH)
     dossiers = [
         _ansatz_dossier(_best_ansatz_row(ansatz_summary)),
         _pulse_dossier(_ready_pulse_targets(pulse_summary)),
@@ -438,9 +455,8 @@ def main() -> int:
     }
     json_bytes = (json.dumps(summary, indent=2, allow_nan=False) + "\n").encode("utf-8")
     md_bytes = _markdown(dossiers).encode("utf-8")
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    json_path = OUT_DIR / f"s3_hardware_dossiers_{DATE}.json"
-    md_path = OUT_DIR / f"s3_hardware_dossiers_{DATE}.md"
+    json_path = repo_root / OUT_DIR / f"s3_hardware_dossiers_{DATE}.json"
+    md_path = json_path.with_suffix(".md")
     _publish_reports(json_path, md_path, json_bytes, md_bytes)
     print(f"wrote_json={json_path}")
     print(f"wrote_markdown={md_path}")

@@ -10,19 +10,16 @@
 
 from __future__ import annotations
 
-import os
-import shutil
-
 # Subprocess is used only for admitted local toolchain version probes.
-import subprocess  # nosec B404
+import subprocess
 from collections.abc import Callable, Sequence
-from os.path import realpath
 from pathlib import Path
 from typing import Any, TypeAlias
 
 import numpy as np
 from numpy.typing import NDArray
 
+from .._child_process import find_executable
 from .mlir_enzyme_evidence import (
     EnzymeMLIRBenchmarkAttachment,
     EnzymeMLIRCompilerADBreadthArtifact,
@@ -142,11 +139,7 @@ def _enzyme_mlir_toolchain_status(
     toolchain_probe: Callable[[str], str | None] | None,
     version_probe: Callable[[str], str | None] | None,
 ) -> EnzymeMLIRToolchainStatus:
-    executable = (
-        _resolve_toolchain_executable(command)
-        if toolchain_probe is None
-        else toolchain_probe(command)
-    )
+    executable = find_executable(command) if toolchain_probe is None else toolchain_probe(command)
     if executable is None:
         return EnzymeMLIRToolchainStatus(
             command=command,
@@ -186,25 +179,13 @@ def _enzyme_mlir_toolchain_status(
     )
 
 
-def _resolve_toolchain_executable(command: str) -> str | None:
-    """Return an absolute executable path for a PATH-discovered toolchain command."""
-    resolved = shutil.which(command)
-    if not resolved:
-        return None
-    return realpath(resolved)
-
-
 def _probe_toolchain_version(executable: str) -> str | None:
-    executable_path = Path(executable)
-    if not executable_path.is_absolute():
-        return None
-    executable_path = Path(realpath(executable_path))
-    if not executable_path.is_file() or not os.access(executable_path, os.X_OK):
+    if not Path(executable).is_absolute():
         return None
     for flag in ("--version", "-version"):
         try:
-            completed = subprocess.run(  # nosec B603
-                (str(executable_path), flag),
+            completed = subprocess.run(
+                (executable, flag),
                 check=False,
                 capture_output=True,
                 text=True,

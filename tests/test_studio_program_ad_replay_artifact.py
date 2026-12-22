@@ -13,18 +13,21 @@ import hashlib
 import importlib
 import json
 import os
+import shutil
 import struct
 import subprocess
 import sys
+from importlib.metadata import distribution
 from pathlib import Path
-from types import ModuleType
-from typing import Protocol, cast
+from typing import cast
 
 import pytest
+from _reduced_environment import python_without, repository_environment
 
 pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
 
-from scpn_quantum_control.studio import (  # noqa: E402
+from scpn_quantum_control._rust_accel import optional_rust_engine
+from scpn_quantum_control.studio import (
     program_ad_replay_artifact as artifact,
 )
 
@@ -33,89 +36,16 @@ COMMITTED_JSON = REPO_ROOT / artifact.DEFAULT_PROGRAM_AD_REPLAY_JSON_PATH
 _REQUIRE_NATIVE_ENGINE_ENV = "SCPN_PROGRAM_AD_REQUIRE_NATIVE"
 
 
-class _ProgramADReplayEngine(Protocol):
-    """Typed replay export shared by aggregate and native-required owners."""
-
-    def program_ad_effect_ir_interpret_value_and_gradient(
-        self,
-        ir: str,
-        inputs: list[float],
-    ) -> str:
-        """Replay one effect-IR program and return the engine JSON result."""
+needs_engine = pytest.mark.skipif(
+    optional_rust_engine() is None and os.environ.get(_REQUIRE_NATIVE_ENGINE_ENV) != "1",
+    reason="the compiled engine is not installed",
+)
 
 
-class _DeterministicReplayEngine(ModuleType):
-    """Aggregate-test engine with the native replay export's exact contract."""
-
-    def program_ad_effect_ir_interpret_value_and_gradient(
-        self,
-        ir: str,
-        inputs: list[float],
-    ) -> str:
-        """Return the frozen rational result or an unsupported verdict."""
-        assert inputs == [3.0, 5.0]
-        return _engine_payload(supported=ir == artifact._canonical_ir())
-
-
-def _native_engine_or_none() -> ModuleType | None:
-    """Return the native engine, failing hard when CI requires it."""
-    required = os.environ.get(_REQUIRE_NATIVE_ENGINE_ENV) == "1"
-    try:
-        engine = importlib.import_module("scpn_quantum_engine")
-    except ModuleNotFoundError as exc:
-        if exc.name != "scpn_quantum_engine" or required:
-            raise
-        return None
-    export = getattr(engine, "program_ad_effect_ir_interpret_value_and_gradient", None)
-    if not callable(export):
-        if required:
-            raise RuntimeError("native engine lacks the Program-AD replay export")
-        return None
-    return engine
-
-
-@pytest.fixture(autouse=True)
-def _install_dependency_aware_engine(
-    monkeypatch: pytest.MonkeyPatch,
-    request: pytest.FixtureRequest,
-) -> None:
-    """Use a deterministic seam only when the native replay is unavailable."""
-    selection_owners = ("_selected_engine", "_subprocess_engine_path")
-    if any(owner in request.fixturenames for owner in selection_owners):
-        return
-    if _native_engine_or_none() is None:
-        monkeypatch.setitem(
-            sys.modules,
-            "scpn_quantum_engine",
-            _DeterministicReplayEngine("scpn_quantum_engine"),
-        )
-
-
-@pytest.fixture
-def _selected_engine() -> ModuleType:
-    """Return the required native engine or the aggregate contract seam."""
-    engine = _native_engine_or_none()
-    return engine or _DeterministicReplayEngine("scpn_quantum_engine")
-
-
-@pytest.fixture
-def _subprocess_engine_path(tmp_path: Path) -> Path | None:
-    """Return an aggregate-only module path for the real CLI subprocess."""
-    if _native_engine_or_none() is not None:
-        return None
-    seam_root = tmp_path / "program-ad-engine-seam"
-    seam_root.mkdir()
-    source = (
-        "def program_ad_effect_ir_interpret_value_and_gradient(\n"
-        "    ir: str, inputs: list[float]\n"
-        ") -> str:\n"
-        '    """Replay the frozen aggregate-test rational program."""\n'
-        f"    if ir != {artifact._canonical_ir()!r} or inputs != [3.0, 5.0]:\n"
-        '        raise ValueError("unsupported aggregate replay input")\n'
-        f"    return {_engine_payload()!r}\n"
-    )
-    (seam_root / "scpn_quantum_engine.py").write_text(source, encoding="utf-8")
-    return seam_root
+@pytest.fixture(scope="module")
+def python_without_engine(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Return the interpreter of an environment in which the engine is not installed."""
+    return python_without(tmp_path_factory.mktemp("no-engine") / "env", "scpn-quantum-engine")
 
 
 def _committed_payload() -> dict[str, object]:
@@ -144,6 +74,7 @@ def _engine_payload(**overrides: object) -> str:
     return json.dumps(payload)
 
 
+@needs_engine
 def test_build_carries_the_expected_value_gradient_and_digest() -> None:
     """The canonical replay carries exact engine values and an input digest."""
     payload = artifact.build_program_ad_replay_artifact()
@@ -158,6 +89,7 @@ def test_build_carries_the_expected_value_gradient_and_digest() -> None:
     assert payload["input_sha256"] == f"sha256:{hashlib.sha256(input_bytes).hexdigest()}"
 
 
+@needs_engine
 def test_build_is_deterministic() -> None:
     """Two engine-backed builds of the rational unit are byte-identical."""
     assert artifact.build_program_ad_replay_artifact() == (
@@ -165,6 +97,7 @@ def test_build_is_deterministic() -> None:
     )
 
 
+@needs_engine
 def test_input_hex_encodes_the_program_and_inputs() -> None:
     """The packed input carries length-prefixed IR and finite f64 bindings."""
     payload = artifact.build_program_ad_replay_artifact()
@@ -188,42 +121,40 @@ def test_committed_artifact_is_current() -> None:
     assert artifact.validate_program_ad_replay_artifact(_committed_payload())
 
 
-def test_inspection_uses_exact_rational_fallback_without_native_engine(
-    monkeypatch: pytest.MonkeyPatch,
+def test_without_the_engine_the_analytic_result_is_the_reference(
+    python_without_engine: Path, tmp_path: Path
 ) -> None:
-    """Aggregate validation remains exact when the native extension is absent."""
+    """Where the engine is absent the committed file passes and a changed value does not."""
+    current = _run_replay_module("--check", python=python_without_engine)
+    assert (current.returncode, current.stderr) == (0, "")
+    assert "current" in current.stdout
 
-    def _missing_native_engine(ir: str) -> artifact._EngineReplayResult:
-        del ir
-        raise ModuleNotFoundError(
-            "scpn_quantum_engine native extension is not built",
-            name="scpn_quantum_engine",
-        )
-
-    monkeypatch.setattr(artifact, "_engine_value_and_gradient", _missing_native_engine)
-    validation = artifact.inspect_program_ad_replay_artifact(_committed_payload())
-    assert validation.passed
-    assert validation.errors == ()
-
-    tampered = _committed_payload()
-    _object_field(tampered, "expected")["value"] = 20.0
-    rejected = artifact.inspect_program_ad_replay_artifact(tampered)
-    assert not rejected.passed
-    assert rejected.errors == ("field 'expected' does not match the regenerated artefact",)
+    payload = _committed_payload()
+    _object_field(payload, "expected")["value"] = 20.0
+    tampered = tmp_path / "tampered.json"
+    tampered.write_text(json.dumps(payload), encoding="utf-8")
+    rejected = _run_replay_module(
+        "--check", "--json-path", str(tampered), python=python_without_engine
+    )
+    assert rejected.returncode == 1
+    assert rejected.stderr == (
+        "program-AD replay artefact drift: "
+        "field 'expected' does not match the regenerated artefact\n"
+    )
 
 
-def test_inspection_does_not_hide_unrelated_import_failures(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Only absence of the exact native extension activates the fallback."""
-
-    def _missing_other_dependency(ir: str) -> artifact._EngineReplayResult:
-        del ir
-        raise ModuleNotFoundError("missing transitive dependency", name="other_dependency")
-
-    monkeypatch.setattr(artifact, "_engine_value_and_gradient", _missing_other_dependency)
-    with pytest.raises(ModuleNotFoundError, match="missing transitive dependency"):
-        artifact.inspect_program_ad_replay_artifact(_committed_payload())
+@needs_engine
+def test_a_damaged_engine_installation_is_not_taken_for_an_absent_engine(tmp_path: Path) -> None:
+    """The engine package without its compiled library fails instead of using the reference."""
+    package = tmp_path / "scpn_quantum_engine"
+    package.mkdir()
+    installed = distribution("scpn-quantum-engine")
+    shutil.copy2(str(installed.locate_file("scpn_quantum_engine/__init__.py")), package)
+    completed = _run_replay_module("--check", folder=tmp_path)
+    assert completed.returncode == 1
+    assert completed.stderr.splitlines()[-1] == (
+        "ModuleNotFoundError: No module named 'scpn_quantum_engine.scpn_quantum_engine'"
+    )
 
 
 def test_validation_reports_tampered_missing_and_extra_fields() -> None:
@@ -301,7 +232,7 @@ def test_encode_replay_input_rejects_invalid_scalars(
 
 def test_engine_boundary_accepts_only_the_typed_finite_contract() -> None:
     """A valid Rust JSON response becomes a typed immutable replay result."""
-    result = artifact._parse_engine_replay_result(_engine_payload())
+    result = artifact.ProgramADReplayResult.from_engine_json(_engine_payload())
     assert result.value == 19.0
     assert result.gradient == (6.0, 2.0)
     assert result.parameter_targets == ("%0", "%1")
@@ -311,6 +242,8 @@ def test_engine_boundary_accepts_only_the_typed_finite_contract() -> None:
     ("raw", "match"),
     [
         (_engine_payload(supported=False), "not a supported bounded replay"),
+        (_engine_payload(supported=1), "not a supported bounded replay"),
+        (_engine_payload(supported=None), "not a supported bounded replay"),
         (_engine_payload(value="19"), "value must be a finite number"),
         (_engine_payload(value=10**400), "value must be a finite number"),
         (
@@ -328,7 +261,7 @@ def test_engine_boundary_accepts_only_the_typed_finite_contract() -> None:
 def test_engine_boundary_rejects_malformed_results(raw: str, match: str) -> None:
     """Malformed engine responses never reach the committed artefact."""
     with pytest.raises(ValueError, match=match):
-        artifact._parse_engine_replay_result(raw)
+        artifact.ProgramADReplayResult.from_engine_json(raw)
 
 
 @pytest.mark.parametrize(
@@ -343,11 +276,12 @@ def test_engine_boundary_rejects_malformed_results(raw: str, match: str) -> None
 def test_engine_boundary_rejects_noncanonical_json(raw: str, match: str) -> None:
     """Invalid, duplicate-key, non-object, and non-standard JSON is rejected."""
     with pytest.raises(ValueError, match=match):
-        artifact._parse_engine_replay_result(raw)
+        artifact.ProgramADReplayResult.from_engine_json(raw)
 
 
-def test_selected_engine_rejects_an_unsupported_program() -> None:
-    """The selected replay boundary rejects an empty-effects program end to end."""
+@needs_engine
+def test_the_engine_rejects_a_program_without_effects() -> None:
+    """The real replay has no result for an empty program, and the boundary says so."""
     empty = json.dumps(
         {
             "format": "program_ad_effect_ir.v1",
@@ -359,63 +293,37 @@ def test_selected_engine_rejects_an_unsupported_program() -> None:
             "bytecode_offsets": [],
         }
     )
+    engine = importlib.import_module("scpn_quantum_engine")
+    response = engine.program_ad_effect_ir_interpret_value_and_gradient(empty, [3.0, 5.0])
     with pytest.raises(ValueError, match="not a supported bounded replay"):
-        artifact._engine_value_and_gradient(empty)
+        artifact.ProgramADReplayResult.from_engine_json(response)
 
 
-def test_selected_engine_replays_the_committed_rational_program(
-    _selected_engine: ModuleType,
+@pytest.mark.parametrize(("required", "outcome"), [("0", "1 skipped"), ("1", "1 failed")])
+def test_a_missing_engine_fails_only_the_run_that_requires_it(
+    python_without_engine: Path, required: str, outcome: str
 ) -> None:
-    """The selected owner reproduces the committed value and gradient."""
-    engine = cast(_ProgramADReplayEngine, _selected_engine)
-    raw = engine.program_ad_effect_ir_interpret_value_and_gradient(
-        artifact._canonical_ir(),
-        [3.0, 5.0],
+    """The lane that builds the engine cannot lose its engine tests to a skip."""
+    completed = subprocess.run(
+        [
+            python_without_engine,
+            *("-m", "pytest", "-q", "-p", "no:cacheprovider"),
+            f"{Path(__file__).resolve()}::test_build_is_deterministic",
+        ],
+        cwd=REPO_ROOT,
+        env={**repository_environment(), _REQUIRE_NATIVE_ENGINE_ENV: required},
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=300,
     )
-    result = artifact._parse_engine_replay_result(raw)
-    assert result.value == 19.0
-    assert result.gradient == (6.0, 2.0)
-
-
-def test_native_engine_selection_fails_closed_when_required(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Exact CI cannot silently replace a missing or malformed native export."""
-
-    def missing_engine(_name: str) -> ModuleType:
-        raise ModuleNotFoundError("missing native engine", name="scpn_quantum_engine")
-
-    monkeypatch.setattr(importlib, "import_module", missing_engine)
-    monkeypatch.delenv(_REQUIRE_NATIVE_ENGINE_ENV, raising=False)
-    assert _native_engine_or_none() is None
-    monkeypatch.setenv(_REQUIRE_NATIVE_ENGINE_ENV, "1")
-    with pytest.raises(ModuleNotFoundError, match="missing native engine"):
-        _native_engine_or_none()
-
-    malformed = ModuleType("scpn_quantum_engine")
-    monkeypatch.setattr(importlib, "import_module", lambda _name: malformed)
-    with pytest.raises(RuntimeError, match="lacks the Program-AD replay export"):
-        _native_engine_or_none()
-
-
-def test_native_engine_selection_does_not_mask_nested_import_failures(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """An engine dependency failure is never misreported as optional absence."""
-
-    def missing_nested_dependency(_name: str) -> ModuleType:
-        raise ModuleNotFoundError("missing runtime", name="native_runtime_dependency")
-
-    monkeypatch.delenv(_REQUIRE_NATIVE_ENGINE_ENV, raising=False)
-    monkeypatch.setattr(importlib, "import_module", missing_nested_dependency)
-    with pytest.raises(ModuleNotFoundError, match="missing runtime"):
-        _native_engine_or_none()
+    assert outcome in completed.stdout.splitlines()[-1]
 
 
 def test_main_check_passes_on_the_committed_artifact(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Check mode confirms the v2 artifact and emits no warning."""
+    """Check mode confirms the v2 artefact and emits no warning."""
     assert artifact.main(["--check"]) == 0
     captured = capsys.readouterr()
     assert "current" in captured.out
@@ -449,7 +357,7 @@ def test_main_check_rejects_noncanonical_json(
 def test_main_check_rejects_unreadable_and_non_utf8_files(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Missing and non-UTF-8 artifacts fail closed without tracebacks."""
+    """Missing and non-UTF-8 artefacts fail closed without tracebacks."""
     missing = tmp_path / "missing.json"
     assert artifact.main(["--check", "--json-path", str(missing)]) == 2
     invalid_utf8 = tmp_path / "invalid.json"
@@ -458,6 +366,7 @@ def test_main_check_rejects_unreadable_and_non_utf8_files(
     assert capsys.readouterr().err.count("unverifiable") == 2
 
 
+@needs_engine
 def test_main_write_and_default_round_trip(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -481,20 +390,13 @@ def test_main_rejects_conflicting_modes() -> None:
 
 
 def _run_replay_module(
-    engine_path: Path | None, *arguments: str
+    *arguments: str, python: str | Path = sys.executable, folder: Path = REPO_ROOT
 ) -> subprocess.CompletedProcess[str]:
-    """Run the module in its own process with the selected replay engine importable."""
-    environment = os.environ.copy()
-    paths = [str(REPO_ROOT / "src"), str(REPO_ROOT / "oscillatools" / "src")]
-    if engine_path is not None:
-        paths.insert(0, str(engine_path))
-    if current := environment.get("PYTHONPATH"):
-        paths.append(current)
-    environment["PYTHONPATH"] = os.pathsep.join(paths)
-    return subprocess.run(  # noqa: S603
-        [sys.executable, "-m", artifact.__name__, *arguments],
-        cwd=engine_path or REPO_ROOT,
-        env=environment,
+    """Run the module as a program in ``folder``, whose packages are imported first."""
+    return subprocess.run(
+        [python, "-m", artifact.__name__, *arguments],
+        cwd=folder,
+        env=repository_environment(),
         check=False,
         capture_output=True,
         text=True,
@@ -502,22 +404,17 @@ def _run_replay_module(
     )
 
 
-def test_module_without_arguments_prints_the_replay_payload(
-    _subprocess_engine_path: Path | None,
-) -> None:
-    """A separate Python process prints the payload the selected engine reproduces."""
-    completed = _run_replay_module(_subprocess_engine_path)
+@needs_engine
+def test_module_without_arguments_prints_the_replay_payload() -> None:
+    """A separate Python process prints the payload that the engine reproduces."""
+    completed = _run_replay_module()
     assert completed.returncode == 0, completed.stderr
-    assert json.loads(completed.stdout)["schema"] == artifact.PROGRAM_AD_REPLAY_SCHEMA
+    assert json.loads(completed.stdout) == _committed_payload()
 
 
-def test_python_module_cli_checks_the_committed_artifact_in_a_real_process(
-    _subprocess_engine_path: Path | None,
-) -> None:
-    """A separate Python process verifies the selected replay-engine contract."""
-    completed = _run_replay_module(
-        _subprocess_engine_path, "--check", "--json-path", str(COMMITTED_JSON)
-    )
+def test_python_module_cli_checks_the_committed_artifact_in_a_real_process() -> None:
+    """A separate Python process verifies the committed file."""
+    completed = _run_replay_module("--check", "--json-path", str(COMMITTED_JSON))
     assert completed.returncode == 0, completed.stderr
     assert "current" in completed.stdout
     assert completed.stderr == ""

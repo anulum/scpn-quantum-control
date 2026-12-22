@@ -14,10 +14,9 @@ import sys
 from dataclasses import replace
 from typing import Any, cast
 
-import numpy as np
 import pytest
+from _script_process import REPOSITORY, run_script
 
-import scpn_quantum_control.differentiable_transform_algebra as algebra
 from scpn_quantum_control.differentiable_transform_algebra import (
     REQUIRED_TRANSFORM_ALGEBRA_CATEGORIES,
     REQUIRED_TRANSFORM_ALGEBRA_SUPPORT_ROWS,
@@ -27,6 +26,7 @@ from scpn_quantum_control.differentiable_transform_algebra import (
     assert_transform_algebra_audit_passes,
     run_transform_algebra_audit,
 )
+from scpn_quantum_control.phase.qnode_vector_transforms import execute_phase_qnode_vmap_grad
 
 
 @pytest.fixture(scope="module")
@@ -304,77 +304,94 @@ def test_audit_rejects_nonpositive_diagnostic_tolerance() -> None:
         ["--values", "[0.25, -0.5, 0.75]"],
     ],
 )
-def test_cli_refuses_native_input_options_without_framework(
-    arguments: list[str],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_cli_refuses_native_input_options_without_framework(arguments: list[str]) -> None:
     """Refuse ambiguous CLI options instead of running the default diagnostic.
 
     Parameters
     ----------
     arguments:
         Native-only options with no runtime selector.
-    monkeypatch:
-        Scoped process argument substitution for the public CLI entrypoint.
 
     """
-    from tools.check_differentiable_transform_algebra import main
+    done = run_script(
+        REPOSITORY / "tools" / "check_differentiable_transform_algebra.py", *arguments
+    )
+    assert done.returncode == 2
+    assert done.stdout == ""
 
-    monkeypatch.setattr(sys, "argv", ["transform-check", *arguments])
-    with pytest.raises(SystemExit) as exc:
-        main()
-    assert exc.value.code == 2
 
-
-def test_public_audit_refuses_corrupt_empty_or_misshaped_engine_outputs(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize(
+    ("actual", "expected"),
+    [([], []), ([[1.0]], [1.0, 2.0]), ([1.0, 2.0], [1.0, 2.1])],
+    ids=["empty", "other shape", "other value"],
+)
+def test_one_failed_comparison_fails_the_whole_audit(
+    actual: list[Any], expected: list[Any]
 ) -> None:
-    """Fault injection cannot promote empty transforms or wrong-shape Jacobians.
+    """An empty, a misshapen and a wrong derivative each fail their case and the audit.
 
     Parameters
     ----------
-    monkeypatch:
-        Scoped public engine-output faults supplementing real positive audits.
+    actual:
+        Derivative that a transform returned.
+    expected:
+        Its independent reference.
 
     """
-    from scpn_quantum_control.phase.qnode_vector_transforms import execute_phase_qnode_vmap_grad
-
-    def no_objective_call(values: object) -> float:
-        """Refuse evaluation because the actual unsupported planner must stop first."""
-        raise AssertionError("unsupported quantum bridge executed objective")
-
-    blocked = execute_phase_qnode_vmap_grad(no_objective_call, [[0.2, -0.3]], adapter="jax")
-    assert not blocked.supported
-    monkeypatch.setattr(algebra, "execute_phase_qnode_vmap_grad", lambda *args, **kwargs: blocked)
-    monkeypatch.setattr(algebra, "jacfwd", lambda *args, **kwargs: np.array([]))
-    monkeypatch.setattr(algebra, "jacrev", lambda *args, **kwargs: np.array([]))
-    monkeypatch.setattr(algebra, "jacobian", lambda *args, **kwargs: np.ones((1, 1)))
-    audit = run_transform_algebra_audit()
-    cases = {case.case_id: case for case in audit.cases}
-    empty = cases["jacfwd_matches_jacrev_for_local_vector_objective"]
-    wrong_shape = cases["batched_observable_jacobian_matches_analytic_reference"]
-    assert empty.status == "failed"
-    assert empty.residual == float("inf")
-    assert wrong_shape.status == "failed"
-    assert wrong_shape.residual == float("inf")
-    assert cases["phase_qnode_native_vmap_grad_is_fail_closed"].status == "blocked"
+    name = "jacfwd_matches_jacrev_for_local_vector_objective"
+    cases = {case.case_id: case for case in run_transform_algebra_audit().cases}
+    sound = cases[name]
+    cases[name] = TransformAlgebraCase.from_comparison(
+        name, sound.category, actual, expected, sound.tolerance, sound.evidence
+    )
+    assert cases[name].status == "failed"
+    assert cases[name].residual == (pytest.approx(0.1) if len(actual) == 2 else float("inf"))
+    audit = TransformAlgebraAudit(tuple(cases.values()))
     assert not audit.passed
     with pytest.raises(AssertionError, match="jacfwd_matches_jacrev"):
         assert_transform_algebra_audit_passes(audit)
 
 
-def test_public_audit_rejects_nonfinite_engine_output(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A non-finite numerical-engine result is an observable audit failure.
+def test_a_difference_of_exactly_the_tolerance_is_admitted() -> None:
+    """The tolerance is the largest admitted difference, not the first refused one."""
+    compared = [
+        TransformAlgebraCase.from_comparison(
+            "sample", "gradient", [value], [1.0], 0.5, ("engine",)
+        )
+        for value in (1.5, 1.5000001)
+    ]
+    assert [case.status for case in compared] == ["passed", "failed"]
+    assert compared[0].residual == 0.5
 
-    Parameters
-    ----------
-    monkeypatch:
-        Scoped public forward-Jacobian failure; removed after the refusal.
 
-    """
-    monkeypatch.setattr(algebra, "jacfwd", lambda *args, **kwargs: np.array([np.inf]))
+def test_a_comparison_keeps_the_boundary_it_is_given() -> None:
+    """A caller that states what its own case does not show finds that statement in the record."""
+    case = TransformAlgebraCase.from_comparison(
+        "sample", "gradient", [1.0], [1.0], 0.5, ("engine",), claim_boundary="one sample only"
+    )
+    assert (case.claim_boundary, case.evidence) == ("one sample only", ("engine",))
+
+
+def test_an_adapter_that_cannot_map_the_gradient_blocks_the_case() -> None:
+    """The planner refuses the JAX adapter for a Python objective, and the audit says why."""
+    refused = execute_phase_qnode_vmap_grad(lambda values: 0.0, [[0.2, -0.3]], adapter="jax")
+    audit = run_transform_algebra_audit(qnode_adapter="jax")
+    (case,) = [case for case in audit.cases if case.category == "quantum_gradient_nesting"]
+    assert (case.case_id, case.status) == (
+        "phase_qnode_native_vmap_grad_is_fail_closed",
+        "blocked",
+    )
+    assert case.blocked_reasons == refused.plan.blocked_reasons
+    assert case in audit.blocked_cases
+    assert audit.failed_cases == ()
+
+
+def test_a_derivative_that_is_no_finite_number_is_refused() -> None:
+    """A comparison never turns an infinite derivative into a verdict."""
     with pytest.raises(ValueError, match="values must be finite"):
-        run_transform_algebra_audit()
+        TransformAlgebraCase.from_comparison(
+            "sample", "gradient", [float("inf")], [1.0], 1e-10, ("engine",)
+        )
 
 
 def test_incomplete_native_case_ids_refuse_support_promotion() -> None:
@@ -399,19 +416,19 @@ def test_incomplete_native_case_ids_refuse_support_promotion() -> None:
     assert not audit.passed
 
 
-def test_public_audit_detects_support_generator_drift(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A generator that drops its required rows remains visibly incomplete.
-
-    Parameters
-    ----------
-    monkeypatch:
-        Scoped source-to-matrix projection fault with no numerical execution.
-
-    """
+def test_an_audit_of_native_cases_only_lacks_the_local_support_rows() -> None:
+    """Native cases give no local support row, so they do not pass as a local audit."""
     case = TransformAlgebraCase(
-        "sample", "gradient", "passed", (1.0,), (1.0,), 0.0, 1e-10, ("projection fault",), ()
+        "jax_framework_grad",
+        "framework_grad",
+        "passed",
+        (1.0,),
+        (1.0,),
+        0.0,
+        1e-10,
+        ("transform=grad",),
+        (),
     )
-    monkeypatch.setattr(algebra, "build_transform_algebra_support_matrix", lambda cases: ())
     audit = TransformAlgebraAudit((case,))
     assert audit.missing_support_rows == REQUIRED_TRANSFORM_ALGEBRA_SUPPORT_ROWS
     assert not audit.passed

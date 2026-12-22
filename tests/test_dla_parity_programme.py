@@ -22,14 +22,15 @@ import importlib
 import io
 import json
 import os
-import runpy
 import subprocess
 import sys
 from collections.abc import Callable
+from contextlib import redirect_stdout
 from pathlib import Path
 from typing import Any
 
 import pytest
+from _script_process import run_module
 
 from scpn_quantum_control.dla_parity import programme
 from scpn_quantum_control.dla_parity.dataset import (
@@ -152,16 +153,11 @@ def test_module_entry_writes_the_same_document_and_exit_status(tmp_path: Path) -
     assert json.loads(completed.stdout)["outcome"] == "completed"
 
 
-def test_module_run_as_a_script_exits_with_the_refusal_status(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_module_run_as_a_script_exits_with_the_refusal_status() -> None:
     """Execute the module as a script without a request and require the refusal exit status."""
-    monkeypatch.setattr(sys, "argv", ["programme"])
-    monkeypatch.delitem(sys.modules, "scpn_quantum_control.dla_parity.programme")
-    with pytest.raises(SystemExit) as raised:
-        runpy.run_module("scpn_quantum_control.dla_parity.programme", run_name="__main__")
-    assert raised.value.code == 2
-    assert json.loads(capsys.readouterr().out)["refusal"]["category"] == "malformed_request"
+    done = run_module("scpn_quantum_control.dla_parity.programme")
+    assert done.returncode == 2
+    assert json.loads(done.stdout)["refusal"]["category"] == "malformed_request"
 
 
 def test_a_numeric_difference_is_a_mismatch_that_lists_every_claim(
@@ -778,15 +774,13 @@ def _stream(target: int | str) -> io.TextIOWrapper:
     return io.TextIOWrapper(io.BufferedWriter(io.FileIO(target, "w")), encoding="utf-8")
 
 
-def test_a_document_reaches_an_interpreter_stream_through_its_raw_layer(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_document_reaches_an_interpreter_stream_through_its_raw_layer(tmp_path: Path) -> None:
     """Give the worker a real buffered text stream on a file and require the whole document in the file on return."""
     request = _workspace(tmp_path)
     target = tmp_path / "out.json"
     stream = _stream(str(target))
-    monkeypatch.setattr(sys, "stdout", stream)
-    status = programme.main([str(request)])
+    with redirect_stdout(stream):
+        status = programme.main([str(request)])
     written = target.read_bytes()
     stream.close()
     assert status == 0
@@ -797,38 +791,38 @@ def test_a_document_reaches_an_interpreter_stream_through_its_raw_layer(
 
 @pytest.mark.skipif(not Path("/dev/full").exists(), reason="needs the full device of Linux")
 def test_a_full_output_device_gives_the_execution_failure_status(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
 ) -> None:
     """Connect standard output to the full device and require status 3 and one bounded line that names the error class only."""
     request = _workspace(tmp_path)
     stream = _stream("/dev/full")
-    monkeypatch.setattr(sys, "stdout", stream)
-    status = programme.main([str(request)])
+    with redirect_stdout(stream):
+        status = programme.main([str(request)])
     stream.close()
     assert status == programme.EXECUTION_FAILURE == 3
     assert capfd.readouterr().err == "execution failure: OSError\n"
 
 
 def test_an_absent_output_stream_gives_the_execution_failure_status(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
 ) -> None:
     """Remove standard output, as an interpreter started with it closed has it, and require status 3."""
     request = _workspace(tmp_path)
-    monkeypatch.setattr(sys, "stdout", None)
-    assert programme.main([str(request)]) == 3
+    with redirect_stdout(None):
+        assert programme.main([str(request)]) == 3
     assert capfd.readouterr().err == "execution failure: AttributeError\n"
 
 
 @pytest.mark.skipif(os.name != "posix", reason="needs a non-blocking pipe")
 def test_an_output_pipe_that_accepts_no_bytes_gives_the_execution_failure_status(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
 ) -> None:
     """Fill a non-blocking pipe, give it to the worker as standard output and require status 3 instead of a wait or a loop."""
     request = _workspace(tmp_path)
     reader, writer = _filled_pipe()
     stream = _stream(writer)
-    monkeypatch.setattr(sys, "stdout", stream)
-    status = programme.main([str(request)])
+    with redirect_stdout(stream):
+        status = programme.main([str(request)])
     os.close(reader)
     buffer = stream.detach()
     assert isinstance(buffer, io.BufferedWriter)
@@ -837,16 +831,14 @@ def test_an_output_pipe_that_accepts_no_bytes_gives_the_execution_failure_status
     assert capfd.readouterr().err == "execution failure: BlockingIOError\n"
 
 
-def test_a_failure_is_not_reported_when_the_error_stream_is_unusable(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_failure_is_not_reported_when_the_error_stream_is_unusable(tmp_path: Path) -> None:
     """Close the error descriptor for the length of one failing run and require status 3 without a second error."""
     request = _workspace(tmp_path)
-    monkeypatch.setattr(sys, "stdout", None)
     saved = os.dup(2)
     os.close(2)
     try:
-        status = programme.main([str(request)])
+        with redirect_stdout(None):
+            status = programme.main([str(request)])
     finally:
         os.dup2(saved, 2)
         os.close(saved)
@@ -892,45 +884,42 @@ def _filled_pipe() -> tuple[int, int]:
 
 @pytest.mark.skipif(os.name != "posix", reason="needs a non-blocking pipe")
 def test_an_unbuffered_stream_that_accepts_no_bytes_gives_the_execution_failure_status(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
 ) -> None:
     """Give the worker the stream form of an unbuffered interpreter on a filled pipe and require status 3, not a silent loss."""
     request = _workspace(tmp_path)
     reader, writer = _filled_pipe()
     stream = io.TextIOWrapper(io.FileIO(writer, "w"), encoding="utf-8", write_through=True)
-    monkeypatch.setattr(sys, "stdout", stream)
-    status = programme.main([str(request)])
+    with redirect_stdout(stream):
+        status = programme.main([str(request)])
     os.close(reader)
     stream.detach().close()
     assert status == 3
     assert capfd.readouterr().err == "execution failure: BlockingIOError\n"
 
 
-def test_an_unbuffered_stream_on_a_file_receives_the_whole_document(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_an_unbuffered_stream_on_a_file_receives_the_whole_document(tmp_path: Path) -> None:
     """Give the worker the stream form of an unbuffered interpreter on a file and require the same bytes as the buffered form writes."""
     request = _workspace(tmp_path)
     documents = []
     for name, buffered in (("plain.json", False), ("buffered.json", True)):
         raw = io.FileIO(str(tmp_path / name), "w")
         stream = io.TextIOWrapper(io.BufferedWriter(raw) if buffered else raw, encoding="utf-8")
-        monkeypatch.setattr(sys, "stdout", stream)
-        assert programme.main([str(request)]) == 0
+        with redirect_stdout(stream):
+            assert programme.main([str(request)]) == 0
         documents.append((tmp_path / name).read_bytes())
         stream.close()
     assert documents[0] == documents[1]
     assert json.loads(documents[0])["outcome"] == "completed"
 
 
-def test_a_binary_stream_without_a_raw_layer_receives_the_whole_document(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_binary_stream_without_a_raw_layer_receives_the_whole_document(tmp_path: Path) -> None:
     """Give the worker a text stream over an in-memory binary stream and require one whole document in it on return."""
     request = _workspace(tmp_path)
     memory = io.BytesIO()
-    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(memory, encoding="utf-8"))
-    assert programme.main([str(request)]) == 0
+    stream = io.TextIOWrapper(memory, encoding="utf-8")
+    with redirect_stdout(stream):
+        assert programme.main([str(request)]) == 0
     assert json.loads(memory.getvalue())["outcome"] == "completed"
     assert memory.getvalue().count(b"\n") == 1
 
@@ -957,13 +946,11 @@ def test_a_process_on_a_filled_pipe_ends_with_status_three_and_restores_on_a_fre
     assert json.loads(restored.stdout)["refusal"]["category"] == "malformed_request"
 
 
-def test_a_text_only_stream_receives_the_whole_document(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_text_only_stream_receives_the_whole_document(tmp_path: Path) -> None:
     """Give the worker a text stream that has no binary layer, as a host that calls the entry point in process may, and require one whole document."""
     request = _workspace(tmp_path)
     text = io.StringIO()
-    monkeypatch.setattr(sys, "stdout", text)
-    assert programme.main([str(request)]) == 0
+    with redirect_stdout(text):
+        assert programme.main([str(request)]) == 0
     assert json.loads(text.getvalue())["outcome"] == "completed"
     assert text.getvalue().count("\n") == 1

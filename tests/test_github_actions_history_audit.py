@@ -9,29 +9,27 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from _script_process import run_script
+
+from tools.audit_github_actions_history import (
+    RUN_LIST_FIELDS,
+    classified_runs_to_json,
+    classify_workflow_runs,
+    format_classified_runs,
+    main,
+    workflow_run_from_mapping,
+    workflow_runs_from_json,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
-_AUDIT_TOOL = ROOT / "tools" / "audit_github_actions_history.py"
-_SPEC = importlib.util.spec_from_file_location("audit_github_actions_history", _AUDIT_TOOL)
-assert _SPEC is not None
-assert _SPEC.loader is not None
-_MODULE = importlib.util.module_from_spec(_SPEC)
-sys.modules[_SPEC.name] = _MODULE
-_SPEC.loader.exec_module(_MODULE)
-
-classify_workflow_runs = _MODULE.classify_workflow_runs
-classified_runs_to_json = _MODULE.classified_runs_to_json
-format_classified_runs = _MODULE.format_classified_runs
-main = _MODULE.main
-workflow_run_from_mapping = _MODULE.workflow_run_from_mapping
-workflow_runs_from_json = _MODULE.workflow_runs_from_json
+AUDIT = ROOT / "tools" / "audit_github_actions_history.py"
 
 
 def _run(
@@ -42,6 +40,7 @@ def _run(
     branch: str = "main",
     status: str = "completed",
 ) -> dict[str, str | int]:
+    """Return one run in the fields that the GitHub command line lists."""
     return {
         "databaseId": database_id,
         "conclusion": conclusion,
@@ -204,94 +203,56 @@ def test_actions_audit_cli_requires_repo_without_input() -> None:
         main([])
 
 
-def test_actions_audit_cli_loads_runs_from_gh_when_input_is_absent(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """The live CLI path serialises the history returned by its loader."""
-    runs = workflow_runs_from_json(json.dumps([_run(78, "success", "2026-05-06T00:00:00Z")]))
-    monkeypatch.setattr(_MODULE, "_load_runs_from_gh", lambda _repo, _limit: runs)
-
-    assert main(["--repo", "owner/repo", "--json"]) == 0
-
-    decoded = json.loads(capsys.readouterr().out)
-    assert decoded[0]["databaseId"] == 78
-    assert decoded[0]["bucket"] == "clean_success"
+def _audit_live(folder: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+    """Run the audit with ``folder`` as its whole ``PATH``."""
+    return run_script(AUDIT, *arguments, env={**os.environ, "PATH": str(folder)})
 
 
-def test_actions_audit_loads_runs_through_admitted_gh(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The admitted CLI executable receives argument arrays without a shell."""
-    observed: dict[str, object] = {}
-    monkeypatch.setattr(_MODULE, "_resolve_gh_executable", lambda: sys.executable)
+def test_actions_audit_reads_the_live_history_through_gh(tmp_path: Path) -> None:
+    """Without an input file the audit asks ``gh`` once and classifies what it answers.
 
-    def fake_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
-        observed["command"] = command
-        observed["shell"] = kwargs.get("shell")
-        return subprocess.CompletedProcess(
-            command,
-            0,
-            stdout=json.dumps([_run(80, "success", "2026-05-06T00:00:00Z")]),
-            stderr="",
-        )
+    The history on GitHub needs a login and changes with every run, so the ``gh`` on this
+    ``PATH`` is a program that notes its arguments and prints a fixed history. The scheduled
+    audit workflow reads the real one every day.
+    """
+    asked = tmp_path / "asked.json"
+    history = json.dumps([_run(80, "success", "2026-05-06T00:00:00Z")])
+    gh = tmp_path / "gh"
+    gh.write_text(
+        f"#!{sys.executable}\n"
+        "import json, pathlib, sys\n"
+        f"with pathlib.Path({str(asked)!r}).open('a') as log:\n"
+        "    log.write(json.dumps(sys.argv[1:]) + '\\n')\n"
+        f"print({history!r})\n",
+        encoding="utf-8",
+    )
+    gh.chmod(0o755)
 
-    monkeypatch.setattr(_MODULE.subprocess, "run", fake_run)
+    done = _audit_live(tmp_path, "--repo", "owner/repo", "--limit", "25", "--json")
 
-    runs = _MODULE._load_runs_from_gh("owner/repo", 25)
-
-    assert runs[0].database_id == 80
-    assert observed["command"] == [
-        sys.executable,
-        "run",
-        "list",
-        "--repo",
-        "owner/repo",
-        "--limit",
-        "25",
-        "--json",
-        _MODULE.RUN_LIST_FIELDS,
+    assert done.returncode == 0, done.stderr
+    (entry,) = json.loads(done.stdout)
+    assert (entry["databaseId"], entry["bucket"]) == (80, "clean_success")
+    (arguments,) = [json.loads(line) for line in asked.read_text(encoding="utf-8").splitlines()]
+    assert arguments == [
+        *("run", "list", "--repo", "owner/repo", "--limit", "25"),
+        *("--json", RUN_LIST_FIELDS),
     ]
-    assert observed["shell"] is False
 
 
-def test_actions_audit_rejects_missing_gh_for_live_loading(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("mode", [None, 0o644])
+def test_actions_audit_refuses_live_loading_without_an_executable_gh(
+    tmp_path: Path, mode: int | None
 ) -> None:
-    """Live loading refuses an unavailable GitHub CLI."""
-    monkeypatch.setattr(_MODULE, "_resolve_gh_executable", lambda: None)
+    """A missing ``gh`` and a file of that name that is not executable are both refused."""
+    if mode is not None:
+        (tmp_path / "gh").write_text("#!/bin/sh\n", encoding="utf-8")
+        (tmp_path / "gh").chmod(mode)
 
-    with pytest.raises(RuntimeError, match="gh executable is required"):
-        _MODULE._load_runs_from_gh("owner/repo", 25)
+    done = _audit_live(tmp_path, "--repo", "owner/repo")
 
-
-def test_actions_audit_gh_resolver_rejects_missing_stale_and_non_executable_paths(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """Missing, stale and non-executable paths cannot run history queries."""
-    monkeypatch.setattr(_MODULE.shutil, "which", lambda _name: None)
-    assert _MODULE._resolve_gh_executable() is None
-
-    missing = tmp_path / "missing-gh"
-    monkeypatch.setattr(_MODULE.shutil, "which", lambda _name: str(missing))
-    assert _MODULE._resolve_gh_executable() is None
-
-    candidate = tmp_path / "gh"
-    candidate.write_text("#!/bin/sh\n", encoding="utf-8")
-    candidate.chmod(0o644)
-    monkeypatch.setattr(_MODULE.shutil, "which", lambda _name: str(candidate))
-    assert _MODULE._resolve_gh_executable() is None
-
-
-def test_actions_audit_gh_resolver_admits_current_python(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """An executable file resolves to an absolute admitted path."""
-    monkeypatch.setattr(_MODULE.shutil, "which", lambda _name: sys.executable)
-
-    resolved = _MODULE._resolve_gh_executable()
-
-    assert resolved is not None
-    assert Path(resolved).is_absolute()
+    assert done.returncode == 1 and done.stdout == ""
+    assert "gh executable is required when --input is not provided." in done.stderr
 
 
 def test_actions_audit_rejects_non_array_json() -> None:
@@ -341,7 +302,7 @@ def test_audit_cli_keeps_self_failures_without_recursively_blocking_itself(
     result = subprocess.run(
         [
             sys.executable,
-            str(_AUDIT_TOOL),
+            str(AUDIT),
             "--input",
             str(fixture),
             "--current-workflow",

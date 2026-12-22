@@ -17,12 +17,14 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
 
 import pytest
+from _script_process import run_script
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PARITY = REPO_ROOT / "scripts" / "replay_garnet_parity_forecasts.py"
@@ -143,58 +145,64 @@ def test_parity_cli_reports_and_refuses(repositories: Path, archive: Path) -> No
     assert refused.returncode == 2 and "ANALYSIS failed" in refused.stderr
 
 
+def _namespaces_work() -> bool:
+    """Return whether bubblewrap is installed and this user may create namespaces."""
+    probe = ["bwrap", "--unshare-all", "--ro-bind", "/", "/", "true"]
+    return shutil.which("bwrap") is not None and subprocess.run(probe, check=False).returncode == 0
+
+
+needs_namespaces = pytest.mark.skipif(
+    not _namespaces_work(), reason="bubblewrap cannot create a namespace on this machine"
+)
+
+
+@needs_namespaces
 def test_lag_namespace_isolates_the_prediction(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The bubblewrap command clears the environment and binds only the three modules and the fold data."""
-    module = _load(LAG, "replay_garnet_lag")
-    monkeypatch.setattr(module.shutil, "which", lambda name: "/usr/bin/bwrap")
-    learn, fold, features = tmp_path / "learn", tmp_path / "fold.json", tmp_path / "features.json"
-    command = module._namespace(learn, fold, features)
-    assert command[0] == "/usr/bin/bwrap" and command[-2:] == ["-S", "-P"]
-    assert {"--unshare-all", "--clearenv", "--die-with-parent"} <= set(command)
-    binds = [command[i + 1 : i + 3] for i, arg in enumerate(command) if arg == "--ro-bind"]
-    assert all(
-        [str(learn / name), "/app/scpn_qc_learn/" + name] in binds for name in module.MODULES
-    )
-    assert [str(fold), "/input/fold.json"] in binds and [
-        str(features),
-        "/input/features.json",
-    ] in binds
-    assert "/input/features.json" not in module._namespace(learn, fold, None)
-
-
-def test_lag_namespace_requires_bubblewrap(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Without bubblewrap the replay refuses instead of predicting outside the namespace."""
-    module = _load(LAG, "replay_garnet_lag")
-    monkeypatch.setattr(module.shutil, "which", lambda name: None)
-    with pytest.raises(ValueError, match="requires Linux with bubblewrap"):
-        module._namespace(tmp_path, tmp_path / "fold.json", None)
-
-
-def test_lag_replay_registers_before_labels(
     repositories: Path, archive: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A model sees its modules and inputs, but no other file, network or variable."""
+    module = _load(LAG, "replay_garnet_lag")
+    learn = repositories / "SCPN-QC-LEARN/src/scpn_qc_learn"
+    (learn / "garnet_forecast.py").write_text(
+        "import json, os, socket\n"
+        "def visible(folder): return sorted(os.listdir(folder))\n"
+        "facts = {'modules': visible('/app/scpn_qc_learn'), 'input': visible('/input'),\n"
+        "         'network': [name for _, name in socket.if_nameindex()],\n"
+        "         'secret': os.environ.get('SCPN_TEST_SECRET'),\n"
+        f"         'archive': os.path.exists({str(archive)!r})}}\n"
+        "print(json.dumps(facts))\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("SCPN_TEST_SECRET", "label")
+    campaign = tmp_path / "campaign"
+    campaign.mkdir()
+    module.replay(archive, repositories, campaign)
+    forecasts = sorted(campaign.glob("epoch-*.pooled_past.json"))
+    assert len(forecasts) == 11
+    for forecast in forecasts:
+        assert json.loads(forecast.read_text(encoding="utf-8")) == {
+            "modules": sorted(module.MODULES),
+            "input": ["features.json", "fold.json"],
+            "network": ["lo"],
+            "secret": None,
+            "archive": False,
+        }
+
+
+@needs_namespaces
+def test_lag_replay_registers_before_labels(
+    repositories: Path, archive: Path, tmp_path: Path
 ) -> None:
     """Each epoch's prediction is registered with its digests before its label is written."""
     module = _load(LAG, "replay_garnet_lag")
-    learn_root = repositories / "SCPN-QC-LEARN/src"
-    monkeypatch.setattr(
-        module,
-        "_namespace",
-        lambda learn, fold, features: [
-            "/usr/bin/env",
-            f"PYTHONPATH={learn_root}",
-            sys.executable,
-            "-S",
-            "-P",
-        ],
-    )
     campaign = tmp_path / "campaign"
     campaign.mkdir()
     files = json.loads(module.replay(archive, repositories, campaign))
     assert "epoch-02.registration.json" in files and "epoch-12.lag.json" in files
+    for epoch in range(2, 13):
+        stem = campaign / f"epoch-{epoch:02d}"
+        written = [stem.with_suffix(f".{kind}.json").stat() for kind in ("registration", "label")]
+        assert written[0].st_mtime_ns < written[1].st_mtime_ns
     receipt = json.loads((campaign / "epoch-05.registration.json").read_text(encoding="utf-8"))
     assert (
         receipt["target_epoch"] == 5
@@ -205,6 +213,20 @@ def test_lag_replay_registers_before_labels(
     assert features["profile"] == "garnet-lag-prefix.v1" and len(features["rows"]) == 3
     with pytest.raises(ValueError, match="expected an empty campaign directory"):
         module.replay(archive, repositories, campaign)
+
+
+@needs_namespaces
+def test_lag_cli_reports_and_refuses(repositories: Path, archive: Path) -> None:
+    """The real command prints the score and exits 2 with the reason of a failed component."""
+    arguments = ("--archive", archive, "--repositories", repositories)
+
+    passed = run_script(LAG, *arguments)
+    assert passed.returncode == 0, passed.stderr
+    assert "epoch-12.lag.json" in json.loads(passed.stdout)
+
+    (archive / "fail").write_text("", encoding="utf-8")
+    refused = run_script(LAG, *arguments)
+    assert (refused.returncode, refused.stderr) == (2, "stand-in refused epoch 3\n")
 
 
 def test_lag_cli_refuses_without_bubblewrap(

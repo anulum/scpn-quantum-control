@@ -11,8 +11,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
 from scpn_quantum_control import bench_cli
 from scpn_quantum_control.execution_surface import (
     EXECUTION_SURFACE_CLASSIFICATIONS,
@@ -35,39 +33,6 @@ def test_every_bench_harness_has_explicit_execution_policy() -> None:
         assert harness.policy.subprocess_allowed is True
         assert harness.policy.ci_blocking is True
         assert harness.policy.allowed_write_roots
-
-
-def test_bench_harness_policy_rejects_missing_or_out_of_tree_script() -> None:
-    """A missing or out-of-tree script is refused."""
-    missing = bench_cli.Harness("missing", "scripts/does_not_exist.py", frozenset({"unit"}))
-    with pytest.raises(FileNotFoundError, match="does_not_exist"):
-        bench_cli._validate_harness_policy(missing)
-
-    escaped = bench_cli.Harness("escaped", "../outside.py", frozenset({"unit"}))
-    with pytest.raises(ValueError, match="inside repository"):
-        bench_cli._validate_harness_policy(escaped)
-
-
-def test_bench_harness_policy_rejects_untrusted_execution() -> None:
-    """An untrusted execution is refused."""
-    policy = bench_cli.ExecutionSurfacePolicy(
-        classification="untrusted_user",
-        network_allowed=False,
-        credential_allowed=False,
-        hardware_submission_allowed=False,
-        allowed_write_roots=("data/rust_vqe_methods",),
-        subprocess_allowed=False,
-        ci_blocking=True,
-    )
-    harness = bench_cli.Harness(
-        "untrusted",
-        "scripts/benchmark_rust_core_methods.py",
-        frozenset({"unit"}),
-        policy=policy,
-    )
-
-    with pytest.raises(PermissionError, match="not executable"):
-        bench_cli._validate_harness_policy(harness)
 
 
 def test_notebook_scanner_reports_known_ibm_submission_surface() -> None:

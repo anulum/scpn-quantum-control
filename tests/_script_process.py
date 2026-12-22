@@ -79,7 +79,11 @@ def run_script(
 
 
 def run_module(
-    module: str, *arguments: str | Path, timeout: float = 300.0, cwd: Path = REPOSITORY
+    module: str,
+    *arguments: str | Path,
+    timeout: float = 300.0,
+    cwd: Path = REPOSITORY,
+    env: Mapping[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run an importable ``module`` the way ``python -m`` does and wait for it.
 
@@ -93,6 +97,8 @@ def run_module(
         Seconds after which the process is stopped and the test fails.
     cwd : pathlib.Path
         Folder the process starts in; the repository root unless given.
+    env : mapping of str to str, optional
+        The complete environment of the process; this process's own unless given.
 
     Returns
     -------
@@ -100,7 +106,34 @@ def run_module(
         The exit status and both decoded output streams.
 
     """
-    return _run(["-m", module, *map(str, arguments)], timeout, cwd)
+    return _run(["-m", module, *map(str, arguments)], timeout, cwd, env)
+
+
+def run_command(
+    entry_point: str, *arguments: str | Path, timeout: float = 300.0, cwd: Path = REPOSITORY
+) -> subprocess.CompletedProcess[str]:
+    """Run the entry point of an installed console command in a process and wait for it.
+
+    Parameters
+    ----------
+    entry_point : str
+        The declared ``module:function``, as in ``[project.scripts]``.
+    *arguments : str or pathlib.Path
+        The command-line arguments after the command's own name.
+    timeout : float
+        Seconds after which the process is stopped and the test fails.
+    cwd : pathlib.Path
+        Folder the process starts in; the repository root unless given.
+
+    Returns
+    -------
+    subprocess.CompletedProcess[str]
+        The exit status and both decoded output streams.
+
+    """
+    module, _, function = entry_point.partition(":")
+    program = f"import sys\nfrom {module} import {function}\nsys.exit({function}())"
+    return _run(["-c", program, *map(str, arguments)], timeout, cwd)
 
 
 def run_program(program: str, timeout: float = 300.0) -> subprocess.CompletedProcess[str]:

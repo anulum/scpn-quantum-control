@@ -9,7 +9,7 @@
 
 from __future__ import annotations
 
-import subprocess
+from collections.abc import Callable
 from typing import Any, cast
 
 import pytest
@@ -693,175 +693,115 @@ def test_dataclass_invariants() -> None:
     assert ok_r.to_dict()["surface_id"] == "mcwf_ensemble"
 
 
-def test_subprocess_and_integrity_edges(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Invalid trajectory counts and other edge inputs are refused."""
+def test_probes_refuse_an_empty_ensemble() -> None:
+    """Both probes need at least one trajectory."""
     with pytest.raises(ValueError, match="n_trajectories"):
         materialise_mcwf_ensemble_probe("mcwf_ensemble", n_trajectories=0)
     with pytest.raises(ValueError, match="n_trajectories"):
         materialise_reproducibility_probe(n_trajectories=0)
 
-    def _bad_json(*_a: object, **_k: object) -> dict[str, object]:
-        return {"not": "enough"}
 
-    monkeypatch.setattr(mcwf_product, "_run_ambient_mcwf_json", _bad_json)
-    with pytest.raises(ValueError, match="missing fields"):
-        materialise_mcwf_ensemble_probe("mcwf_ensemble")
+@pytest.mark.parametrize("name", ["t_max", "gamma_amp", "gamma_deph"])
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), -0.1])
+def test_ensemble_probe_refuses_unphysical_rates_and_times(name: str, value: float) -> None:
+    """A rate or a duration that is negative or no finite number is refused before the run."""
+    inputs: dict[str, Any] = {name: value}
+    with pytest.raises(ValueError, match=f"^{name} must be finite and non-negative$"):
+        materialise_mcwf_ensemble_probe("mcwf_ensemble", **inputs)
 
-    def _empty_steps(*_a: object, **_k: object) -> dict[str, object]:
-        return {
-            "n_trajectories": 1,
-            "time_steps": 0,
-            "final_mean_order_parameter": 0.1,
-            "final_std_order_parameter": 0.0,
-            "total_jumps": 0,
-        }
 
-    monkeypatch.setattr(mcwf_product, "_run_ambient_mcwf_json", _empty_steps)
-    with pytest.raises(ValueError, match="non-empty"):
-        materialise_mcwf_ensemble_probe("mcwf_ensemble")
+@pytest.mark.parametrize("dt", [float("nan"), float("inf"), 0.0, -0.1])
+def test_ensemble_probe_refuses_an_unusable_step(dt: float) -> None:
+    """The time step must be a positive finite number."""
+    with pytest.raises(ValueError, match="^dt must be finite and positive$"):
+        materialise_mcwf_ensemble_probe("mcwf_ensemble", dt=dt)
 
-    def _nan_mean(*_a: object, **_k: object) -> dict[str, object]:
-        return {
-            "n_trajectories": 1,
-            "time_steps": 3,
-            "final_mean_order_parameter": float("nan"),
-            "final_std_order_parameter": 0.0,
-            "total_jumps": 0,
-        }
 
-    monkeypatch.setattr(mcwf_product, "_run_ambient_mcwf_json", _nan_mean)
-    with pytest.raises(ValueError, match="finite"):
-        materialise_mcwf_ensemble_probe("mcwf_ensemble")
+def _first_row(rows: list[dict[str, object]], **changes: object) -> list[dict[str, object]]:
+    """Return the rows with other values in the first one."""
+    return [{**rows[0], **changes}, *rows[1:]]
 
-    def _neg_jumps(*_a: object, **_k: object) -> dict[str, object]:
-        return {
-            "n_trajectories": 1,
-            "time_steps": 3,
-            "final_mean_order_parameter": 0.2,
-            "final_std_order_parameter": 0.0,
-            "total_jumps": -1,
-        }
 
-    monkeypatch.setattr(mcwf_product, "_run_ambient_mcwf_json", _neg_jumps)
-    with pytest.raises(ValueError, match="total_jumps"):
-        materialise_mcwf_ensemble_probe("mcwf_ensemble")
+def _repeated(rows: list[dict[str, object]]) -> list[dict[str, object]]:
+    """Return the rows with the first one in place of the second."""
+    return [rows[0], rows[0], *rows[2:]]
 
-    def _no_cert(*_a: object, **_k: object) -> dict[str, object]:
-        return {"certificate": "nope"}
 
-    monkeypatch.setattr(mcwf_product, "_run_ambient_mcwf_json", _no_cert)
-    with pytest.raises(ValueError, match="certificate"):
-        materialise_reproducibility_probe()
+@pytest.mark.parametrize(
+    ("field", "damage", "message"),
+    [
+        ("surfaces", lambda _rows: ["x"], "mapping"),
+        ("surfaces", lambda rows: _first_row(rows, surface_id="  "), "blank"),
+        ("surfaces", _repeated, "duplicate surface_id"),
+        ("surfaces", lambda rows: _first_row(rows, ambient_symbol=""), "ambient_symbol"),
+        ("surface_count", lambda _count: 99, "surface_count"),
+        ("boundaries", lambda _rows: [1], "mapping"),
+        ("boundaries", lambda rows: _first_row(rows, boundary_id=""), "boundary_id"),
+        ("boundaries", _repeated, "duplicate boundary_id"),
+        ("boundary_count", lambda _count: 99, "boundary_count"),
+    ],
+    ids=[
+        "surface that is no mapping",
+        "blank surface",
+        "repeated surface",
+        "surface without symbol",
+        "wrong surface count",
+        "boundary that is no mapping",
+        "blank boundary",
+        "repeated boundary",
+        "wrong boundary count",
+    ],
+)
+def test_registry_integrity_refuses_a_damaged_field(
+    field: str, damage: Callable[[Any], object], message: str
+) -> None:
+    """Rows that are no mappings, blank, repeated or incomplete break the registry."""
+    registry = build_open_system_mcwf_product_registry()
+    with pytest.raises(ValueError, match=message):
+        assert_open_system_mcwf_product_integrity({**registry, field: damage(registry[field])})
 
-    def _fail_cert(*_a: object, **_k: object) -> dict[str, object]:
-        return {"certificate": {"passed": False}}
 
-    monkeypatch.setattr(mcwf_product, "_run_ambient_mcwf_json", _fail_cert)
-    with pytest.raises(ValueError, match="did not pass"):
-        materialise_reproducibility_probe()
-
+def test_registry_integrity_refuses_a_missing_surface() -> None:
+    """The ensemble surface cannot be left out, even with a matching count."""
     registry = build_open_system_mcwf_product_registry()
     surfaces = cast(list[dict[str, object]], registry["surfaces"])
-    not_map = dict(registry)
-    not_map["surfaces"] = cast(list[dict[str, object]], ["x"])
-    with pytest.raises(ValueError, match="mapping"):
-        assert_open_system_mcwf_product_integrity(not_map)
-
-    blank_id = dict(registry)
-    blank_caps = [dict(row) for row in surfaces]
-    blank_caps[0]["surface_id"] = "  "
-    blank_id["surfaces"] = blank_caps
-    with pytest.raises(ValueError, match="blank"):
-        assert_open_system_mcwf_product_integrity(blank_id)
-
-    dup = dict(registry)
-    dup_caps = [dict(row) for row in surfaces]
-    dup_caps[1] = dict(dup_caps[0])
-    dup["surfaces"] = dup_caps
-    with pytest.raises(ValueError, match="duplicate surface_id"):
-        assert_open_system_mcwf_product_integrity(dup)
-
-    no_symbol = dict(registry)
-    sym = [dict(row) for row in surfaces]
-    sym[0]["ambient_symbol"] = ""
-    no_symbol["surfaces"] = sym
-    with pytest.raises(ValueError, match="ambient_symbol"):
-        assert_open_system_mcwf_product_integrity(no_symbol)
-
-    no_mcwf = dict(registry)
-    filtered = [dict(row) for row in surfaces if row["surface_id"] != "mcwf_ensemble"]
-    no_mcwf["surfaces"] = filtered
-    no_mcwf["surface_count"] = len(filtered)
+    kept = [row for row in surfaces if row["surface_id"] != "mcwf_ensemble"]
+    damaged = {**registry, "surfaces": kept, "surface_count": len(kept)}
     with pytest.raises(ValueError, match="mcwf_ensemble|drift"):
-        assert_open_system_mcwf_product_integrity(no_mcwf)
+        assert_open_system_mcwf_product_integrity(damaged)
 
-    bounds = cast(list[dict[str, object]], registry["boundaries"])
-    b_not_map = dict(registry)
-    b_not_map["boundaries"] = cast(list[dict[str, object]], [1])
-    with pytest.raises(ValueError, match="mapping"):
-        assert_open_system_mcwf_product_integrity(b_not_map)
 
-    blank_b = dict(registry)
-    bb = [dict(row) for row in bounds]
-    bb[0]["boundary_id"] = ""
-    blank_b["boundaries"] = bb
-    with pytest.raises(ValueError, match="boundary_id"):
-        assert_open_system_mcwf_product_integrity(blank_b)
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [({"label": ""}, "label"), ({"gamma_deph": -1.0}, "gamma_deph")],
+    ids=["blank label", "negative rate"],
+)
+def test_noise_model_export_refuses_a_bad_value(changes: dict[str, Any], message: str) -> None:
+    """A model without a label or with a negative rate is not written."""
+    with pytest.raises(ValueError, match=message):
+        export_sim_noise_model(**{"gamma_amp": 0.1, "gamma_deph": 0.0, **changes})
 
-    dup_b = dict(registry)
-    db = [dict(row) for row in bounds]
-    db[1] = dict(db[0])
-    dup_b["boundaries"] = db
-    with pytest.raises(ValueError, match="duplicate boundary_id"):
-        assert_open_system_mcwf_product_integrity(dup_b)
 
-    count_mismatch = dict(registry)
-    count_mismatch["surface_count"] = 99
-    with pytest.raises(ValueError, match="surface_count"):
-        assert_open_system_mcwf_product_integrity(count_mismatch)
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"gamma_amp": "x"}, "gamma_amp"),
+        ({"gamma_deph": True}, "gamma_deph"),
+        ({"label": 1}, "label"),
+    ],
+    ids=["text as rate", "truth value as rate", "number as label"],
+)
+def test_noise_model_import_refuses_a_field_of_another_type(
+    changes: dict[str, object], message: str
+) -> None:
+    """Each field of a stored model keeps its type."""
+    stored = export_sim_noise_model(gamma_amp=0.1, gamma_deph=0.0, label="x")
+    with pytest.raises(ValueError, match=message):
+        import_sim_noise_model({**stored, **changes})
 
-    bcount = dict(registry)
-    bcount["boundary_count"] = 99
-    with pytest.raises(ValueError, match="boundary_count"):
-        assert_open_system_mcwf_product_integrity(bcount)
 
-    with pytest.raises(ValueError, match="label"):
-        export_sim_noise_model(gamma_amp=0.1, gamma_deph=0.0, label="")
-    with pytest.raises(ValueError, match="gamma_deph"):
-        export_sim_noise_model(gamma_amp=0.1, gamma_deph=-1.0)
-    with pytest.raises(ValueError, match="gamma_amp"):
-        import_sim_noise_model(
-            {
-                "schema": NOISE_MODEL_SCHEMA_ID,
-                "domain": "simulation_only",
-                "hardware_noise_fidelity_claim": False,
-                "gamma_amp": "x",
-                "gamma_deph": 0.0,
-                "label": "x",
-            }
-        )
-    with pytest.raises(ValueError, match="gamma_deph"):
-        import_sim_noise_model(
-            {
-                "schema": NOISE_MODEL_SCHEMA_ID,
-                "domain": "simulation_only",
-                "hardware_noise_fidelity_claim": False,
-                "gamma_amp": 0.1,
-                "gamma_deph": True,
-                "label": "x",
-            }
-        )
-    with pytest.raises(ValueError, match="label"):
-        import_sim_noise_model(
-            {
-                "schema": NOISE_MODEL_SCHEMA_ID,
-                "domain": "simulation_only",
-                "hardware_noise_fidelity_claim": False,
-                "gamma_amp": 0.1,
-                "gamma_deph": 0.0,
-                "label": 1,
-            }
-        )
+def test_noise_model_import_refuses_what_is_no_mapping() -> None:
+    """A text in place of a stored model is named as such."""
     with pytest.raises(ValueError, match="mapping"):
         import_sim_noise_model(cast(Any, "not-a-map"))
 
@@ -880,119 +820,10 @@ def test_iter_boundaries_without_kind_returns_full_catalogue() -> None:
     assert {row.boundary_id for row in rows} == set(list_open_system_boundary_ids())
 
 
-def test_surface_map_refuses_blank_surface_id(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Catalogue map refuses a blank surface_id after construction."""
-    blank = OpenSystemSurfaceRow(
-        surface_id="tmp",
-        kind="mcwf_ensemble",
-        title="t",
-        summary="s",
-        ambient_module="m",
-        ambient_symbol="x",
-    )
-    object.__setattr__(blank, "surface_id", "  ")
-    monkeypatch.setattr(mcwf_product, "_SURFACES", (blank,))
-    with pytest.raises(RuntimeError, match="blank surface_id"):
-        mcwf_product._surface_map()
-
-
-def test_surface_map_refuses_duplicate_surface_id(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Catalogue map refuses duplicate surface identifiers."""
-    row = OpenSystemSurfaceRow(
-        surface_id="dup",
-        kind="mcwf_ensemble",
-        title="t",
-        summary="s",
-        ambient_module="m",
-        ambient_symbol="x",
-    )
-    monkeypatch.setattr(mcwf_product, "_SURFACES", (row, row))
-    with pytest.raises(RuntimeError, match="duplicate surface_id"):
-        mcwf_product._surface_map()
-
-
-def test_surface_map_refuses_empty_catalogue(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Catalogue map refuses an empty surface catalogue."""
-    monkeypatch.setattr(mcwf_product, "_SURFACES", ())
-    with pytest.raises(RuntimeError, match="must be non-empty"):
-        mcwf_product._surface_map()
-
-
-def test_ambient_mcwf_subprocess_called_process_error(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """CalledProcessError from ambient MCWF subprocess is fail-closed."""
-
-    def boom(*_a: object, **_k: object) -> object:
-        raise subprocess.CalledProcessError(1, "x", stderr="mcwf boom")
-
-    monkeypatch.setattr(subprocess, "run", boom)
-    with pytest.raises(ValueError, match="ambient MCWF subprocess failed"):
-        materialise_mcwf_ensemble_probe("mcwf_ensemble", n_trajectories=1)
-
-
-def test_ambient_mcwf_subprocess_timeout(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """TimeoutExpired from ambient MCWF subprocess is fail-closed."""
-
-    def timeout(*_a: object, **_k: object) -> object:
-        raise subprocess.TimeoutExpired(cmd="x", timeout=1)
-
-    monkeypatch.setattr(subprocess, "run", timeout)
-    with pytest.raises(ValueError, match="timed out"):
-        materialise_mcwf_ensemble_probe("mcwf_ensemble", n_trajectories=1)
-
-
-def test_ambient_mcwf_subprocess_non_json(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Non-JSON stdout from ambient MCWF subprocess is fail-closed."""
-
-    class _Out:
-        stdout = "not-json\n"
-
-    monkeypatch.setattr(subprocess, "run", lambda *_a, **_k: _Out())
-    with pytest.raises(ValueError, match="non-JSON"):
-        materialise_mcwf_ensemble_probe("mcwf_ensemble", n_trajectories=1)
-
-
-def test_ambient_mcwf_subprocess_non_object_json(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """JSON array (not object) payload from ambient MCWF is fail-closed."""
-
-    class _Out:
-        stdout = "[1, 2, 3]\n"
-
-    monkeypatch.setattr(subprocess, "run", lambda *_a, **_k: _Out())
-    with pytest.raises(ValueError, match="must be an object"):
-        materialise_mcwf_ensemble_probe("mcwf_ensemble", n_trajectories=1)
-
-
-def test_reproducibility_probe_refuses_when_path_blocked(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Reproducibility materialisation fails closed when path eligibility refuses."""
-    blocked = PathEligibilityDecision(
-        outcome="refused",
-        allowed=False,
-        reason="open-system path refused under product honesty gates",
-        blockers=("forced refusal for coverage",),
-    )
-    monkeypatch.setattr(
-        mcwf_product,
-        "decide_open_system_path",
-        lambda *_a, **_k: blocked,
-    )
-    with pytest.raises(ValueError, match="reproducibility probe refused"):
-        materialise_reproducibility_probe()
+def test_reproducibility_probe_refuses_a_claim_about_unseeded_variance() -> None:
+    """Two runs with one seed say nothing about the variance of unseeded runs."""
+    with pytest.raises(ValueError, match="reproducibility probe refused: .*unseeded"):
+        materialise_reproducibility_probe(unseeded_variance_claim=True)
 
 
 def test_integrity_rejects_boundary_set_drift() -> None:

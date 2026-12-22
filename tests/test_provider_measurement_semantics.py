@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from math import pi
-from typing import NoReturn
+from typing import Any
 
 import pytest
 from qiskit import ClassicalRegister, QuantumCircuit
@@ -32,6 +32,25 @@ from scpn_quantum_control.hardware.provider_semantics import (
     GateModelObservation,
     WorkloadSemantics,
 )
+
+
+def _recording(kind: type[Any], *arguments: object, **options: object) -> Any:
+    """Return a native device of ``kind`` that also remembers every circuit it executes.
+
+    The adapters recognise a provider by the module of its device type, so the type keeps
+    the name and module of ``kind``.
+    """
+    executed: list[object] = []
+
+    def run(device: object, circuits: object, *positional: object, **named: object) -> object:
+        """Execute natively and remember the circuits."""
+        executed.append(circuits)
+        return kind.run(device, circuits, *positional, **named)
+
+    recording = type(kind.__name__, (kind,), {"run": run, "__module__": kind.__module__})
+    device = recording(*arguments, **options)
+    device.executed = executed
+    return device
 
 
 def _partial_permutation(*, separate_registers: bool = False) -> QuantumCircuit:
@@ -82,51 +101,47 @@ def test_provider_measurement_semantics_01(route: str, separate_registers: bool)
     assert hal.result(job) is result
 
 
-def test_iqm_failed_target_compilation_never_retries_without_target(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_iqm_failed_target_compilation_never_retries_without_target() -> None:
     """A genuine one-qubit native Target cannot admit a three-qubit request."""
     hal = HardwareAbstractionLayer.with_builtin_profiles()
-    native = GenericBackendV2(1, basis_gates=["rz", "sx", "x"], noise_info=False, seed=7)
-    calls: list[tuple[object, dict[str, object]]] = []
-
-    def forbidden_run(circuits: object, **options: object) -> NoReturn:
-        """Record any transport crossing without creating a provider job."""
-        calls.append((circuits, options))
-        raise AssertionError("invalid selected target reached provider run")
-
-    monkeypatch.setattr(native, "run", forbidden_run)
+    native = _recording(
+        GenericBackendV2, 1, basis_gates=["rz", "sx", "x"], noise_info=False, seed=7
+    )
     hal.register_backend(IQMHALAdapter(hal.profile("iqm_cloud"), backend=native))
     workload = iqm_qiskit_workload(_partial_permutation(), workload_id="too_wide", shots=8)
     with pytest.raises(IQMTargetCompilationError):
         hal.submit("iqm_cloud", workload, approval_id="offline-refusal-only")
-    assert calls == []
+    assert native.executed == []
+
+    fitting = QuantumCircuit(1, 1)
+    fitting.x(0)
+    fitting.measure(0, 0)
+    admitted = iqm_qiskit_workload(fitting, workload_id="fits", shots=8)
+    job = hal.submit("iqm_cloud", admitted, approval_id="offline-native-only")
+    assert hal.result(job).counts == {"1": 8}
+    assert len(native.executed) == 1
 
 
-def test_provider_measurement_semantics_02(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_provider_measurement_semantics_02() -> None:
     """Explicit shot capacity and unsupported IR refuse before any backend run."""
     built_in = HardwareAbstractionLayer.with_builtin_profiles().profile("local_qiskit_aer")
     profile = replace(built_in, capabilities=replace(built_in.capabilities, max_shots=4))
     hal = HardwareAbstractionLayer((profile,))
-    native = AerSimulator(max_parallel_threads=1)
-    calls: list[object] = []
-
-    def forbidden_run(circuits: object, **options: object) -> NoReturn:
-        """Detect a transport crossing independently of admission implementation."""
-        calls.append(circuits)
-        raise AssertionError("rejected request reached provider run")
-
-    monkeypatch.setattr(native, "run", forbidden_run)
+    native = _recording(AerSimulator, max_parallel_threads=1)
     hal.register_backend(QiskitAerHALAdapter(profile, backend=native))
     workload = qiskit_circuit_to_workload(_partial_permutation(), workload_id="cap", shots=5)
     with pytest.raises(ValueError, match="shots"):
         hal.submit(profile.backend_id, workload)
     with pytest.raises(ValueError, match="IR format"):
         hal.submit(profile.backend_id, replace(workload, ir_format="quil", shots=4))
-    assert calls == []
+    assert native.executed == []
+
+    job = hal.submit(profile.backend_id, replace(workload, shots=4))
+    assert hal.result(job).counts == {"01": 4}
+    assert len(native.executed) == 1
 
 
-def test_provider_measurement_semantics_03(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_provider_measurement_semantics_03() -> None:
     """Changing a native target cannot submit the previously admitted payload."""
     workload = iqm_qiskit_workload(_partial_permutation(), workload_id="target_change", shots=8)
     good = HardwareAbstractionLayer.with_builtin_profiles()
@@ -137,19 +152,13 @@ def test_provider_measurement_semantics_03(monkeypatch: pytest.MonkeyPatch) -> N
     assert evidence.counts == {"01": 8}
 
     changed = HardwareAbstractionLayer.with_builtin_profiles()
-    invalid = GenericBackendV2(1, basis_gates=["rz", "sx", "x"], noise_info=False, seed=8)
-    calls: list[object] = []
-
-    def forbidden_run(circuits: object, **options: object) -> NoReturn:
-        """Detect stale-payload execution on the newly selected native target."""
-        calls.append(circuits)
-        raise AssertionError("changed target accepted incompatible compiled payload")
-
-    monkeypatch.setattr(invalid, "run", forbidden_run)
+    invalid = _recording(
+        GenericBackendV2, 1, basis_gates=["rz", "sx", "x"], noise_info=False, seed=8
+    )
     changed.register_backend(IQMHALAdapter(changed.profile("iqm_cloud"), backend=invalid))
     with pytest.raises(IQMTargetCompilationError):
         changed.submit("iqm_cloud", workload, approval_id="offline-refusal-only")
-    assert calls == []
+    assert invalid.executed == []
     assert good.result(original) is evidence
     assert evidence.counts == {"01": 8}
 
@@ -278,9 +287,7 @@ def test_braket_shared_symbol_binds_once_and_preserves_original_source(
     assert hal.result(job) is result
 
 
-def test_braket_target_capacity_and_instruction_refusal_precede_transport(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_braket_target_capacity_and_instruction_refusal_precede_transport() -> None:
     """Pinned target, shot limit and unsupported source cannot invoke native run."""
     from braket.circuits import Circuit
     from braket.devices import LocalSimulator
@@ -293,15 +300,7 @@ def test_braket_target_capacity_and_instruction_refusal_precede_transport(
     built_in = HardwareAbstractionLayer.with_builtin_profiles().profile("local_braket_sv")
     profile = replace(built_in, capabilities=replace(built_in.capabilities, max_shots=4))
     hal = HardwareAbstractionLayer((profile,))
-    native = LocalSimulator("braket_sv")
-    calls: list[object] = []
-
-    def forbidden_run(circuit: object, **options: object) -> NoReturn:
-        """Detect a provider crossing independently of request admission."""
-        calls.append(circuit)
-        raise AssertionError("invalid request reached native Braket run")
-
-    monkeypatch.setattr(native, "run", forbidden_run)
+    native = _recording(LocalSimulator, "braket_sv")
     hal.register_backend(BraketLocalHALAdapter(profile, device=native))
     workload = braket_circuit_to_workload(
         Circuit().x(0).measure(0),
@@ -316,7 +315,13 @@ def test_braket_target_capacity_and_instruction_refusal_precede_transport(
         hal.submit(profile.backend_id, replace(workload, shots=5))
     with pytest.raises(ValueError, match="IR format"):
         hal.submit(profile.backend_id, replace(workload, ir_format="quil"))
-    assert calls == []
+    assert native.executed == []
+
+    admitted = braket_circuit_to_workload(
+        Circuit().x(0).measure(0), workload_id="braket_admitted", shots=4, capture_semantics=True
+    )
+    assert hal.result(hal.submit(profile.backend_id, admitted)).counts == {"1": 4}
+    assert len(native.executed) == 1
 
 
 @pytest.mark.parametrize("route", ["aer", "iqm", "runtime"])

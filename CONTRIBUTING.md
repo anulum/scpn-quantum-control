@@ -47,9 +47,10 @@ the kernel OOM killer. JSON output records byte counts in the job log.
 An environment budget override or unavailable cgroup allowance fails the check;
 it never treats an unrestricted host as container evidence. Cgroup readings are
 snapshots, not reservations or a guarantee against concurrent memory pressure.
-`tests/test_check_container_memory_budget.py` exercises injected controller
-files and workflow wiring locally. Only an actual successful Docker job at the
-published commit proves the hosted container behaviour.
+`tests/test_check_container_memory_budget.py` judges the readings as values,
+checks the workflow wiring and, where the machine has a user service manager,
+runs the checker in a control group limited to 1 GiB. Only a successful Docker
+job at the published commit proves the hosted container behaviour.
 
 ## Setup
 

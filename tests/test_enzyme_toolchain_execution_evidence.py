@@ -11,19 +11,24 @@
 from __future__ import annotations
 
 import json
+import platform
+import re
+import sys
 from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
 import pytest
 
-import scpn_quantum_control.compiler.mlir_enzyme_execution_runner as runner
 from scpn_quantum_control.compiler import (
     EnzymeToolchainADCase,
     EnzymeToolchainADExecutionEvidence,
     run_enzyme_toolchain_execution_evidence,
 )
-from scpn_quantum_control.compiler.mlir_enzyme_execution_runner import resolve_enzyme_toolchain
+from scpn_quantum_control.compiler.mlir_enzyme_execution_runner import (
+    EnzymeKernel,
+    resolve_enzyme_toolchain,
+)
 
 _EVIDENCE_DIR = Path(__file__).resolve().parents[1] / "data" / "differentiable_phase_qnode"
 
@@ -59,22 +64,33 @@ def _rebuild(payload: dict[str, object]) -> EnzymeToolchainADExecutionEvidence:
     )
 
 
-def _write_executable(path: Path, body: str = "printf 'fake LLVM 18.1.3\\n'\n") -> None:
-    """Create a tiny executable script for resolver tests."""
-    path.write_text(f"#!/bin/sh\n{body}", encoding="utf-8")
-    path.chmod(0o700)
+needs_enzyme = pytest.mark.skipif(
+    resolve_enzyme_toolchain() is None, reason="clang, opt and the Enzyme plugin are not installed"
+)
 
 
-def _patch_which(
-    monkeypatch: pytest.MonkeyPatch,
-    commands: dict[str, str],
-) -> None:
-    """Patch the runner's PATH resolver with a typed command map."""
+@pytest.fixture
+def machine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Give this process an empty home and an empty folder as its whole search path."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("PATH", str(tmp_path / "bin"))
+    monkeypatch.delenv("SCPN_ENZYME_PLUGIN", raising=False)
+    (tmp_path / "bin").mkdir()
+    return tmp_path
 
-    def which(command: str) -> str | None:
-        return commands.get(command)
 
-    monkeypatch.setattr(cast("Any", runner).shutil, "which", which)
+def _install_programs(machine: Path, program: str = sys.executable) -> None:
+    """Install ``program`` under both compiler names; the resolver takes what the path offers."""
+    for name in ("clang", "opt"):
+        (machine / "bin" / name).symlink_to(program)
+
+
+def _install_plugin(machine: Path, release: str, name: str) -> Path:
+    """Place a plugin file where a user installs a release."""
+    plugin = machine / ".local" / "opt" / f"enzyme-{release}" / "lib" / name
+    plugin.parent.mkdir(parents=True)
+    plugin.write_bytes(b"plugin")
+    return plugin
 
 
 def test_runner_is_gated_or_executes_beyond_scalar() -> None:
@@ -216,67 +232,53 @@ def test_aggregate_rejects_gradient_error_over_tolerance() -> None:
         )
 
 
-def test_toolchain_resolver_rejects_relative_plugin_override(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
+@pytest.mark.parametrize("override", ["relative/LLVMEnzyme-18.so", "/nonexistent/plugin.so"])
+def test_an_unusable_plugin_override_hides_an_installed_plugin(
+    machine: Path, monkeypatch: pytest.MonkeyPatch, override: str
 ) -> None:
-    """Relative Enzyme plugin overrides are rejected before subprocess probing."""
-    clang = tmp_path / "clang"
-    opt = tmp_path / "opt"
-    _write_executable(clang)
-    _write_executable(opt)
-    commands = {"clang": str(clang), "opt": str(opt)}
+    """The user's choice is never replaced by another plugin."""
+    _install_programs(machine)
+    _install_plugin(machine, "v0.0.2", "LLVMEnzyme-18.so")
+    assert resolve_enzyme_toolchain() is not None
 
-    monkeypatch.setenv("SCPN_ENZYME_PLUGIN", "relative/LLVMEnzyme-18.so")
-    _patch_which(monkeypatch, commands)
+    monkeypatch.setenv("SCPN_ENZYME_PLUGIN", override)
 
     assert resolve_enzyme_toolchain() is None
 
 
-def test_toolchain_resolver_rejects_non_executable_compiler(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    """Compiler command paths must point at executable files."""
-    clang = tmp_path / "clang"
-    opt = tmp_path / "opt"
-    plugin = tmp_path / "LLVMEnzyme-18.so"
-    clang.write_text("#!/bin/sh\n", encoding="utf-8")
-    opt.write_text("#!/bin/sh\n", encoding="utf-8")
-    opt.chmod(0o700)
-    plugin.write_text("plugin", encoding="utf-8")
-    commands = {"clang": str(clang), "opt": str(opt)}
-
-    monkeypatch.setenv("SCPN_ENZYME_PLUGIN", str(plugin))
-    _patch_which(monkeypatch, commands)
+def test_toolchain_resolver_rejects_non_executable_compiler(machine: Path) -> None:
+    """A compiler file without the right to run is no compiler."""
+    _install_programs(machine)
+    _install_plugin(machine, "v0.0.2", "LLVMEnzyme-18.so")
+    (machine / "bin" / "clang").unlink()
+    (machine / "bin" / "clang").write_text("#!/bin/sh\n", encoding="utf-8")
 
     assert resolve_enzyme_toolchain() is None
 
 
-def test_toolchain_resolver_accepts_absolute_admitted_toolchain(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
+def test_toolchain_resolver_accepts_programs_of_the_path_and_the_named_plugin(
+    machine: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Absolute executable compiler paths and absolute plugins are admitted."""
-    clang = tmp_path / "clang"
-    opt = tmp_path / "opt"
-    plugin = tmp_path / "LLVMEnzyme-18.so"
-    _write_executable(clang, "printf 'fake clang 18.1.3\\n'\n")
-    _write_executable(opt, "printf 'fake opt 18.1.3\\n'\n")
-    plugin.write_text("plugin", encoding="utf-8")
-    commands = {"clang": str(clang), "opt": str(opt)}
-
+    """The toolchain names both programs, the plugin of the override and their versions."""
+    _install_programs(machine)
+    _install_plugin(machine, "v0.0.2", "LLVMEnzyme-18.so")
+    plugin = machine / "own-build.so"
+    plugin.write_bytes(b"plugin")
     monkeypatch.setenv("SCPN_ENZYME_PLUGIN", str(plugin))
-    _patch_which(monkeypatch, commands)
 
     toolchain = resolve_enzyme_toolchain()
 
     assert toolchain is not None
-    assert toolchain.clang == str(clang.resolve())
-    assert toolchain.opt == str(opt.resolve())
+    assert (toolchain.clang, toolchain.opt) == tuple(
+        str(machine / "bin" / name) for name in ("clang", "opt")
+    )
     assert toolchain.plugin == str(plugin.resolve())
-    assert toolchain.metadata["clang"] == "fake clang 18.1.3"
-    assert toolchain.metadata["opt"] == "fake opt 18.1.3"
+    version = f"Python {platform.python_version()}"
+    assert toolchain.metadata == {
+        "clang": version,
+        "opt": version,
+        "enzyme_plugin": "own-build.so",
+    }
 
 
 def test_committed_evidence_artifacts_are_valid() -> None:
@@ -292,200 +294,89 @@ def test_committed_evidence_artifacts_are_valid() -> None:
             assert rebuilt.max_gradient_error <= rebuilt.gradient_parity_tolerance
 
 
-_FAKE_CLANG_SCRIPT = '''#!/usr/bin/env python3
-"""Admitted fake clang: copies C source to IR, links marker-driven kernels."""
-import sys
-from pathlib import Path
-
-args = sys.argv[1:]
-if "--version" in args:
-    print("fake clang 18.1.3")
-    sys.exit(0)
-out = Path(args[args.index("-o") + 1])
-if "-emit-llvm" in args:
-    source = next(argument for argument in args if argument.endswith(".c"))
-    out.write_text(Path(source).read_text(encoding="utf-8"), encoding="utf-8")
-    sys.exit(0)
-source = next(argument for argument in args if argument.endswith(".ll"))
-text = Path(source).read_text(encoding="utf-8")
-if "EXITCODE7" in text:
-    out.write_text("#!/bin/sh\\nexit 7\\n", encoding="utf-8")
-elif "BADOUT" in text:
-    out.write_text('#!/bin/sh\\nprintf "not-a-number\\\\n"\\n', encoding="utf-8")
-else:
-    marker = next(line for line in text.splitlines() if "GRADIENT:" in line)
-    values = marker.split("GRADIENT:", 1)[1].split("*", 1)[0].split()
-    body = "".join(f'printf "%s\\\\n" "{value}"\\n' for value in values)
-    out.write_text("#!/bin/sh\\n" + body, encoding="utf-8")
-out.chmod(0o700)
-sys.exit(0)
-'''
-
-_FAKE_OPT_SCRIPT = '''#!/usr/bin/env python3
-"""Admitted fake opt: fails on the OPTFAIL marker, otherwise passes IR through."""
-import sys
-from pathlib import Path
-
-args = sys.argv[1:]
-if "--version" in args:
-    print("fake opt 18.1.3")
-    sys.exit(0)
-out = Path(args[args.index("-o") + 1])
-source = next(
-    argument
-    for argument in args
-    if argument.endswith(".ll") and argument != str(out)
-)
-text = Path(source).read_text(encoding="utf-8")
-if "OPTFAIL" in text:
-    sys.stderr.write("enzyme pass rejected the kernel: OPTFAIL marker\\n")
-    sys.exit(1)
-out.write_text(text, encoding="utf-8")
-sys.exit(0)
-'''
-
-
-def _install_fake_toolchain(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Install an admitted marker-driven fake clang/opt/plugin toolchain."""
-    clang = tmp_path / "clang"
-    opt = tmp_path / "opt"
-    plugin = tmp_path / "LLVMEnzyme-18.so"
-    clang.write_text(_FAKE_CLANG_SCRIPT, encoding="utf-8")
-    clang.chmod(0o700)
-    opt.write_text(_FAKE_OPT_SCRIPT, encoding="utf-8")
-    opt.chmod(0o700)
-    plugin.write_text("plugin", encoding="utf-8")
-    monkeypatch.setenv("SCPN_ENZYME_PLUGIN", str(plugin))
-    _patch_which(monkeypatch, {"clang": str(clang), "opt": str(opt)})
-
-
-def _double_gradient(x: runner.FloatArray) -> runner.FloatArray:
-    """Return the analytic gradient of the sum of squares kernel."""
-    return cast("runner.FloatArray", np.asarray(2.0 * x, dtype=np.float64))
-
-
-def _identity_matrix_gradient(x: runner.FloatArray) -> runner.FloatArray:
-    """Return the analytic gradient of the 2x2 trace kernel."""
-    return np.array([1.0, 0.0, 0.0, 1.0], dtype=np.float64)
-
-
-def _fake_case(case_id: str, family: str, body_marker: str, size: int) -> Any:
-    """Build a private battery case whose body carries a fake-toolchain marker."""
-    references: dict[str, Any] = {
-        "fake_scalar_square": _double_gradient,
-        "fake_matrix_trace": _identity_matrix_gradient,
-    }
-    return runner._EnzymeCase(
+def _kernel(case_id: str, body: str) -> EnzymeKernel:
+    """Return a C function whose reference is the gradient of the sum of two squares."""
+    return EnzymeKernel(
         case_id=case_id,
-        operation_family=family,
-        body=body_marker,
-        inputs=np.arange(1.0, float(size) + 1.0, dtype=np.float64),
-        reference_gradient=references.get(case_id, _double_gradient),
+        operation_family="vector",
+        body=body,
+        inputs=np.array([1.0, 2.0]),
+        reference_gradient=lambda x: np.asarray(2.0 * x, dtype=np.float64),
     )
 
 
-def _patch_battery(monkeypatch: pytest.MonkeyPatch, cases: tuple[Any, ...]) -> None:
-    """Replace the runner battery with the injected cases."""
-    monkeypatch.setattr(runner, "_battery", lambda: cases)
+@needs_enzyme
+@pytest.mark.parametrize(
+    ("body", "failure"),
+    [
+        ("return y[0];", "clang: 1 error generated."),
+        ("extern double unknown(double); return unknown(x[0]);", "opt: .*@unknown"),
+        (
+            "return x[0] * x[0]; }\n"
+            "extern void _Exit(int);\n"
+            "__attribute__((constructor)) static void stop(void) { _Exit(7);",
+            "execution returned 7",
+        ),
+        ('puts("text"); return x[0] * x[0];', "ValueError: could not convert string .*'text'"),
+    ],
+)
+def test_runner_names_the_stage_that_refuses_a_kernel(body: str, failure: str) -> None:
+    """Compiler, Enzyme pass, execution and output of a real kernel each end as a hard gap."""
+    sound = _kernel("sound", "return x[0] * x[0] + x[1] * x[1];")
+    evidence = run_enzyme_toolchain_execution_evidence(kernels=(sound, _kernel("probe", body)))
+    executed, gap = evidence.cases
+    assert (executed.case_id, executed.status) == ("sound", "executed")
+    assert (gap.case_id, gap.status) == ("probe", "hard_gap")
+    assert (gap.gradient_error, gap.runtime_seconds) == (None, None)
+    assert re.fullmatch(failure, str(gap.failure_class), re.DOTALL) or re.match(
+        failure, str(gap.failure_class)
+    )
 
 
-def test_runner_executes_battery_through_admitted_fake_toolchain(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    """The public runner executes real admitted subprocesses end to end."""
-    _install_fake_toolchain(monkeypatch, tmp_path)
-    scalar = _fake_case("fake_scalar_square", "scalar", "/* GRADIENT:2 4 */ return 0;", 2)
-    matrix = _fake_case("fake_matrix_trace", "matrix", "/* GRADIENT:1 0 0 1 */ return 0;", 4)
-    _patch_battery(monkeypatch, (scalar, matrix))
-
-    evidence = run_enzyme_toolchain_execution_evidence(artifact_id="fake-toolchain-probe")
-
-    assert evidence.toolchain_available is True
-    assert evidence.toolchain["clang"] == "fake clang 18.1.3"
-    assert evidence.toolchain["opt"] == "fake opt 18.1.3"
-    assert [case.status for case in evidence.cases] == ["executed", "executed"]
-    assert evidence.beyond_scalar_executed is True
-    assert evidence.executed_operation_families == ("scalar", "matrix")
-    assert evidence.max_gradient_error == 0.0
+@needs_enzyme
+def test_a_long_message_of_the_toolchain_is_cut_in_the_record() -> None:
+    """A row keeps the start of the message, which names the stage, and no more than 200 characters."""
+    name = "unknown_" + "x" * 300
+    body = f"extern double {name}(double); return {name}(x[0]);"
+    sound = _kernel("sound", "return x[0] * x[0] + x[1] * x[1];")
+    evidence = run_enzyme_toolchain_execution_evidence(kernels=(sound, _kernel("probe", body)))
+    failure = evidence.cases[1].failure_class
+    assert failure is not None and failure.startswith("opt: ") and len(failure) == 200
 
 
-def test_runner_classifies_differentiation_stage_failure(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    """A failing Enzyme pass yields a hard gap naming the stage and reason."""
-    _install_fake_toolchain(monkeypatch, tmp_path)
-    scalar = _fake_case("fake_scalar_square", "scalar", "/* GRADIENT:2 4 */ return 0;", 2)
-    failing = _fake_case("fake_optfail", "vector", "/* OPTFAIL */ return 0;", 3)
-    _patch_battery(monkeypatch, (scalar, failing))
+@needs_enzyme
+def test_a_wrong_gradient_is_measured_and_refused() -> None:
+    """The error is that of the compiled derivative, and no evidence accepts a wrong one."""
+    wrong = _kernel("wrong", "return x[0] * x[0];")
+    with pytest.raises(ValueError, match="exceeds the declared parity tolerance"):
+        run_enzyme_toolchain_execution_evidence(kernels=(wrong,))
 
-    evidence = run_enzyme_toolchain_execution_evidence(artifact_id="fake-optfail-probe")
+    evidence = run_enzyme_toolchain_execution_evidence(
+        kernels=(wrong,), gradient_parity_tolerance=4.0
+    )
 
-    gap = evidence.cases[1]
-    assert gap.status == "hard_gap"
-    assert gap.failure_class is not None
-    assert gap.failure_class.startswith("opt:")
-    assert "OPTFAIL" in gap.failure_class
-    assert evidence.executed_operation_families == ("scalar",)
+    assert [(case.status, case.gradient_error) for case in evidence.cases] == [("executed", 4.0)]
+    assert evidence.max_gradient_error == 4.0
 
 
-def test_runner_classifies_nonzero_kernel_exit(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    """A differentiated kernel exiting non-zero is recorded as an execution hard gap."""
-    _install_fake_toolchain(monkeypatch, tmp_path)
-    scalar = _fake_case("fake_scalar_square", "scalar", "/* GRADIENT:2 4 */ return 0;", 2)
-    crashing = _fake_case("fake_exitcode", "vector", "/* EXITCODE7 */ return 0;", 3)
-    _patch_battery(monkeypatch, (scalar, crashing))
-
-    evidence = run_enzyme_toolchain_execution_evidence(artifact_id="fake-exit-probe")
-
-    gap = evidence.cases[1]
-    assert gap.status == "hard_gap"
-    assert gap.failure_class == "execution returned 7"
+def test_evidence_without_any_kernel_is_refused() -> None:
+    """An empty battery shows nothing, whether or not the toolchain is there."""
+    with pytest.raises(ValueError, match="evidence requires at least one case"):
+        run_enzyme_toolchain_execution_evidence(kernels=())
 
 
-def test_runner_classifies_unparseable_kernel_output(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    """Non-numeric kernel output fails closed as a typed hard gap."""
-    _install_fake_toolchain(monkeypatch, tmp_path)
-    scalar = _fake_case("fake_scalar_square", "scalar", "/* GRADIENT:2 4 */ return 0;", 2)
-    garbled = _fake_case("fake_badout", "vector", "/* BADOUT */ return 0;", 3)
-    _patch_battery(monkeypatch, (scalar, garbled))
-
-    evidence = run_enzyme_toolchain_execution_evidence(artifact_id="fake-badout-probe")
-
-    gap = evidence.cases[1]
-    assert gap.status == "hard_gap"
-    assert gap.failure_class is not None
-    assert gap.failure_class.startswith("ValueError:")
-
-
-def test_runner_fails_closed_when_available_toolchain_executes_nothing(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    """An available toolchain that executes no case cannot fabricate evidence."""
-    _install_fake_toolchain(monkeypatch, tmp_path)
-    failing = _fake_case("fake_optfail", "vector", "/* OPTFAIL */ return 0;", 3)
-    _patch_battery(monkeypatch, (failing,))
+def test_runner_fails_closed_when_available_toolchain_executes_nothing(machine: Path) -> None:
+    """Programs that compile nothing give no evidence, not even an empty one."""
+    _install_programs(machine)
+    _install_plugin(machine, "v0.0.2", "LLVMEnzyme-18.so")
 
     with pytest.raises(ValueError, match="available toolchain must execute at least one case"):
-        run_enzyme_toolchain_execution_evidence(artifact_id="fake-all-gap-probe")
+        run_enzyme_toolchain_execution_evidence(artifact_id="all-gap-probe")
 
 
-def test_runner_records_gated_battery_when_toolchain_absent(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+@pytest.mark.usefixtures("machine")
+def test_runner_records_gated_battery_when_toolchain_absent() -> None:
     """A missing toolchain gates every battery case with setup instructions."""
-    monkeypatch.delenv("SCPN_ENZYME_PLUGIN", raising=False)
-    monkeypatch.setattr(runner, "glob", lambda pattern: [])
-    _patch_which(monkeypatch, {})
-
     evidence = run_enzyme_toolchain_execution_evidence(artifact_id="absent-toolchain-probe")
 
     assert evidence.toolchain_available is False
@@ -501,103 +392,46 @@ def test_runner_records_gated_battery_when_toolchain_absent(
     assert evidence.max_gradient_error == 0.0
 
 
-def test_plugin_discovery_skips_non_file_candidates(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    """Prefix discovery skips missing or non-file plugin candidates and fails closed."""
-    clang = tmp_path / "clang"
-    opt = tmp_path / "opt"
-    _write_executable(clang)
-    _write_executable(opt)
-    directory_candidate = tmp_path / "LLVMEnzyme-19.so"
-    directory_candidate.mkdir()
-    missing_candidate = tmp_path / "LLVMEnzyme-18.so"
-    monkeypatch.delenv("SCPN_ENZYME_PLUGIN", raising=False)
-    monkeypatch.setattr(
-        runner,
-        "glob",
-        lambda pattern: [str(missing_candidate), str(directory_candidate)],
-    )
-    _patch_which(monkeypatch, {"clang": str(clang), "opt": str(opt)})
-
-    assert resolve_enzyme_toolchain() is None
-
-
-def test_plugin_discovery_admits_the_newest_regular_prefix_plugin(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    """Prefix discovery admits the last sorted regular plugin, independent of the host install."""
-    clang = tmp_path / "clang"
-    opt = tmp_path / "opt"
-    _write_executable(clang)
-    _write_executable(opt)
-    older = tmp_path / "enzyme-v0.0.1" / "lib" / "LLVMEnzyme-18.so"
-    newer = tmp_path / "enzyme-v0.0.2" / "lib" / "LLVMEnzyme-19.so"
-    for plugin in (older, newer):
-        plugin.parent.mkdir(parents=True)
-        plugin.write_text("plugin", encoding="utf-8")
-    monkeypatch.delenv("SCPN_ENZYME_PLUGIN", raising=False)
-    monkeypatch.setattr(runner, "glob", lambda pattern: [str(older), str(newer)])
-    _patch_which(monkeypatch, {"clang": str(clang), "opt": str(opt)})
+def test_plugin_discovery_admits_the_newest_regular_plugin(machine: Path) -> None:
+    """The highest release counts, not the last name, and neither a folder nor a dead link."""
+    _install_programs(machine)
+    _install_plugin(machine, "v0.0.9", "LLVMEnzyme-18.so")
+    newest = _install_plugin(machine, "v0.0.267", "LLVMEnzyme-18.so")
+    newest.with_name("LLVMEnzyme-19.so").mkdir()
+    newest.with_name("LLVMEnzyme-20.so").symlink_to(machine / "removed.so")
 
     toolchain = resolve_enzyme_toolchain()
 
     assert toolchain is not None
-    assert toolchain.plugin == str(newer.resolve(strict=True))
-    assert toolchain.metadata["enzyme_plugin"] == "LLVMEnzyme-19.so"
+    assert toolchain.plugin == str(newest.resolve())
 
 
-def test_toolchain_resolver_fails_closed_without_path_commands(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    """Missing PATH commands gate the resolver before any subprocess runs."""
-    plugin = tmp_path / "LLVMEnzyme-18.so"
-    plugin.write_text("plugin", encoding="utf-8")
-    monkeypatch.setenv("SCPN_ENZYME_PLUGIN", str(plugin))
-    _patch_which(monkeypatch, {})
+def test_toolchain_resolver_fails_closed_without_path_commands(machine: Path) -> None:
+    """A plugin alone is no toolchain."""
+    _install_plugin(machine, "v0.0.2", "LLVMEnzyme-18.so")
 
     assert resolve_enzyme_toolchain() is None
 
 
-def test_probe_version_reports_unknown_for_unrunnable_tool(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
+@pytest.mark.parametrize("program", [None, "/bin/true"])
+def test_a_program_without_a_version_is_recorded_as_unknown(
+    machine: Path, program: str | None
 ) -> None:
-    """Admitted but unrunnable tools degrade to an unknown version, not a crash."""
-    clang = tmp_path / "clang"
-    opt = tmp_path / "opt"
-    plugin = tmp_path / "LLVMEnzyme-18.so"
-    clang.write_bytes(b"\x00\x01\x02")
-    clang.chmod(0o700)
-    opt.write_bytes(b"\x00\x01\x02")
-    opt.chmod(0o700)
-    plugin.write_text("plugin", encoding="utf-8")
-    monkeypatch.setenv("SCPN_ENZYME_PLUGIN", str(plugin))
-    _patch_which(monkeypatch, {"clang": str(clang), "opt": str(opt)})
+    """A file the system cannot start and a silent program give an unknown version."""
+    if program is None:
+        program = str(machine / "broken")
+        Path(program).write_bytes(b"\x00\x01\x02")
+        Path(program).chmod(0o700)
+    silent = machine / "silent"
+    silent.write_text(f"#!/bin/sh\nexec {program}\n", encoding="utf-8")
+    silent.chmod(0o700)
+    _install_programs(machine, program if program.endswith("broken") else str(silent))
+    _install_plugin(machine, "v0.0.2", "LLVMEnzyme-18.so")
 
     toolchain = resolve_enzyme_toolchain()
 
     assert toolchain is not None
-    assert toolchain.metadata["clang"] == "unknown"
-    assert toolchain.metadata["opt"] == "unknown"
-
-
-def test_admitted_subprocess_rejects_empty_and_non_executable_commands(
-    tmp_path: Path,
-) -> None:
-    """The subprocess admission boundary rejects empty and non-executable commands."""
-    with pytest.raises(ValueError, match="must be non-empty"):
-        runner._run_admitted_subprocess((), timeout_seconds=5)
-    plain_file = tmp_path / "not-executable"
-    plain_file.write_text("data", encoding="utf-8")
-    with pytest.raises(ValueError, match="not executable"):
-        runner._run_admitted_subprocess(
-            (str(plain_file),),
-            timeout_seconds=5,
-        )
+    assert toolchain.metadata["clang"] == toolchain.metadata["opt"] == "unknown"
 
 
 def test_case_contract_rejects_malformed_identity_fields() -> None:

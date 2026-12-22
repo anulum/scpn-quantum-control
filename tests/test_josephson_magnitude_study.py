@@ -12,11 +12,11 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
-from argparse import Namespace
 from pathlib import Path
 from types import ModuleType
 
 import pytest
+from _script_process import run_script
 
 from scpn_quantum_control import applications
 from scpn_quantum_control.applications.josephson_array import JosephsonArrayParameters
@@ -224,47 +224,14 @@ def test_markdown_report_and_public_exports_are_wired() -> None:
     assert "build_josephson_knm_magnitude_study_design" in applications.__all__
 
 
-def test_export_parser_accepts_explicit_artifact_paths(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The public exporter accepts explicit JSON-directory and Markdown paths."""
-    out_dir = tmp_path / "data"
-    doc_path = tmp_path / "report.md"
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            str(EXPORT_SCRIPT_PATH),
-            "--out-dir",
-            str(out_dir),
-            "--doc-path",
-            str(doc_path),
-        ],
-    )
-
-    args = export_script.parse_args()
-
-    assert args.out_dir == out_dir
-    assert args.doc_path == doc_path
-
-
-def test_export_script_writes_json_and_markdown(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The magnitude-study artifacts regenerate through the export script."""
+def test_export_script_writes_json_and_markdown(tmp_path: Path) -> None:
+    """The magnitude-study artefacts regenerate at the paths the command names."""
     out_dir = tmp_path / "data"
     doc_path = tmp_path / "josephson_knm_magnitude_study.md"
-    monkeypatch.setattr(
-        export_script,
-        "parse_args",
-        lambda: Namespace(out_dir=out_dir, doc_path=doc_path),
-    )
+    done = run_script(EXPORT_SCRIPT_PATH, "--out-dir", out_dir, "--doc-path", doc_path)
 
-    assert export_script.main() == 0
+    assert done.returncode == 0, done.stderr
     json_files = list(out_dir.glob("josephson_knm_magnitude_study_*.json"))
-
     assert len(json_files) == 1
     payload = json.loads(json_files[0].read_text(encoding="utf-8"))
     assert payload["schema"] == JOSEPHSON_KNM_MAGNITUDE_STUDY_SCHEMA

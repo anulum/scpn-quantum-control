@@ -16,13 +16,11 @@ from __future__ import annotations
 
 import runpy
 import subprocess
-import sys
 import tomllib
-from contextlib import redirect_stdout
-from io import StringIO
 from pathlib import Path
 
 import pytest
+from _script_process import run_script
 
 CHECKER = Path(__file__).resolve().parents[1] / "tools/check_active_queue_status.py"
 
@@ -46,25 +44,8 @@ def _root(
 
 
 def _run(root: Path) -> subprocess.CompletedProcess[str]:
-    """Compare actual process output with the instrumentable script entrypoint."""
-    completed = subprocess.run(
-        [sys.executable, str(CHECKER), "--root", str(root)],
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=10,
-    )
-    argv = sys.argv
-    output = StringIO()
-    try:
-        sys.argv = [str(CHECKER), "--root", str(root)]
-        with redirect_stdout(output), pytest.raises(SystemExit) as exit_info:
-            runpy.run_path(str(CHECKER), run_name="__main__")
-        assert exit_info.value.code == completed.returncode
-        assert output.getvalue() == completed.stdout
-    finally:
-        sys.argv = argv
-    return completed
+    """Run the checker as its users do and return its exit status and output."""
+    return run_script(CHECKER, "--root", root, timeout=60)
 
 
 @pytest.mark.parametrize(

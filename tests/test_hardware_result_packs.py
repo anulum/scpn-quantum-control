@@ -14,8 +14,11 @@ import json
 from pathlib import Path
 
 import pytest
+from _script_process import run_command
 
 from scpn_quantum_control.hardware_result_packs import sha256, verify_manifest
+
+VERIFIER = "scpn_quantum_control.hardware_result_packs:main"
 
 
 def write_pack_fixture(tmp_path: Path, *, job_id: str = "ibm-run-test") -> Path:
@@ -330,54 +333,45 @@ def test_parse_pack_ids_variants() -> None:
     assert parse_pack_ids([" , "]) is None
 
 
-def test_main_json_output(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_main_json_output(tmp_path: Path) -> None:
     """The CLI emits a machine-readable summary and returns 0."""
-    from scpn_quantum_control import hardware_result_packs as hrp
-
-    manifest_path = write_pack_fixture(tmp_path)
-    monkeypatch.setattr(
-        "sys.argv",
-        ["prog", "--repo-root", str(tmp_path), "--manifest", str(manifest_path), "--json"],
+    manifest = write_pack_fixture(tmp_path)
+    done = run_command(
+        VERIFIER,
+        "--repo-root",
+        tmp_path,
+        "--manifest",
+        manifest,
+        "--json",
     )
 
-    assert hrp.main() == 0
-    payload = json.loads(capsys.readouterr().out)
-    assert payload["pack_count"] == 1
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout)["pack_count"] == 1
 
 
-def test_main_text_output_without_export(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_main_text_output_without_export(tmp_path: Path) -> None:
     """The text CLI verifies a pack without entering the export branch."""
-    from scpn_quantum_control import hardware_result_packs as hrp
-
-    manifest_path = write_pack_fixture(tmp_path)
-    monkeypatch.setattr(
-        "sys.argv",
-        ["prog", "--repo-root", str(tmp_path), "--manifest", str(manifest_path)],
+    manifest = write_pack_fixture(tmp_path)
+    done = run_command(
+        VERIFIER,
+        "--repo-root",
+        tmp_path,
+        "--manifest",
+        manifest,
     )
 
-    assert hrp.main() == 0
-    output = capsys.readouterr().out
-    assert "verification passed" in output
-    assert "Exported deterministic archives" not in output
+    assert done.returncode == 0, done.stderr
+    assert "verification passed" in done.stdout
+    assert "Exported deterministic archives" not in done.stdout
 
 
-def test_main_text_output_with_export_and_default_root(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """The CLI default-roots from the cwd, prints a text summary, and exports."""
-    from scpn_quantum_control import hardware_result_packs as hrp
-
+def test_main_text_output_with_export_and_default_root(tmp_path: Path) -> None:
+    """The CLI default-roots from the working folder, prints a text summary, and exports."""
     write_pack_fixture(tmp_path)
     export_dir = tmp_path / "exports"
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("sys.argv", ["prog", "--export-dir", str(export_dir)])
+    done = run_command(VERIFIER, "--export-dir", export_dir, cwd=tmp_path)
 
-    assert hrp.main() == 0
-    out = capsys.readouterr().out
-    assert "verification passed" in out
-    assert "Exported deterministic archives" in out
+    assert done.returncode == 0, done.stderr
+    assert "verification passed" in done.stdout
+    assert "Exported deterministic archives" in done.stdout
     assert (export_dir / "fixture_pack.tar.gz").exists()

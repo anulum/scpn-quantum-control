@@ -53,7 +53,7 @@ import argparse
 import os
 import re
 import shutil
-import subprocess  # nosec B404
+import subprocess
 import sys
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
@@ -191,7 +191,7 @@ def _git(*arguments: str) -> bytes:
     if located is None:
         raise ScanUnavailableError("git is not on the search path")
     try:
-        result = subprocess.run(  # nosec B603
+        result = subprocess.run(
             [str(Path(located).resolve()), *arguments], capture_output=True, check=False
         )
     except OSError as error:

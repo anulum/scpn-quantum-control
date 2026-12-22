@@ -33,7 +33,7 @@ import argparse
 import os
 import re
 import shutil
-import subprocess  # nosec B404
+import subprocess
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -94,7 +94,7 @@ def tracked_local_only_paths(root: Path) -> list[str]:
     git = shutil.which("git")
     if git is None:
         raise TrackingUnknownError("git was not found on PATH")
-    listed = subprocess.run(  # nosec B603
+    listed = subprocess.run(
         [git, "-C", str(root), "ls-files", "-z", "--", *LOCAL_ONLY_TREES],
         capture_output=True,
         check=False,

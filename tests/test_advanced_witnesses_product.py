@@ -13,8 +13,8 @@ One concern per test. No coverage buckets, no unused-assert padding.
 from __future__ import annotations
 
 import math
-import subprocess
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -378,174 +378,13 @@ def test_harmonic_compose_refuses_invent_green_live_qpu() -> None:
         materialise_harmonic_order_parameter_compose(invent_green_live_qpu=True)
 
 
-# ---------------------------------------------------------------------------
-# Ambient / subprocess corruption contracts (injected boundary only)
-# ---------------------------------------------------------------------------
-
-
-def test_krylov_rejects_non_finite_ambient_peak(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Corrupt ambient peak must not be packaged as a supported probe."""
-    import scpn_quantum_control.advanced_witnesses_product as mod
-
-    class _Bad:
-        peak_complexity = float("nan")
-        n_lanczos = 2
-        times = np.linspace(0.0, 1.0, 4)
-
-    monkeypatch.setattr(mod, "krylov_complexity", lambda *_a, **_k: _Bad())
-    with pytest.raises(ValueError, match="non-finite peak"):
-        materialise_krylov_probe(n_qubits=2)
-
-
-def test_krylov_rejects_negative_ambient_n_lanczos(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Negative ambient n_lanczos is invalid and fail-closed."""
-    import scpn_quantum_control.advanced_witnesses_product as mod
-
-    class _Bad:
-        peak_complexity = 0.0
-        n_lanczos = -3
-        times = np.linspace(0.0, 1.0, 4)
-
-    monkeypatch.setattr(mod, "krylov_complexity", lambda *_a, **_k: _Bad())
-    with pytest.raises(ValueError, match="invalid n_lanczos"):
-        materialise_krylov_probe(n_qubits=2)
-
-
-def test_shadow_subprocess_called_process_error(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """CalledProcessError from ambient shadow subprocess is fail-closed."""
-
-    def boom(*_a: object, **_k: object) -> object:
-        raise subprocess.CalledProcessError(1, "x", stderr="shadow boom")
-
-    monkeypatch.setattr(subprocess, "run", boom)
-    with pytest.raises(ValueError, match="shadow subprocess failed"):
-        materialise_shadow_probe(n_qubits=2, n_shots=20, seed=1)
-
-
-def test_shadow_subprocess_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
-    """TimeoutExpired from ambient shadow subprocess is fail-closed."""
-
-    def timeout(*_a: object, **_k: object) -> object:
-        raise subprocess.TimeoutExpired(cmd="x", timeout=1)
-
-    monkeypatch.setattr(subprocess, "run", timeout)
-    with pytest.raises(ValueError, match="timed out"):
-        materialise_shadow_probe(n_qubits=2, n_shots=20, seed=1)
-
-
-def test_shadow_subprocess_non_json(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Non-JSON stdout from ambient shadow subprocess is fail-closed."""
-
-    class _Out:
-        stdout = "not-json\n"
-
-    monkeypatch.setattr(subprocess, "run", lambda *_a, **_k: _Out())
-    with pytest.raises(ValueError, match="non-JSON"):
-        materialise_shadow_probe(n_qubits=2, n_shots=20, seed=1)
-
-
-def test_shadow_subprocess_non_object_json(monkeypatch: pytest.MonkeyPatch) -> None:
-    """JSON array (not object) payload from ambient shadow is fail-closed."""
-
-    class _Out:
-        stdout = "[1, 2, 3]\n"
-
-    monkeypatch.setattr(subprocess, "run", lambda *_a, **_k: _Out())
-    with pytest.raises(ValueError, match="must be an object"):
-        materialise_shadow_probe(n_qubits=2, n_shots=20, seed=1)
-
-
-def test_shadow_rejects_missing_observables_payload(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Empty estimated_observables map is fail-closed."""
-    import scpn_quantum_control.advanced_witnesses_product as mod
-
-    monkeypatch.setattr(
-        mod,
-        "_run_ambient_shadow_json",
-        lambda **_k: {"estimated_observables": {}},
-    )
-    with pytest.raises(ValueError, match="estimated_observables"):
-        materialise_shadow_probe(n_qubits=2, n_shots=20, seed=1)
-
-
-def test_shadow_rejects_negative_norm_bound(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Negative shadow_norm_bound is fail-closed."""
-    import scpn_quantum_control.advanced_witnesses_product as mod
-
-    monkeypatch.setattr(
-        mod,
-        "_run_ambient_shadow_json",
-        lambda **_k: {
-            "estimated_observables": {"zi": 0.0},
-            "shadow_norm_bound": -0.5,
-            "n_qubits": 2,
-            "n_shots": 20,
-        },
-    )
-    with pytest.raises(ValueError, match="shadow_norm_bound"):
-        materialise_shadow_probe(n_qubits=2, n_shots=20, seed=1)
-
-
-def test_shadow_rejects_non_numeric_bound(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Non-numeric shadow_norm_bound is fail-closed."""
-    import scpn_quantum_control.advanced_witnesses_product as mod
-
-    monkeypatch.setattr(
-        mod,
-        "_run_ambient_shadow_json",
-        lambda **_k: {
-            "estimated_observables": {"z": 0.0},
-            "shadow_norm_bound": "nope",
-            "n_qubits": 2,
-            "n_shots": 20,
-        },
-    )
-    with pytest.raises(ValueError, match="shadow_norm_bound"):
-        materialise_shadow_probe(n_qubits=2, n_shots=20, seed=1)
-
-
-def test_shadow_rejects_non_numeric_n_qubits(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Non-numeric n_qubits in ambient payload is fail-closed."""
-    import scpn_quantum_control.advanced_witnesses_product as mod
-
-    monkeypatch.setattr(
-        mod,
-        "_run_ambient_shadow_json",
-        lambda **_k: {
-            "estimated_observables": {"z": 0.0},
-            "shadow_norm_bound": 0.1,
-            "n_qubits": "two",
-            "n_shots": 20,
-        },
-    )
-    with pytest.raises(ValueError, match="n_qubits"):
-        materialise_shadow_probe(n_qubits=2, n_shots=20, seed=1)
-
-
-def test_shadow_rejects_non_numeric_n_shots(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Non-numeric n_shots in ambient payload is fail-closed."""
-    import scpn_quantum_control.advanced_witnesses_product as mod
-
-    monkeypatch.setattr(
-        mod,
-        "_run_ambient_shadow_json",
-        lambda **_k: {
-            "estimated_observables": {"z": 0.0},
-            "shadow_norm_bound": 0.1,
-            "n_qubits": 2,
-            "n_shots": "twenty",
-        },
-    )
-    with pytest.raises(ValueError, match="n_shots"):
-        materialise_shadow_probe(n_qubits=2, n_shots=20, seed=1)
+def test_krylov_refuses_a_coupling_that_overflows() -> None:
+    """The matrix is still finite, but the peak complexity of its evolution is not."""
+    with (
+        np.errstate(all="ignore"),
+        pytest.raises(ValueError, match="returned non-finite peak_complexity"),
+    ):
+        materialise_krylov_probe(coupling=1e160)
 
 
 # ---------------------------------------------------------------------------
@@ -617,7 +456,7 @@ def test_witness_estimate_rejects_bad_support_status() -> None:
             estimator_id="x",
             mean=0.0,
             uncertainty=0.0,
-            support_status="weird",  # type: ignore[arg-type]
+            support_status=cast(Any, "weird"),
             backend="b",
             n_qubits=1,
             n_shots_or_times=1,
@@ -713,7 +552,7 @@ def test_capability_row_rejects_unknown_kind() -> None:
     with pytest.raises(ValueError, match="unknown capability kind"):
         WitnessCapabilityRow(
             capability_id="x",
-            kind="not_a_kind",  # type: ignore[arg-type]
+            kind=cast(Any, "not_a_kind"),
             title="t",
             summary="s",
             ambient_module="m",
@@ -783,7 +622,7 @@ def test_capability_row_rejects_unknown_support_posture() -> None:
             summary="s",
             ambient_module="m",
             ambient_symbol="s",
-            support_posture="nope",  # type: ignore[arg-type]
+            support_posture=cast(Any, "nope"),
         )
 
 
@@ -829,7 +668,7 @@ def test_boundary_row_rejects_unknown_kind() -> None:
     with pytest.raises(ValueError, match="unknown boundary kind"):
         WitnessBoundaryRow(
             boundary_id="x",
-            kind="nope",  # type: ignore[arg-type]
+            kind=cast(Any, "nope"),
             title="t",
             summary="s",
         )
@@ -862,7 +701,7 @@ def test_path_decision_rejects_unknown_outcome() -> None:
     with pytest.raises(ValueError, match="outcome"):
         PathEligibilityDecision(
             path_id="x",
-            outcome="maybe",  # type: ignore[arg-type]
+            outcome=cast(Any, "maybe"),
             reason="r",
         )
 
@@ -1142,12 +981,18 @@ def test_materialised_shadow_rejects_invent_green() -> None:
         )
 
 
-def test_require_qubit_cap_rejects_zero() -> None:
-    """Internal qubit-cap helper rejects n_qubits < 1."""
-    import scpn_quantum_control.advanced_witnesses_product as mod
-
-    with pytest.raises(ValueError, match="n_qubits must be >= 1"):
-        mod._require_qubit_cap(0, label="t")
+@pytest.mark.parametrize(
+    ("materialise", "label"),
+    [
+        (materialise_krylov_probe, "krylov_probe"),
+        (materialise_otoc_probe, "otoc_probe"),
+        (materialise_shadow_probe, "shadow_probe"),
+    ],
+)
+def test_a_probe_needs_a_qubit(materialise: Callable[..., object], label: str) -> None:
+    """Every probe refuses an empty register and names itself."""
+    with pytest.raises(ValueError, match=f"^{label}: n_qubits must be >= 1$"):
+        materialise(n_qubits=0)
 
 
 # ---------------------------------------------------------------------------

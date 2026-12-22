@@ -31,9 +31,6 @@ from .mlir_enzyme_audit import (
     _probe_toolchain_version as _probe_toolchain_version,
 )
 from .mlir_enzyme_audit import (
-    _resolve_toolchain_executable as _resolve_toolchain_executable,
-)
-from .mlir_enzyme_audit import (
     run_enzyme_mlir_maturity_audit as run_enzyme_mlir_maturity_audit,
 )
 from .mlir_enzyme_evidence import (

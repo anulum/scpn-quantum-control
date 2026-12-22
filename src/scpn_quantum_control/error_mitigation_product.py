@@ -30,13 +30,12 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import subprocess  # nosec B404
-import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final, Literal
 
-# The subprocess module executes only a fixed interpreter argv and product-owned probe.
+from ._catalogue import index_rows
+from ._child_process import run_probe_program
 
 # Product-local mirror of
 # :data:`scpn_quantum_control.studio.executive_mitigate.MITIGATE_CLAIM_BOUNDARY`.
@@ -63,10 +62,7 @@ def _studio_mitigate_claim_boundary_text() -> str:
         from .studio.executive_mitigate import MITIGATE_CLAIM_BOUNDARY as ambient
     except ImportError:
         return _STUDIO_MITIGATE_CLAIM_BOUNDARY_MIRROR
-    text = str(ambient).strip()
-    if not text:
-        raise ValueError("Studio MITIGATE_CLAIM_BOUNDARY must be non-empty")
-    return text
+    return ambient
 
 
 DifferentiabilityClass = Literal[
@@ -605,22 +601,9 @@ _TAXONOMY: Final[tuple[MitigatorTaxonomyRow, ...]] = _build_taxonomy()
 _BOUNDARIES: Final[tuple[MitigationBoundaryRow, ...]] = _build_boundaries()
 
 
-def _taxonomy_map() -> dict[str, MitigatorTaxonomyRow]:
-    """Return mitigator_id → row map; refuse blanks/duplicates."""
-    mapping: dict[str, MitigatorTaxonomyRow] = {}
-    for row in _TAXONOMY:
-        key = row.mitigator_id.strip()
-        if not key:
-            raise RuntimeError("mitigator taxonomy contains blank mitigator_id")
-        if key in mapping:
-            raise RuntimeError(f"duplicate mitigator_id in taxonomy: {key!r}")
-        mapping[key] = row
-    if not mapping:
-        raise RuntimeError("mitigator taxonomy must be non-empty")
-    return mapping
-
-
-_TAXONOMY_BY_ID: Final[Mapping[str, MitigatorTaxonomyRow]] = _taxonomy_map()
+_TAXONOMY_BY_ID: Final[Mapping[str, MitigatorTaxonomyRow]] = index_rows(
+    _TAXONOMY, "mitigator_id", catalogue="mitigator taxonomy"
+)
 
 
 def list_mitigator_ids() -> tuple[str, ...]:
@@ -747,6 +730,19 @@ def _digest_payload(payload: Mapping[str, object]) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+_ZNE_FIELDS: Final[Mapping[str, type]] = {
+    "zero_noise_estimate": float,
+    "fit_residual": float,
+    "order": int,
+    "n_points": int,
+}
+_PROBE_FIELDS: Final[Mapping[str, Mapping[str, type]]] = {
+    "zne": _ZNE_FIELDS,
+    "zne_uncertainty": _ZNE_FIELDS,
+    "readout": {"n_qubits": int, "n_basis": int, "mitigated_probability_sum": float},
+}
+
+
 def _run_ambient_mitigation_json(
     mode: Literal["zne", "zne_uncertainty", "readout"],
     *,
@@ -804,28 +800,7 @@ else:
     raise SystemExit(f"unknown mode {{mode!r}}")
 print(json.dumps(out))
 """
-    try:
-        # No shell is used; argv and probe source are product-owned constants.
-        completed = subprocess.run(  # nosec B603
-            [sys.executable, "-c", script],
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-    except subprocess.CalledProcessError as exc:
-        err = (exc.stderr or exc.stdout or str(exc)).strip()
-        raise ValueError(f"ambient mitigation subprocess failed: {err}") from exc
-    except subprocess.TimeoutExpired as exc:
-        raise ValueError("ambient mitigation subprocess timed out") from exc
-    line = completed.stdout.strip().splitlines()[-1] if completed.stdout.strip() else ""
-    try:
-        payload = json.loads(line)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"ambient mitigation subprocess returned non-JSON: {line!r}") from exc
-    if not isinstance(payload, dict):
-        raise ValueError("ambient mitigation subprocess payload must be an object")
-    return payload
+    return run_probe_program("mitigation", script, timeout=60, fields=_PROBE_FIELDS[mode])
 
 
 def materialise_zne_probe(
@@ -851,6 +826,8 @@ def materialise_zne_probe(
         raise ValueError(f"materialise_zne_probe requires ZNE-family mitigator, got {row.kind!r}")
     scales = [int(item) for item in noise_scales]
     values = [float(item) for item in expectation_values]
+    if not all(math.isfinite(value) for value in values):
+        raise ValueError("expectation_values must be finite")
     mode: Literal["zne", "zne_uncertainty"] = (
         "zne_uncertainty"
         if row.kind in {"zne_uncertainty", "studio_executive_mitigate"}
@@ -862,19 +839,9 @@ def materialise_zne_probe(
         expectation_values=values,
         order=order,
     )
-    try:
-        zero_est = float(raw["zero_noise_estimate"])
-        residual = float(raw["fit_residual"])
-        used_order = int(raw["order"])
-        n_points = int(raw["n_points"])
-    except (KeyError, TypeError, ValueError) as exc:
-        raise ValueError(f"ambient ZNE payload missing fields: {raw!r}") from exc
-    if not math.isfinite(zero_est) or not math.isfinite(residual):
-        raise ValueError("ambient ZNE result must be finite")
-    if residual < 0.0:
-        raise ValueError("fit_residual must be non-negative")
-    if n_points < 2:
-        raise ValueError("ambient ZNE n_points must be at least 2")
+    zero_est = float(raw["zero_noise_estimate"])
+    residual = float(raw["fit_residual"])
+    used_order = int(raw["order"])
     digest = _digest_payload(
         {
             "schema": "error_mitigation_zne_probe.v1",
@@ -892,7 +859,7 @@ def materialise_zne_probe(
         zero_noise_estimate=zero_est,
         fit_residual=residual,
         order=used_order,
-        n_points=n_points,
+        n_points=int(raw["n_points"]),
         probe_digest=digest,
         invent_green_ideal_gradient_restore=False,
         invent_green_live_qpu=False,
@@ -927,14 +894,8 @@ def materialise_readout_probe(
         expectation_values=(0.9, 0.7, 0.5),
         order=1,
     )
-    try:
-        n_qubits = int(raw["n_qubits"])
-        n_basis = int(raw["n_basis"])
-        total = float(raw["mitigated_probability_sum"])
-    except (KeyError, TypeError, ValueError) as exc:
-        raise ValueError(f"ambient readout payload missing fields: {raw!r}") from exc
-    if not math.isfinite(total):
-        raise ValueError("mitigated probabilities must be finite")
+    n_qubits = int(raw["n_qubits"])
+    total = float(raw["mitigated_probability_sum"])
     digest = _digest_payload(
         {
             "schema": "error_mitigation_readout_probe.v1",
@@ -948,7 +909,7 @@ def materialise_readout_probe(
     return MaterialisedReadoutProbe(
         mitigator_id=row.mitigator_id,
         n_qubits=n_qubits,
-        n_basis=n_basis,
+        n_basis=int(raw["n_basis"]),
         mitigated_probability_sum=total,
         probe_digest=digest,
         invent_green_ideal_gradient_restore=False,
@@ -956,14 +917,18 @@ def materialise_readout_probe(
     )
 
 
+def _require_stated_limits(text: object) -> str:
+    """Return a claim boundary unless it is blank or does not say what is not claimed."""
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("studio_mitigate_claim_boundary must be a non-empty string")
+    if "does not" not in text:
+        raise ValueError("studio_mitigate_claim_boundary does not state what is not claimed")
+    return text
+
+
 def studio_mitigate_claim_boundary() -> str:
     """Return the ambient Studio ``executive_mitigate`` claim boundary."""
-    text = _studio_mitigate_claim_boundary_text()
-    if not text or not text.strip():
-        raise ValueError("Studio MITIGATE_CLAIM_BOUNDARY must be non-empty")
-    if "does not run" not in text and "does not" not in text:
-        raise ValueError("Studio mitigate claim boundary missing honesty fragment")
-    return text
+    return _require_stated_limits(_studio_mitigate_claim_boundary_text())
 
 
 def map_error_mitigation_public_surfaces() -> tuple[dict[str, object], ...]:
@@ -1107,9 +1072,7 @@ def assert_error_mitigation_product_integrity(
         raise ValueError("ideal_gradient_restore_policy must be False")
     if registry.get("mitiq_hard_dependency_policy", True) is not False:
         raise ValueError("mitiq_hard_dependency_policy must be False")
-    studio_boundary = registry.get("studio_mitigate_claim_boundary")
-    if not isinstance(studio_boundary, str) or not studio_boundary.strip():
-        raise ValueError("studio_mitigate_claim_boundary must be non-empty")
+    _require_stated_limits(registry.get("studio_mitigate_claim_boundary"))
     return registry
 
 

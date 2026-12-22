@@ -794,7 +794,7 @@ jobs:
           tools/josephson_magnitude_study_quality_gates.py
           tests/test_josephson_magnitude_study_quality_gate.py
       - run: >-
-          python -m coverage run --rcfile=/dev/null
+          python -m coverage run --rcfile=tools/child_process.coveragerc
           --data-file=/tmp/scpn-qc-josephson-magnitude-study-quality.coverage --branch
           -m pytest -q tests/test_josephson_magnitude_study.py
       - run: >-
