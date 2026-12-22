@@ -35,6 +35,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   version of any other package in the file was enough. The manifest gate runs this check too and refuses a stale pin.
 - Dependencies: CodeQL action 4.39.7, `upload-pages-artifact` 5.0.1, `create-issue-from-file` 6.1.0, `upload-artifact`
   7.0.2 in every workflow, `rand` 0.10.5 in the native engine, and `pymdown-extensions` 14 allowed in `oscillatools`.
+- Dependencies: `actions/checkout` 7.0.1 in every workflow and `scorecard-action` 2.6.0, whose image can be pulled again.
 - CI: Dependabot proposes one change per directory at a time, and a test requires one pinned commit per action in all
   workflows, with its release named beside it.
 - Tests: 54 test files run repository scripts and modules in processes of their own instead of executing them inside
