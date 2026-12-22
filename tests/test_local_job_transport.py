@@ -19,10 +19,8 @@ import http.client
 import json
 import os
 import resource
-import runpy
 import signal
 import socket
-import socketserver
 import sqlite3
 import subprocess
 import sys
@@ -33,6 +31,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _script_process import run_module
 
 from scpn_quantum_control.studio_workspace.jobs import service as service_module
 from scpn_quantum_control.studio_workspace.jobs import worker as worker_module
@@ -432,38 +431,30 @@ def test_a_worker_killed_from_outside_is_reported_with_its_signal(
 def test_the_service_gives_each_worker_the_policy_thread_count(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, threads: int
 ) -> None:
-    """The real worker gets the policy's thread count, whatever the service process inherited.
+    """The running worker has the policy's thread count, whatever the service process inherited.
 
     Parameters
     ----------
     tmp_path
         Service root.
     monkeypatch
-        Gives the service process 64-thread settings and records each real worker command.
+        Gives the service process 64-thread settings.
     threads
         Policy thread count.
 
     """
     for name in worker_module.THREAD_VARIABLES:
         monkeypatch.setenv(name, "64")
-    commands: list[list[str]] = []
-    real = subprocess.Popen
-
-    def recorded(args: list[str], **options: Any) -> subprocess.Popen[bytes]:
-        commands.append(list(args))
-        return real(args, **options)
-
-    # The service module calls subprocess.Popen through this same module object.
-    monkeypatch.setattr(subprocess, "Popen", recorded)
     service = LocalJobService(tmp_path / "jobs", LocalJobPolicy(worker_threads=threads))
     try:
-        attempt_id = service.submit(_request(f"threads-{threads}"))["attempt_id"]
-        _until(lambda: service.retrieve(attempt_id)["terminal"])
-        assert service.retrieve(attempt_id)["state"] == "succeeded"
+        attempt_id = service.submit(_request(f"threads-{threads}", SLOW))["attempt_id"]
+        command = Path(f"/proc/{_pid(service.root, attempt_id)}/cmdline").read_bytes()
+        assert service.cancel(attempt_id)["state"] == "cancelled"
     finally:
         service.close()
-    assert [command for command in commands if f"--threads={threads}" in command] == commands
-    assert len(commands) == 1
+    assert [part for part in command.decode().split("\0") if part.startswith("--threads")] == [
+        f"--threads={threads}"
+    ]
 
 
 def test_the_memory_bound_stops_a_worker(tmp_path: Path) -> None:
@@ -652,24 +643,24 @@ def test_transport_refuses_malformed_bodies_and_routes(server: LocalJobServer) -
     connection.close()
 
 
-def test_transport_hides_unexpected_errors(
-    server: LocalJobServer, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """An unexpected fault returns fixed text, never the interpreter's message."""
-
-    def broken(_payload: object) -> dict[str, object]:
-        raise RuntimeError("secret internal detail")
-
-    monkeypatch.setattr(server.service, "plan", broken)
-    status, body = _call(server, "POST", "/v1/plan", _request("broken"))
+def test_transport_hides_unexpected_errors(server: LocalJobServer) -> None:
+    """A journal that another process keeps locked gives fixed text, never the database's message."""
+    other = sqlite3.connect(server.service.journal.path, isolation_level=None)
+    try:
+        other.execute("BEGIN IMMEDIATE")
+        status, body = _call(server, "POST", "/v1/jobs", _request("locked"))
+    finally:
+        other.close()
     assert status == 500
     assert body == {"error": "unexpected_error", "message": service_module.UNEXPECTED_ERROR}
+    status, body = _call(server, "POST", "/v1/jobs", _request("locked"))
+    assert (status, body["created"]) == (201, True)
 
 
 def test_server_binds_loopback_with_a_long_token(service: LocalJobService) -> None:
     """The transport refuses any other address and a short token."""
     with pytest.raises(ValueError, match="127.0.0.1 only"):
-        LocalJobServer(service, host="0.0.0.0", token=TOKEN)  # nosec B104 - refusal under test
+        LocalJobServer(service, token=TOKEN, host="0.0.0.0")
     with pytest.raises(ValueError, match="at least 32"):
         LocalJobServer(service, token="short")
 
@@ -869,13 +860,6 @@ def test_the_package_imports_nothing_itself() -> None:
     assert not hasattr(jobs, "LocalJobService")
 
 
-def test_process_identity_helpers() -> None:
-    """A vanished pid has no start time; a living one is not reported gone."""
-    assert service_module._process_start(2**22 + 12345) == ""
-    start = service_module._process_start(os.getpid())
-    assert start and not service_module._wait_gone(os.getpid(), start, 0.0)
-
-
 def test_worker_runs_an_attempt_in_process(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1006,69 +990,83 @@ def test_a_worker_fits_the_default_address_space_whatever_it_inherits(tmp_path: 
     assert (record["result"]["status"], threads <= 3) == ("succeeded", True)
 
 
-def test_service_main_prints_the_token_and_stops(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Without a token file the session token is printed once, with the URL."""
-
-    def stop(_self: LocalJobServer) -> None:
-        raise KeyboardInterrupt
-
-    monkeypatch.setattr(LocalJobServer, "serve_forever", stop)
-    monkeypatch.setattr(signal, "signal", lambda *_args: None)
-    assert service_module.main(["--root", str(tmp_path / "jobs"), "--port", "0"]) == 0
-    printed = json.loads(capsys.readouterr().out)
-    assert printed["url"].startswith("http://127.0.0.1:") and len(printed["token"]) >= 32
-    token_file = tmp_path / "token"
-    assert (
-        service_module.main(
-            ["--root", str(tmp_path / "jobs"), "--port", "0", "--token-file", str(token_file)]
-        )
-        == 0
+@contextlib.contextmanager
+def _started(*arguments: str | Path) -> Iterator[tuple[subprocess.Popen[str], dict[str, str]]]:
+    """Start the real service, yield it with the line it prints, and never leave it behind."""
+    service = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "scpn_quantum_control.studio_workspace.jobs.service",
+            *map(str, arguments),
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
     )
-    assert "token" not in json.loads(capsys.readouterr().out)
-    assert len(token_file.read_text(encoding="utf-8")) >= 32
+    try:
+        assert service.stdout is not None
+        yield service, json.loads(service.stdout.readline())
+    finally:
+        service.kill()
+        service.communicate(timeout=60)
 
 
-def test_modules_run_as_scripts(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize("stop", [signal.SIGTERM, signal.SIGINT])
+def test_the_service_prints_its_token_and_stops_on_a_signal(
+    tmp_path: Path, stop: signal.Signals
 ) -> None:
-    """``python -m`` runs the service and the worker through their entry points."""
+    """The started service answers at the printed URL and ends cleanly on either signal."""
+    with _started("--root", tmp_path / "jobs", "--port", "0") as (service, printed):
+        address = printed["url"].removeprefix("http://")
+        assert address.startswith("127.0.0.1:") and len(printed["token"]) >= 32
+        client = http.client.HTTPConnection(address, timeout=60)
+        client.request("GET", "/no-such-route")
+        assert client.getresponse().status in {401, 403, 404}
+        client.close()
+        service.send_signal(stop)
+        output, errors = service.communicate(timeout=60)
+        assert (service.returncode, output, errors) == (0, "", "")
 
-    def stop(_self: object) -> None:
-        raise KeyboardInterrupt
 
-    monkeypatch.setattr(socketserver.BaseServer, "serve_forever", stop)
-    monkeypatch.setattr(signal, "signal", lambda *_args: None)
-    monkeypatch.setattr(sys, "argv", ["service", "--root", str(tmp_path / "jobs"), "--port", "0"])
-    with pytest.raises(SystemExit) as served:
-        runpy.run_module("scpn_quantum_control.studio_workspace.jobs.service", run_name="__main__")
-    assert served.value.code == 0
-    capsys.readouterr()
-    attempt = tmp_path / "attempt"
-    attempt.mkdir()
-    (attempt / worker_module.REQUEST_FILE).write_text(
+@pytest.mark.parametrize("stop", [signal.SIGTERM, signal.SIGINT])
+def test_the_service_keeps_its_token_out_of_the_output(
+    tmp_path: Path, stop: signal.Signals
+) -> None:
+    """The output holds only the URL and only the owner can read the token file.
+
+    The signal follows the printed line at once, and the service still ends cleanly.
+    """
+    token_file = tmp_path / "token"
+    with _started("--root", tmp_path / "jobs", "--port", "0", "--token-file", token_file) as (
+        service,
+        printed,
+    ):
+        assert printed.keys() == {"url"}
+        assert len(token_file.read_text(encoding="utf-8")) >= 32
+        assert token_file.stat().st_mode & 0o777 == 0o600
+        service.send_signal(stop)
+        output, errors = service.communicate(timeout=60)
+        assert (service.returncode, output, errors) == (0, "", "")
+
+
+def test_the_worker_runs_an_attempt_as_a_module(tmp_path: Path) -> None:
+    """``python -m`` runs the worker with its limits and leaves the attempt's record."""
+    (tmp_path / worker_module.REQUEST_FILE).write_text(
         json.dumps({**_request("script"), "backend": None}), encoding="utf-8"
     )
     unlimited = str(resource.RLIM_INFINITY)
-    for name in worker_module.THREAD_VARIABLES:
-        monkeypatch.setenv(name, "1")
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "worker",
-            str(attempt),
-            f"--memory-bytes={unlimited}",
-            "--threads=1",
-            f"--cpu-seconds={unlimited}",
-            f"--file-bytes={unlimited}",
-        ],
+    done = run_module(
+        "scpn_quantum_control.studio_workspace.jobs.worker",
+        tmp_path,
+        f"--memory-bytes={unlimited}",
+        "--threads=1",
+        f"--cpu-seconds={unlimited}",
+        f"--file-bytes={unlimited}",
+        env={**os.environ, **dict.fromkeys(worker_module.THREAD_VARIABLES, "1")},
     )
-    with pytest.raises(SystemExit) as worked:
-        runpy.run_module("scpn_quantum_control.studio_workspace.jobs.worker", run_name="__main__")
-    assert worked.value.code == 0
-    assert (attempt / worker_module.RECORD_FILE).exists()
+    assert done.returncode == 0, done.stderr
+    assert (tmp_path / worker_module.RECORD_FILE).exists()
 
 
 FIXTURES = json.loads(

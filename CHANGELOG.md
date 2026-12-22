@@ -22,6 +22,9 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   repository, for example in its virtual environment, recorded the commit of that repository; it now records `unknown`.
 - Fixed: the provenance queries no longer lock the Git index. A query stopped at its time limit left `index.lock`
   behind, and the next commit in that checkout failed.
+- Fixed: the local job service handles a stop signal from the moment it prints its address. Before, a signal sent right
+  after that line ended it without closing its journal. Ctrl+C now lets it finish the answer it is sending, as SIGTERM
+  did; before, it could cut the answer off and print a traceback.
 - Changed: `capture_provenance()["git"]["dirty"]` is `None` when the state of the checkout is unknown. Before, it was
   `True`.
 - Fixed: benchmark records of an interactive session name `python` as their command. Before, the command was empty and

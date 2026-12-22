@@ -45,7 +45,7 @@ import os
 import re
 import secrets
 import signal
-import subprocess  # nosec B404 - fixed worker module, no shell, no caller argument
+import subprocess
 import sys
 import threading
 import time
@@ -271,14 +271,11 @@ def _process_start(pid: int) -> str:
     return "" if fields[0] == "Z" else fields[19]
 
 
-def _wait_gone(pid: int, start: str, timeout: float) -> bool:
-    """Wait until a process with this pid and start time no longer exists."""
+def _wait_gone(pid: int, start: str, timeout: float) -> None:
+    """Wait until a process with this pid and start time no longer exists, up to ``timeout`` s."""
     stop = time.monotonic() + timeout
-    while _process_start(pid) == start:
-        if time.monotonic() >= stop:
-            return False
+    while _process_start(pid) == start and time.monotonic() < stop:
         time.sleep(0.02)
-    return True
 
 
 def _signal_group(pid: int, signum: int) -> None:
@@ -567,7 +564,7 @@ class LocalJobService:
         (directory / REQUEST_FILE).write_text(json.dumps(dict(attempt.request)), encoding="utf-8")
         log = (directory / "worker.log").open("wb")
         try:
-            worker = subprocess.Popen(  # nosec B603 - fixed interpreter and module
+            worker = subprocess.Popen(
                 [
                     sys.executable,
                     "-m",
@@ -735,7 +732,7 @@ class _Handler(BaseHTTPRequestHandler):
     server: LocalJobServer
     protocol_version = "HTTP/1.1"
 
-    def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+    def log_message(self, format: str, *args: object) -> None:
         """Keep request lines out of the service's output."""
 
     def _configured_origin(self) -> str | None:
@@ -830,18 +827,18 @@ class _Handler(BaseHTTPRequestHandler):
                 else 400
             )
             self._refuse(status, refusal.code, str(refusal))
-        except Exception:  # noqa: BLE001 - caller receives fixed text only
+        except Exception:
             self._refuse(500, "unexpected_error", UNEXPECTED_ERROR)
 
-    def do_GET(self) -> None:  # noqa: N802 - http.server naming
+    def do_GET(self) -> None:
         """Serve a read operation."""
         self._dispatch("GET")
 
-    def do_POST(self) -> None:  # noqa: N802 - http.server naming
+    def do_POST(self) -> None:
         """Serve a write operation."""
         self._dispatch("POST")
 
-    def do_OPTIONS(self) -> None:  # noqa: N802 - http.server naming
+    def do_OPTIONS(self) -> None:
         """Answer a browser preflight for an allowed origin only."""
         origin = self._configured_origin()
         if self.headers.get("Host", "") not in self.server.allowed_hosts or origin is None:
@@ -956,18 +953,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     server = LocalJobServer(
         service, port=args.port, token=token, allowed_origins=args.allow_origin
     )
-    if args.token_file is not None:
-        descriptor = os.open(args.token_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            handle.write(token)
-        print(json.dumps({"url": server.url}), flush=True)
-    else:
-        print(json.dumps({"url": server.url, "token": token}), flush=True)
-    signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
+    # A caller may stop the service as soon as it reads the line printed below. Both signals end
+    # the loop between two requests; a KeyboardInterrupt could cut off one that is being answered.
+    for number in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(number, lambda *_: threading.Thread(target=server.shutdown).start())
     try:
+        if args.token_file is not None:
+            descriptor = os.open(args.token_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                handle.write(token)
+            print(json.dumps({"url": server.url}), flush=True)
+        else:
+            print(json.dumps({"url": server.url, "token": token}), flush=True)
         server.serve_forever()
-    except KeyboardInterrupt:
-        pass
     finally:
         server.server_close()
         service.close()
