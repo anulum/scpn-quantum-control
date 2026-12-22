@@ -60,6 +60,13 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   as `pennylane-lightning` or `jaxlib` could give its version instead, depending on the order of the folder.
 - Fixed: the dependency map accepts a recorded version only when its source gives it to the same package. Before, the
   version of any other package in the file was enough. The manifest gate runs this check too and refuses a stale pin.
+- Security: the portal is built with Vite 8.4.3, and its tools use `ws` 8.23.1, `parse5` 8.1.1 and `minimatch` 11.0.13.
+  The earlier versions are affected by GHSA-p4f5-76q4-ffq7, GHSA-37g9-w4hg-h9qr, GHSA-wp8c-jm64-5g84,
+  GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4. TypeDoc 0.28.20 does not support `minimatch` 11 yet, so one call in it is
+  patched; the generated reference is the same.
+- Security: CI audits the committed web lock with `pnpm audit` and fails on any advisory. Before, no job did.
+- Dependencies: the other portal packages are at the newest compatible release that is at least seven days old. Six
+  version overrides are no longer needed and are gone. TypeScript stays at 6.0.3, the newest release TypeDoc supports.
 - Dependencies: CodeQL action 4.39.7, `upload-pages-artifact` 5.0.1, `create-issue-from-file` 6.1.0, `upload-artifact`
   7.0.2 in every workflow, `rand` 0.10.5 in the native engine, and `pymdown-extensions` 14 allowed in `oscillatools`.
 - Dependencies: `actions/checkout` 7.0.1 in every workflow and `scorecard-action` 2.6.0, whose image can be pulled again.

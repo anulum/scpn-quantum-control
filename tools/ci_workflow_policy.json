@@ -366,6 +366,7 @@
       ],
       "jobs": [
         "security",
+        "web-audit",
         "rust-audit"
       ]
     },
@@ -645,6 +646,7 @@
     "differentiable-parity",
     "differentiable-isolated-benchmark",
     "security",
+    "web-audit",
     "rust-audit",
     "hardware-smoke",
     "integration-optional",

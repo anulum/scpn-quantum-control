@@ -1,7 +1,7 @@
 {
  "schema": "web_source_ceiling_v1",
- "release": "2.6.6",
- "measured_commit": "7af74248b5b343627ebf600b8701267879f5baeb",
+ "release": "2.6.11",
+ "measured_commit": "87f18579b1669e3321725f3a111f6156286c7600",
  "total_lint_findings": 37,
  "total_lint_files": 8,
  "total_unformatted_files": 29,
@@ -53,6 +53,13 @@
    "total_lint_findings": 40,
    "total_lint_files": 9,
    "total_unformatted_files": 33
+  },
+  {
+   "release": "2.6.6",
+   "measured_commit": "7af74248b5b343627ebf600b8701267879f5baeb",
+   "total_lint_findings": 37,
+   "total_lint_files": 8,
+   "total_unformatted_files": 29
   }
  ]
 }

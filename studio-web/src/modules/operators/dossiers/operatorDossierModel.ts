@@ -102,13 +102,7 @@ export interface HumanReview {
 }
 /** Observable review states; approval is never provider authority. */
 export type ReviewStatus =
-  | "pending"
-  | "approved"
-  | "denied"
-  | "expired"
-  | "invalidated"
-  | "refused"
-  | "not_yet_valid";
+  "pending" | "approved" | "denied" | "expired" | "invalidated" | "refused" | "not_yet_valid";
 
 function require(condition: boolean): void {
   if (!condition) throw new Error("Review metadata refused");

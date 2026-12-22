@@ -101,8 +101,7 @@ export interface ModuleStageEditor<Services> {
 
 /** Work-area contributions distinguish authored stage controls from admitted document projections. */
 export type ModuleEditor<Services, DocumentServices = Services> =
-  | ModuleStageEditor<Services>
-  | ModuleDocumentView<DocumentServices>;
+  ModuleStageEditor<Services> | ModuleDocumentView<DocumentServices>;
 
 /** Declarative commands are routed by the shell, rather than granting authority. */
 export type ModuleCommandAction =

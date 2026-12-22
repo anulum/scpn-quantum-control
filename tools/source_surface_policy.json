@@ -122,6 +122,17 @@
    ]
   },
   {
+   "kind": ".patch",
+   "root": "studio-web",
+   "gates": [
+    {
+     "workflow": "docs-strict.yml",
+     "job": "typescript-reference",
+     "command": "pnpm --dir studio-web docs:api"
+    }
+   ]
+  },
+  {
    "kind": ".py",
    "root": ".",
    "gates": [

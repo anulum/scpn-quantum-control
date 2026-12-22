@@ -5,25 +5,12 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control Studio — pnpm workspace configuration
-minimumReleaseAgeExclude:
-  - adm-zip@0.6.1
-# The federation DTS plugin pulls in adm-zip. Version 0.6.1 retains the
-# decompression fix and blocks destination-symlink extraction
-# (GHSA-xcpc-8h2w-3j85 and GHSA-vwc7-r8mq-g2x9).
 overrides:
-  'adm-zip@<0.6.1': '0.6.1'
-  # Dependabot alert #91; patched in postcss 8.5.23.
-  'postcss@<=8.5.22': '8.5.23'
-  # Dependabot alerts #210 and #212-215 (TLS, redirects and response handling);
-  # undici 7.30.1 also retains the earlier 7.29.1 security fixes.
-  'undici@<7.30.1': '7.30.1'
-  # GHSA-rgw5-rvv9-x895 and GHSA-q2hr-2g5m-vwhr, reached only through the
-  # typedoc docs generator; patched in brace-expansion 5.0.12.
-  'brace-expansion@<5.0.12': '5.0.12'
-  # GHSA-253c-mchw-3w2r, GHSA-r7fv-28h4-cvq7 and GHSA-gfr2-rv44-r23c
-  # in the TypeDoc generator; all are patched in markdown-it 14.3.3.
-  'markdown-it@<14.3.3': '14.3.3'
-  # GHSA-68fv-2mgg-jv7q (Dependabot alert #188), reached through postcss,
-  # css-tree and magicast in the build and test tools; patched in
-  # source-map-js 1.2.2.
-  'source-map-js@<1.2.2': '1.2.2'
+  # GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4, reached only through the typedoc
+  # docs generator, which still asks for minimatch 10; patched in minimatch 11.0.8.
+  'minimatch@<11.0.8': '^11.0.8'
+patchedDependencies:
+  # minimatch 11 has no matchOne. TypeDoc 0.28.20, the newest release, calls it once;
+  # the patch calls the public partial match instead. Remove both entries with the first
+  # TypeDoc release that supports minimatch 11 (TypeStrong/typedoc issue 3150).
+  typedoc@0.28.20: patches/typedoc@0.28.20.patch

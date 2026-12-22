@@ -31,6 +31,10 @@ For commercial licensing inquiries: protoscience@anulum.li
 
 This project depends on Qiskit (Apache 2.0), NumPy (BSD), SciPy (BSD), and NetworkX (BSD). These licenses are compatible with both AGPL and commercial use.
 
+`studio-web/patches/` changes one call in TypeDoc (Apache 2.0), which only
+generates the TypeScript reference. The licence text is in
+[LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt).
+
 ## Intellectual Property
 
 The SCPN (Self-Consistent Phenomenological Network) theoretical framework underlying this software was conceived in 1996. The Kuramoto-XY quantum mapping and identity continuity analysis are original contributions.

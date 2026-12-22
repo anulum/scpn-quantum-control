@@ -7,7 +7,9 @@
 # SCPN Quantum Control — supply-chain workflow contracts
 """Pin CI dependency acquisition to immutable, hash-verified inputs."""
 
+import json
 import re
+import subprocess
 from pathlib import Path
 
 import yaml
@@ -154,6 +156,37 @@ def test_dependency_audit_excludes_only_the_dated_orjson_advisories() -> None:
     job = workflow["jobs"]["security"]
     assert not job.get("continue-on-error", False)
     assert all(not step.get("continue-on-error", False) for step in job["steps"])
+
+
+def test_every_web_lock_is_audited_whole_and_blocks() -> None:
+    """The required security workflow audits the one web lock, with nothing left out or ignored."""
+    tracked = subprocess.run(
+        ["git", "ls-files", "*pnpm-lock.yaml", "*package-lock.json", "*yarn.lock"],
+        capture_output=True,
+        check=True,
+        text=True,
+    )
+    assert tracked.stdout.split() == ["studio-web/pnpm-lock.yaml"]
+    job = yaml.safe_load(_workflow(".github/workflows/ci-security.yml"))["jobs"]["web-audit"]
+    assert job["defaults"]["run"]["working-directory"] == "studio-web"
+    assert [step["run"] for step in job["steps"] if "run" in step] == ["pnpm audit"]
+    assert not any("continue-on-error" in part or "if" in part for part in (job, *job["steps"]))
+    assert "auditConfig" not in Path("studio-web/pnpm-workspace.yaml").read_text(encoding="utf-8")
+
+
+def test_the_typedoc_patch_goes_with_the_minimatch_override() -> None:
+    """The patch applies to the locked TypeDoc release only while the override needs it."""
+    workspace = yaml.safe_load(Path("studio-web/pnpm-workspace.yaml").read_text(encoding="utf-8"))
+    package = json.loads(Path("studio-web/package.json").read_text(encoding="utf-8"))
+    release = f"typedoc@{package['devDependencies']['typedoc']}"
+    assert workspace["overrides"] == {"minimatch@<11.0.8": "^11.0.8"}
+    assert workspace["patchedDependencies"] == {release: f"patches/{release}.patch"}
+    patches = Path("studio-web/patches")
+    assert [path.name for path in patches.iterdir()] == [f"{release}.patch"]
+    changed = (patches / f"{release}.patch").read_text(encoding="utf-8")
+    assert [line for line in changed.splitlines() if "matchOne" in line] == [
+        "-      return mini.set.some((row) => mini.matchOne("
+    ]
 
 
 def test_security_scan_covers_production_and_tooling_code() -> None:

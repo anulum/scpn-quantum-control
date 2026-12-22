@@ -163,9 +163,6 @@
   border-color: var(--qsp-line-subtle);
   border-radius: var(--qsp-radius-md);
 }
-.qsp-workbench .qsp-matrix button:disabled {
-  color: var(--qsp-faint);
-}
 .qsp-build .qsp-parameters label,
 .qsp-build .qsp-estimate-controls label {
   display: flex;
@@ -203,6 +200,9 @@
 .qsp-workbench .qsp-segmented button {
   min-height: 30px;
   border-radius: 0;
+}
+.qsp-workbench .qsp-matrix button:disabled {
+  color: var(--qsp-faint);
 }
 .qsp-workbench .qsp-segmented button:first-child {
   border-radius: var(--qsp-radius-md) 0 0 var(--qsp-radius-md);

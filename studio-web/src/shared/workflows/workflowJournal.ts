@@ -18,13 +18,7 @@ export const workflowJournalSchema = "experiment_workflow_journal.v1";
 export const maxWorkflowJournalBytes = 64 * 1024 * 1024;
 /** Explicit original outcome; incomplete attempts never become cached successes. */
 export type WorkflowAttemptStatus =
-  | "running"
-  | "complete"
-  | "failed"
-  | "gated"
-  | "blocked"
-  | "cancelled"
-  | "interrupted";
+  "running" | "complete" | "failed" | "gated" | "blocked" | "cancelled" | "interrupted";
 /** One original stage attempt with unchanged producer output or partial diagnostics. */
 export interface WorkflowAttempt {
   /** Exact admitted coordinate identity. */ readonly cell_id: string;

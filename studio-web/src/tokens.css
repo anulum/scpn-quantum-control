@@ -400,10 +400,6 @@ color-scheme, which is the system preference unless the admitted display setting
   margin: 0.6rem 0 0.25rem;
 }
 
-.qsp-plan-detail h4:first-child {
-  margin-top: 0;
-}
-
 .qsp-plan-detail ul {
   margin: 0;
   padding-left: 1.2rem;
@@ -468,13 +464,6 @@ color-scheme, which is the system preference unless the admitted display setting
   border-radius: 0.5rem;
   padding: 1rem;
 }
-.qsp-catalogue a:focus-visible,
-.qsp-catalogue input:focus-visible,
-.qsp-catalogue select:focus-visible,
-.qsp-panel [tabindex="-1"]:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 4px;
-}
 
 .qsp-evidence-inspector {
   padding: 1rem;
@@ -520,12 +509,6 @@ color-scheme, which is the system preference unless the admitted display setting
 }
 .qsp-evidence-viewer button {
   margin-top: 0.75rem;
-}
-.qsp-evidence-viewer textarea:focus-visible,
-.qsp-evidence-viewer button:focus-visible,
-.qsp-evidence-inspector button:focus-visible {
-  outline: 2px solid var(--qsp-fg);
-  outline-offset: 3px;
 }
 @media (max-width: 40rem) {
   .qsp-evidence-inspector dl > div {
@@ -639,10 +622,6 @@ color-scheme, which is the system preference unless the admitted display setting
   border-radius: var(--qsp-radius-lg);
   white-space: normal;
   cursor: pointer;
-}
-.qsp-workbench button:disabled {
-  color: var(--qsp-muted);
-  cursor: not-allowed;
 }
 .qsp-workbench button[aria-pressed="true"] {
   border-color: var(--qsp-accent);
@@ -761,6 +740,26 @@ color-scheme, which is the system preference unless the admitted display setting
   width: 100%;
   min-height: var(--qsp-control-min);
   text-align: left;
+}
+.qsp-workbench button:disabled {
+  color: var(--qsp-muted);
+  cursor: not-allowed;
+}
+.qsp-plan-detail h4:first-child {
+  margin-top: 0;
+}
+.qsp-catalogue a:focus-visible,
+.qsp-catalogue input:focus-visible,
+.qsp-catalogue select:focus-visible,
+.qsp-panel [tabindex="-1"]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+.qsp-evidence-viewer textarea:focus-visible,
+.qsp-evidence-viewer button:focus-visible,
+.qsp-evidence-inspector button:focus-visible {
+  outline: 2px solid var(--qsp-fg);
+  outline-offset: 3px;
 }
 
 .qsp-rail {

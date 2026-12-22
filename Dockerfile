@@ -113,8 +113,10 @@ COPY oscillatools/tests/ oscillatools/tests/
 COPY .zenodo.json ./
 COPY oscillatools/.zenodo.json oscillatools/.zenodo.json
 # Cross-language documentation contract tests inspect the pinned TypeDoc
-# command and version without installing the Studio frontend in this image.
-COPY studio-web/package.json studio-web/package.json
+# command and version, and the supply-chain tests the web lock with its
+# overrides and patches, without installing the Studio frontend in this image.
+COPY studio-web/package.json studio-web/pnpm-lock.yaml studio-web/pnpm-workspace.yaml studio-web/
+COPY studio-web/patches/ studio-web/patches/
 # The shared contract ownership check requires every declared consumer of a
 # contract to exist as a file: the TypeScript contract modules, the program
 # compiler pair and the WebAssembly kernel crate. The inputs of both kernels

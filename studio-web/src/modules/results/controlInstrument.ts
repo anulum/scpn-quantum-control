@@ -22,12 +22,7 @@ export interface TrackingTarget {
 }
 /** Every outcome a co-design proposal can have. */
 export type ProposalStatus =
-  | "accepted"
-  | "infeasible"
-  | "nonconvergent"
-  | "out_of_domain"
-  | "over_budget"
-  | "vetoed";
+  "accepted" | "infeasible" | "nonconvergent" | "out_of_domain" | "over_budget" | "vetoed";
 /** One proposal as the source session verified it. */
 export interface CodesignProposal {
   /** Source label of the attempt. */ readonly label: string;

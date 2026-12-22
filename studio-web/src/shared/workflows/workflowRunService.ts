@@ -16,14 +16,7 @@ import type { WorkflowDefinition } from "./workflowModel";
 
 /** Observable ownership state; diagnostics always retain their original source. */
 export type WorkflowRunStatus =
-  | "idle"
-  | "running"
-  | "cancelling"
-  | "complete"
-  | "partial"
-  | "cancelled"
-  | "failed"
-  | "stale";
+  "idle" | "running" | "cancelling" | "complete" | "partial" | "cancelled" | "failed" | "stale";
 /** Original source and transaction owner captured for one full graph run. */
 export interface WorkflowRunRequest {
   /** Original immutable baseline selected by the user. */ readonly baseRevision: string;
