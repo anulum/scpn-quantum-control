@@ -7,80 +7,68 @@
 # scpn-quantum-control — Studio executive benchmark handler tests
 """Tests for the native-construction-speedup ``benchmark`` handler.
 
-The native (Rust) kernel is exercised twice: through a stub engine so every
-handler path is covered without the compiled extension, and through the real
-``scpn_quantum_engine`` (skipped when absent) so the parity ground truth stays
-anchored to the shipped kernel.
+The native path runs on the compiled ``scpn_quantum_engine``; a test that needs it
+is skipped where it is not installed. What the action does without the engine is
+shown in an environment that does not have it.
 """
 
 from __future__ import annotations
 
-from typing import Any
+import json
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pytest
-from numpy.typing import NDArray
+from _reduced_environment import python_without, repository_environment
+from _script_process import run_command
 
-pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
-
-from oscillatools.accel.rust_import import optional_rust_engine  # noqa: E402
-from scpn_quantum_control.studio.executive import (  # noqa: E402
-    ActionRegistry,
-    ExecutiveRequest,
-    preview_action,
-    resolve_verb_contract,
-    run_action,
-)
-from scpn_quantum_control.studio.executive_benchmark import (  # noqa: E402
-    BENCHMARK_VERB,
-    LIVE_TIMING_CAVEAT,
-    BenchmarkActionHandler,
-    _as_bounded_int,
-    _as_coupling_matrix,
-    _as_float,
-    _normalise_benchmark,
-    _safe_slug,
-    measure_p50_us,
-    native_dense_xy_hamiltonian,
-    reference_dense_xy_hamiltonian,
-)
+if TYPE_CHECKING:
+    from oscillatools.accel.rust_import import optional_rust_engine
+    from scpn_quantum_control.studio.executive import (
+        ActionRegistry,
+        ExecutiveRequest,
+        preview_action,
+        resolve_verb_contract,
+        run_action,
+    )
+    from scpn_quantum_control.studio.executive_benchmark import (
+        BENCHMARK_VERB,
+        LIVE_TIMING_CAVEAT,
+        BenchmarkActionHandler,
+        measure_p50_us,
+        native_dense_xy_hamiltonian,
+        operators_agree,
+        reference_dense_xy_hamiltonian,
+    )
+    from scpn_quantum_control.studio.executive_cli import EXIT_FAILED
+else:
+    pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
+    from oscillatools.accel.rust_import import optional_rust_engine
+    from scpn_quantum_control.studio.executive import (
+        ActionRegistry,
+        ExecutiveRequest,
+        preview_action,
+        resolve_verb_contract,
+        run_action,
+    )
+    from scpn_quantum_control.studio.executive_benchmark import (
+        BENCHMARK_VERB,
+        LIVE_TIMING_CAVEAT,
+        BenchmarkActionHandler,
+        measure_p50_us,
+        native_dense_xy_hamiltonian,
+        operators_agree,
+        reference_dense_xy_hamiltonian,
+    )
+    from scpn_quantum_control.studio.executive_cli import EXIT_FAILED
 
 _K_NM = [[0.0, 0.4, 0.1], [0.4, 0.0, 0.3], [0.1, 0.3, 0.0]]
 _OMEGA = [-0.1, 0.05, 0.05]
 
-_ENGINE = optional_rust_engine()
-_HAS_NATIVE = _ENGINE is not None and hasattr(_ENGINE, "build_xy_hamiltonian_dense")
-
-
-class _StubEngine:
-    """A stand-in native kernel that echoes the numpy reference exactly."""
-
-    @staticmethod
-    def build_xy_hamiltonian_dense(
-        coupling_flat: NDArray[np.float64],
-        frequencies: NDArray[np.float64],
-        size: int,
-    ) -> NDArray[np.float64]:
-        coupling = np.asarray(coupling_flat, dtype=np.float64).reshape(size, size)
-        return reference_dense_xy_hamiltonian(
-            coupling, np.asarray(frequencies, dtype=np.float64)
-        ).ravel()
-
-
-class _DriftingStubEngine:
-    """A stand-in native kernel whose operator disagrees with the reference."""
-
-    @staticmethod
-    def build_xy_hamiltonian_dense(
-        coupling_flat: NDArray[np.float64],
-        frequencies: NDArray[np.float64],
-        size: int,
-    ) -> NDArray[np.float64]:
-        coupling = np.asarray(coupling_flat, dtype=np.float64).reshape(size, size)
-        drifted = reference_dense_xy_hamiltonian(
-            coupling, np.asarray(frequencies, dtype=np.float64)
-        )
-        return (drifted + 1.0e-3).ravel()
+needs_engine = pytest.mark.skipif(
+    optional_rust_engine() is None, reason="the scpn_quantum_engine extension is not installed"
+)
 
 
 def _registry() -> ActionRegistry:
@@ -99,13 +87,6 @@ def _request(*, backend: str | None = None, **overrides: Any) -> ExecutiveReques
     parameters.update(overrides)
     return ExecutiveRequest(
         verb=BENCHMARK_VERB, action_id="bench-3node", parameters=parameters, backend=backend
-    )
-
-
-def _stub_engine(monkeypatch: pytest.MonkeyPatch, engine: object) -> None:
-    monkeypatch.setattr(
-        "scpn_quantum_control.studio.executive_benchmark.optional_rust_engine",
-        lambda: engine,
     )
 
 
@@ -145,7 +126,7 @@ def test_reference_rejects_mismatched_coupling_shape() -> None:
         reference_dense_xy_hamiltonian(np.zeros((2, 2)), np.array([0.1, 0.2, 0.3]))
 
 
-@pytest.mark.skipif(not _HAS_NATIVE, reason="scpn_quantum_engine not installed")
+@needs_engine
 def test_reference_matches_real_native_kernel() -> None:
     """Match the shipped native kernel when the extension is installed."""
     coupling = np.asarray(_K_NM, dtype=np.float64)
@@ -155,18 +136,16 @@ def test_reference_matches_real_native_kernel() -> None:
     assert np.allclose(native, reference, atol=1e-9)
 
 
-def test_native_raises_without_engine(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Fail closed when the optional native engine is absent."""
-    _stub_engine(monkeypatch, None)
-    with pytest.raises(RuntimeError, match="native kernel is not available"):
-        native_dense_xy_hamiltonian(np.asarray(_K_NM), np.asarray(_OMEGA))
-
-
-def test_native_raises_without_dense_symbol(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Fail closed when the engine lacks the dense-construction symbol."""
-    _stub_engine(monkeypatch, object())
-    with pytest.raises(RuntimeError, match="native kernel is not available"):
-        native_dense_xy_hamiltonian(np.asarray(_K_NM), np.asarray(_OMEGA))
+def test_operators_of_the_same_network_agree_and_of_another_do_not() -> None:
+    """A deviation above the tolerance in one coupling is a disagreement."""
+    coupling, omega = np.asarray(_K_NM), np.asarray(_OMEGA)
+    reference = reference_dense_xy_hamiltonian(coupling, omega)
+    assert operators_agree(reference.copy(), reference)
+    for shift, agrees in ((1e-10, True), (1e-3, False)):
+        other = coupling.copy()
+        other[0, 1] += shift
+        other[1, 0] += shift
+        assert operators_agree(reference_dense_xy_hamiltonian(other, omega), reference) is agrees
 
 
 def test_measure_p50_us_returns_positive_median() -> None:
@@ -176,11 +155,11 @@ def test_measure_p50_us_returns_positive_median() -> None:
 
 
 # --------------------------------------------------------------------------- #
-# end-to-end (stubbed native kernel — coverage-safe without the extension)
+# end-to-end
 # --------------------------------------------------------------------------- #
-def test_benchmark_rust_backend_with_stub_engine(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Exercise the native plan and evidence fields with an exact stub."""
-    _stub_engine(monkeypatch, _StubEngine())
+@needs_engine
+def test_benchmark_compares_the_native_kernel_with_the_reference() -> None:
+    """The record carries both timings, their ratio and the agreement of the operators."""
     record = run_action(_request(), registry=_registry())
     assert record.result.status == "succeeded", record.result.error
     outputs = record.result.outputs
@@ -200,22 +179,24 @@ def test_benchmark_rust_backend_with_stub_engine(monkeypatch: pytest.MonkeyPatch
     assert record.script is not None
 
 
-def test_benchmark_detects_native_drift(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Report false parity when the native operator drifts."""
-    _stub_engine(monkeypatch, _DriftingStubEngine())
-    record = run_action(_request(), registry=_registry())
-    assert record.result.status == "succeeded"
-    assert record.result.outputs["parity"] is False
-
-
-def test_benchmark_fails_closed_without_native_kernel(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Seal a failed action when the requested native kernel is missing."""
-    _stub_engine(monkeypatch, None)
-    record = run_action(_request(), registry=_registry())
-    assert record.result.status == "failed"
-    assert record.result.error is not None
-    assert "native kernel is not available" in record.result.error
-    assert record.script is None
+def test_benchmark_fails_closed_without_the_native_kernel(tmp_path: Path) -> None:
+    """Without the engine the native benchmark fails and leaves no script to repeat it."""
+    completed = run_command(
+        "scpn_quantum_control.studio.executive_cli:main",
+        BENCHMARK_VERB,
+        "--action-id",
+        "no-engine",
+        "--params",
+        json.dumps({"K_nm": _K_NM, "omega": _OMEGA, "repeats": 1, "warmup": 0}),
+        python=python_without(tmp_path / "env", "scpn-quantum-engine"),
+        env=repository_environment(),
+    )
+    message = "RuntimeError: the scpn_quantum_engine native kernel is not available"
+    assert completed.returncode == EXIT_FAILED, completed.stderr
+    assert completed.stderr == f"scpn-studio-run: failed: {message}\n"
+    record = json.loads(completed.stdout)
+    assert record["result"] == {"status": "failed", "outputs": {}, "error": message}
+    assert record["script"] is None
 
 
 def test_benchmark_python_backend_measures_reference_only() -> None:
@@ -228,14 +209,6 @@ def test_benchmark_python_backend_measures_reference_only() -> None:
     assert outputs["native_p50_us"] is None
     assert outputs["speedup_p50"] is None
     assert outputs["parity"] is None
-
-
-@pytest.mark.skipif(not _HAS_NATIVE, reason="scpn_quantum_engine not installed")
-def test_benchmark_rust_backend_with_real_engine() -> None:
-    """Exercise the complete native action when the extension is installed."""
-    record = run_action(_request(), registry=_registry())
-    assert record.result.status == "succeeded", record.result.error
-    assert record.result.outputs["parity"] is True
 
 
 # --------------------------------------------------------------------------- #
@@ -282,11 +255,9 @@ def test_benchmark_rejects_undeclared_backend() -> None:
 # --------------------------------------------------------------------------- #
 # generated script
 # --------------------------------------------------------------------------- #
-def test_generated_benchmark_script_embeds_verdicts_and_compiles(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+@needs_engine
+def test_generated_benchmark_script_embeds_verdicts_and_compiles() -> None:
     """Embed deterministic verdicts in a compilable reproduction script."""
-    _stub_engine(monkeypatch, _StubEngine())
     record = run_action(_request(), registry=_registry())
     assert record.script is not None
     source = record.script.source
@@ -301,7 +272,7 @@ def test_generated_benchmark_script_embeds_verdicts_and_compiles(
     assert record.script.digest.startswith("sha256:")
 
 
-def test_generated_python_backend_script_skips_native(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_generated_python_backend_script_skips_native() -> None:
     """Generate a reference-only script without a native parity claim."""
     record = run_action(_request(backend="python"), registry=_registry())
     assert record.script is not None
@@ -310,74 +281,43 @@ def test_generated_python_backend_script_skips_native(monkeypatch: pytest.Monkey
 
 
 # --------------------------------------------------------------------------- #
-# validation helpers
+# refused and accepted requests
 # --------------------------------------------------------------------------- #
-@pytest.mark.parametrize("bad", [True, "one", None, float("nan"), float("inf")])
-def test_as_float_rejects_bad(bad: Any) -> None:
-    """Reject Boolean, non-numeric, and non-finite scalar inputs."""
-    with pytest.raises(ValueError):
-        _as_float("v", bad)
-
-
-@pytest.mark.parametrize("bad", [True, "two", 0, 33])
-def test_as_bounded_int_rejects_bad(bad: Any) -> None:
-    """Reject non-integers and values outside the requested bounds."""
-    with pytest.raises(ValueError):
-        _as_bounded_int("v", bad, minimum=1, maximum=32)
-
-
 @pytest.mark.parametrize(
-    ("matrix", "message"),
+    ("overrides", "reason"),
     [
-        ("rows", "square list of rows"),
-        ([[0.0]], "between 2 and"),
-        ([[0.0] * 2] * 11, "between 2 and"),
-        ([[0.0, 1.0], [1.0, 0.0], [0.0, 0.0]], "must be square"),
-        ([[0.0, 1.0, 0.0], [1.0, 0.0, 0.0]], "must be square"),
-        ([[0.5, 1.0], [1.0, 0.0]], "diagonal must be zero"),
-        ([[0.0, 1.0], [2.0, 0.0]], "must be symmetric"),
-        ([[0.0, "x"], ["x", 0.0]], "must be a real number"),
-        ([0.0, 1.0], "row must be a sequence"),
+        ({"unexpected": 1}, "unknown benchmark parameters"),
+        ({"K_nm": "rows"}, "K_nm must be a square list of rows"),
+        ({"K_nm": [[0.0]]}, "K_nm must have between 2 and 10 nodes"),
+        (
+            {"K_nm": [[0.0] * 11] * 11, "omega": [0.0] * 11},
+            "K_nm must have between 2 and 10 nodes",
+        ),
+        ({"K_nm": [[0.5, 1.0], [1.0, 0.0]], "omega": [0.1, 0.2]}, "K_nm diagonal must be zero"),
+        ({"omega": "spin"}, "omega must be a sequence"),
+        ({"omega": [0.1]}, "omega length must match"),
+        ({"omega": [0.1, True, 0.3]}, "omega entry must be a real number"),
+        ({"repeats": 0}, "repeats must be between 1 and 32"),
+        ({"repeats": 33}, "repeats must be between 1 and 32"),
+        ({"warmup": -1}, "warmup must be between 0 and 8"),
+        ({"warmup": 9}, "warmup must be between 0 and 8"),
+        ({"warmup": True}, "warmup must be an integer"),
     ],
 )
-def test_as_coupling_matrix_rejects_invalid(matrix: Any, message: str) -> None:
-    """Reject malformed, non-square, asymmetric, or non-numeric networks."""
-    with pytest.raises(ValueError, match=message):
-        _as_coupling_matrix(matrix)
+def test_benchmark_refuses_a_malformed_request(overrides: dict[str, Any], reason: str) -> None:
+    """The plan names the parameter that is wrong."""
+    with pytest.raises(ValueError, match=reason):
+        preview_action(_request(**overrides), registry=_registry())
 
 
-@pytest.mark.parametrize(
-    "overrides",
-    [
-        {"unexpected": 1},
-        {"omega": "spin"},
-        {"omega": [0.1]},
-        {"omega": [0.1, True, 0.3]},
-        {"repeats": 0},
-        {"repeats": 33},
-        {"warmup": -1},
-        {"warmup": 9},
-        {"warmup": True},
-    ],
-)
-def test_normalise_benchmark_rejects_invalid(overrides: dict[str, Any]) -> None:
-    """Reject unknown parameters and invalid timing or frequency values."""
-    parameters: dict[str, Any] = {"K_nm": _K_NM, "omega": _OMEGA}
-    parameters.update(overrides)
-    with pytest.raises(ValueError):
-        _normalise_benchmark(parameters)
-
-
-def test_normalise_benchmark_defaults_timing_loop() -> None:
-    """Apply bounded timing defaults without changing network values."""
-    spec = _normalise_benchmark({"K_nm": _K_NM, "omega": _OMEGA})
-    assert spec["repeats"] == 5
-    assert spec["warmup"] == 1
-    assert spec["K_nm"] == _K_NM
-    assert spec["omega"] == _OMEGA
-
-
-def test_safe_slug_normal_and_empty() -> None:
-    """Normalise action identifiers and retain a safe empty fallback."""
-    assert _safe_slug("bench-3node.v1") == "bench_3node_v1"
-    assert _safe_slug("!!!") == "action"
+def test_benchmark_plan_defaults_the_timing_loop() -> None:
+    """Five measured runs after one discarded run; the network stays as it was given."""
+    request = ExecutiveRequest(
+        verb=BENCHMARK_VERB, action_id="bench-3node", parameters={"K_nm": _K_NM, "omega": _OMEGA}
+    )
+    assert preview_action(request, registry=_registry()).parameters == {
+        "K_nm": _K_NM,
+        "omega": _OMEGA,
+        "repeats": 5,
+        "warmup": 1,
+    }

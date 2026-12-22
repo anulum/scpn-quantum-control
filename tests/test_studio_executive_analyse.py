@@ -29,10 +29,6 @@ if TYPE_CHECKING:
     from scpn_quantum_control.studio.executive_analyse import (
         ANALYSE_VERB,
         AnalyseActionHandler,
-        _as_float,
-        _as_positive_int,
-        _normalise_analyse,
-        _safe_slug,
     )
 else:
     pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
@@ -46,10 +42,6 @@ else:
     from scpn_quantum_control.studio.executive_analyse import (
         ANALYSE_VERB,
         AnalyseActionHandler,
-        _as_float,
-        _as_positive_int,
-        _normalise_analyse,
-        _safe_slug,
     )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -168,70 +160,41 @@ def test_generated_analyse_script_executes_real_witness(tmp_path: Path) -> None:
 
 
 # --------------------------------------------------------------------------- #
-# _as_float / _as_positive_int / _safe_slug
-# --------------------------------------------------------------------------- #
-@pytest.mark.parametrize("bad", [True, "1", None, float("inf"), float("nan")])
-def test_as_float_rejects_bad(bad: Any) -> None:
-    """Reject booleans, non-numbers, and non-finite scalar inputs."""
-    with pytest.raises(ValueError):
-        _as_float("v", bad)
-
-
-def test_as_float_accepts_numbers() -> None:
-    """Normalise integer scalar input to a finite float."""
-    assert _as_float("v", 2) == 2.0
-
-
-@pytest.mark.parametrize("bad", [True, "two", 0, 999])
-def test_as_positive_int_rejects_bad(bad: Any) -> None:
-    """Reject non-integer and out-of-range bounded-count inputs."""
-    with pytest.raises(ValueError):
-        _as_positive_int("v", bad, maximum=32)
-
-
-def test_safe_slug_normal_and_empty() -> None:
-    """Produce filesystem-safe action slugs and a non-empty fallback."""
-    assert _safe_slug("analyse-4node.1") == "analyse_4node_1"
-    assert _safe_slug("!!!") == "action"
-
-
-# --------------------------------------------------------------------------- #
-# _normalise_analyse validation branches
+# refused and accepted phase clouds
 # --------------------------------------------------------------------------- #
 @pytest.mark.parametrize(
-    "overrides",
+    ("overrides", "reason"),
     [
-        {"phases": "cloud"},
-        {"phases": [0.0]},
-        {"phases": [0.0] * 33},
-        {"phases": [0.0, "x"]},
-        {"thresholds": "grid"},
-        {"thresholds": [0.5]},
-        {"thresholds": [0.0, 1.0, 0.5]},
-        {"thresholds": [0.0, 0.0, 1.0]},
-        {"thresholds": [-1.0, 0.0, 1.0], "reference_scale": 0.0},
-        {"reference_scale": 5.0},
-        {"reference_scale": -1.0},
-        {"reference_scale": "mid"},
-        {"expected_components": 0},
-        {"expected_components": True},
-        {"expected_components": 99},
+        ({"phases": "cloud"}, "phases must be a sequence"),
+        ({"phases": [0.0]}, "phases must have between 2 and 32 entries"),
+        ({"phases": [0.0] * 33}, "phases must have between 2 and 32 entries"),
+        ({"phases": [0.0, "x"]}, "phases entry must be a real number"),
+        ({"thresholds": "grid"}, "thresholds must be a sequence"),
+        ({"thresholds": [0.5]}, "thresholds must have between 2 and"),
+        ({"thresholds": [0.0, 1.0, 0.5]}, "thresholds must be strictly increasing"),
+        ({"thresholds": [0.0, 0.0, 1.0]}, "thresholds must be strictly increasing"),
+        (
+            {"thresholds": [-1.0, 0.0, 1.0], "reference_scale": 0.0},
+            "thresholds must be non-negative",
+        ),
+        ({"reference_scale": 5.0}, "reference_scale must lie within the threshold range"),
+        ({"reference_scale": -1.0}, "reference_scale must lie within the threshold range"),
+        ({"reference_scale": "mid"}, "reference_scale must be a real number"),
+        ({"expected_components": 0}, "expected_components must be between 1 and 32"),
+        ({"expected_components": True}, "expected_components must be an integer"),
+        ({"expected_components": 99}, "expected_components must be between 1 and 32"),
     ],
 )
-def test_normalise_analyse_rejects_invalid(overrides: dict[str, Any]) -> None:
-    """Reject malformed or unbounded phase-cloud requests."""
-    parameters = dict(_CLOUD)
-    parameters.update(overrides)
-    with pytest.raises(ValueError):
-        _normalise_analyse(parameters)
+def test_analyse_refuses_a_malformed_cloud(overrides: dict[str, Any], reason: str) -> None:
+    """The plan names the parameter that is wrong."""
+    with pytest.raises(ValueError, match=reason):
+        preview_action(_request(**overrides), registry=_registry())
 
 
-def test_normalise_analyse_accepts_bounded_cloud() -> None:
-    """Normalise a bounded phase cloud and its witness parameters."""
-    analyse_spec = _normalise_analyse(_CLOUD)
-    assert len(analyse_spec["phases"]) == 4
-    assert analyse_spec["expected_components"] == 1
-    assert analyse_spec["reference_scale"] == 0.5
+def test_analyse_plan_carries_the_cloud_and_expects_one_component() -> None:
+    """The plan holds the values that are computed, and one component unless asked otherwise."""
+    plan = preview_action(_request(), registry=_registry())
+    assert plan.parameters == {**_CLOUD, "expected_components": 1}
 
 
 def test_analyse_preserves_producer_coordinates_units_and_missing_uncertainty() -> None:

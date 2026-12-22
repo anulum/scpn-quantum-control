@@ -43,6 +43,7 @@ from .executive import (
     build_generated_script,
     resolve_verb_contract,
 )
+from .request_values import bounded_integer, script_slug
 from .verbs import QPU_RESULT_PACK_SCHEMA
 
 if TYPE_CHECKING:
@@ -66,16 +67,6 @@ EXECUTE_CLAIM_BOUNDARY: Final[str] = (
 _UNVERIFIABLE: Final[str] = "unverifiable"
 
 
-def _as_positive_int(name: str, value: object, *, maximum: int) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError(f"{name} must be an integer")
-    if value < 1:
-        raise ValueError(f"{name} must be positive")
-    if value > maximum:
-        raise ValueError(f"{name} must not exceed {maximum}")
-    return value
-
-
 def _as_non_empty_str(name: str, value: object) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{name} must be a non-empty string")
@@ -94,7 +85,7 @@ def _normalise_deployment(parameters: Mapping[str, Any]) -> dict[str, Any]:
     endpoint = _as_non_empty_str("endpoint", parameters.get("endpoint"))
     circuit_digest = _as_digest("circuit_digest", parameters.get("circuit_digest"))
     circuit_ref = _as_non_empty_str("circuit_ref", parameters.get("circuit_ref"))
-    shots = _as_positive_int("shots", parameters.get("shots"), maximum=_MAX_SHOTS)
+    shots = bounded_integer("shots", parameters.get("shots"), maximum=_MAX_SHOTS)
     deployment: dict[str, Any] = {
         "provider": provider,
         "endpoint": endpoint,
@@ -241,7 +232,7 @@ class ExecuteActionHandler(ActionHandler):
 
         """
         deployment: dict[str, Any] = dict(plan.parameters)
-        script_name = f"deploy_{_safe_slug(plan.action_id)}.py"
+        script_name = f"deploy_{script_slug(plan.action_id)}.py"
         dossier = {
             "submitted": False,
             "backend": plan.backend,
@@ -281,7 +272,7 @@ class ExecuteActionHandler(ActionHandler):
 
         """
         deployment: dict[str, Any] = dict(plan.parameters)
-        script_name = f"deploy_{_safe_slug(plan.action_id)}.py"
+        script_name = f"deploy_{script_slug(plan.action_id)}.py"
         source = _render_submission_script(
             action_id=plan.action_id,
             backend=plan.backend,
@@ -292,11 +283,6 @@ class ExecuteActionHandler(ActionHandler):
             entrypoint=f"python {script_name} --confirm",
             source=source,
         )
-
-
-def _safe_slug(action_id: str) -> str:
-    slug = "".join(char if char.isalnum() else "_" for char in action_id).strip("_")
-    return slug or "action"
 
 
 def _render_submission_script(
@@ -348,7 +334,7 @@ def _render_submission_script(
         "    digest = raw_results_digest(counts)\n"
         "    from scpn_quantum_control.studio import build_qpu_result_pack_unit\n\n"
         "    unit = build_qpu_result_pack_unit(\n"
-        '        {"id": ' + repr(f"deploy-{_safe_slug(action_id)}") + "},\n"
+        '        {"id": ' + repr(f"deploy-{script_slug(action_id)}") + "},\n"
         "        raw_results_digest=digest,\n"
         "        circuit_digest=CIRCUIT_DIGEST,\n"
         "        calibration_ref=CALIBRATION_REF,\n"

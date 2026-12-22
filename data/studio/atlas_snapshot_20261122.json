@@ -6572,7 +6572,7 @@
           "as_of": "committed declarations carry no observation time",
           "validity_domain": "the input states no validity scope"
         },
-        "source_digest": "045de7208de719f14bb3f29679ea86dfc160a1d89b300dc7496ef58ff18f1b64",
+        "source_digest": "6134533c6ea69097beaeb172f8593053c0f1d23437a27661cad9a1cb242e45ec",
         "source_ref": ".github/workflows/ci.yml",
         "status": "current",
         "validity_domain": null
@@ -6591,7 +6591,7 @@
           "as_of": "committed declarations carry no observation time",
           "validity_domain": "the input states no validity scope"
         },
-        "source_digest": "a664cedd18b51d037550feaed4e3337dff955138201ac3230beceef9334a9ac4",
+        "source_digest": "3c8d25878a9bde2b1b0f2b58e27c024e5cf208e0dddc23bcebf30bf119908f21",
         "source_ref": "README.md",
         "status": "current",
         "validity_domain": null
@@ -7582,5 +7582,5 @@
     "source_commit": "a938f3b0188720467ebc924aaf18a6ee8aa22445",
     "tombstones": []
   },
-  "snapshot_digest": "d872a2a78fe7cf09a7148b913bde28e252548d60868155bef4860db10e9ac72c"
+  "snapshot_digest": "b424db796e11e1135312817d6d808a3cf21c24c5d7ff0f04468ee7e5357b9337"
 }

@@ -41,6 +41,10 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 - Fixed: the local job service answers an event cursor or a body length that is no decimal number in the journal's range
   with `invalid_request`. Before, `²` or a very long number gave `unexpected_error`, and an empty cursor replayed the
   whole history.
+- Fixed: the Studio actions `analyse`, `benchmark`, `compile`, `differentiate`, `mitigate` and `simulate` refuse an
+  integer that does not fit into a double-precision number. Before, they ended with an unhandled `OverflowError`.
+- Fixed: the Studio action `differentiate` refuses a literal that is not finite when it plans, and accepts every
+  spelling of a number that Python reads, such as `1_0`. Before, the plan passed and the engine refused both.
 - Fixed: the probes of the error-mitigation and open-system products refuse expectation values, rates and times that are
   not finite before they start a child process. Before, the child failed on them and the message held its whole
   traceback.

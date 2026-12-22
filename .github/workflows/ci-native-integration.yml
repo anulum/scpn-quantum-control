@@ -137,7 +137,7 @@ jobs:
       - name: Run Studio executive differentiate focused coverage
         run: >-
           python -m coverage run
-          --rcfile=/dev/null
+          --rcfile=tools/child_process.coveragerc
           --data-file=/tmp/scpn-qc-studio-executive-differentiate-quality.coverage
           --branch
           -m pytest -q

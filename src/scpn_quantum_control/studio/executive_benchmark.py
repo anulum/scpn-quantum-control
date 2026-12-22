@@ -26,7 +26,7 @@ script asserts exactly those and re-prints fresh timings without asserting them.
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from typing import Any, Final, cast
 
 import numpy as np
@@ -44,6 +44,7 @@ from .executive import (
     VerbContract,
     build_generated_script,
 )
+from .request_values import bounded_integer, oscillator_network, script_slug
 from .verbs import BENCHMARK_DATABANK_SCHEMA, NATIVE_SPEEDUP_SCHEMA
 
 BENCHMARK_VERB: Final[str] = "benchmark"
@@ -74,63 +75,15 @@ _PAULI_Y: Final[NDArray[np.complex128]] = np.array(
 _PAULI_Z: Final[NDArray[np.complex128]] = np.array([[1.0, 0.0], [0.0, -1.0]], dtype=np.complex128)
 
 
-def _as_float(name: str, value: object) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a real number")
-    number = float(value)
-    if not np.isfinite(number):
-        raise ValueError(f"{name} must be finite")
-    return number
-
-
-def _as_bounded_int(name: str, value: object, *, minimum: int, maximum: int) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError(f"{name} must be an integer")
-    if not minimum <= value <= maximum:
-        raise ValueError(f"{name} must be between {minimum} and {maximum}")
-    return value
-
-
-def _as_row(row: object) -> Sequence[Any]:
-    if not isinstance(row, Sequence) or isinstance(row, (str, bytes)):
-        raise ValueError("each K_nm row must be a sequence")
-    return row
-
-
-def _as_coupling_matrix(value: object) -> list[list[float]]:
-    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
-        raise ValueError("K_nm must be a square list of rows")
-    rows = [[_as_float("K_nm row entry", entry) for entry in _as_row(row)] for row in value]
-    size = len(rows)
-    if not 2 <= size <= _MAX_NODES:
-        raise ValueError(f"K_nm must have between 2 and {_MAX_NODES} nodes")
-    if any(len(row) != size for row in rows):
-        raise ValueError("K_nm must be square")
-    for left in range(size):
-        if rows[left][left] != 0.0:
-            raise ValueError("K_nm diagonal must be zero")
-        for right in range(left + 1, size):
-            if rows[left][right] != rows[right][left]:
-                raise ValueError("K_nm must be symmetric")
-    return rows
-
-
 def _normalise_benchmark(parameters: Mapping[str, Any]) -> dict[str, Any]:
     unknown = set(parameters) - {"K_nm", "omega", "repeats", "warmup"}
     if unknown:
         raise ValueError(f"unknown benchmark parameters: {sorted(unknown)}")
-    k_nm = _as_coupling_matrix(parameters.get("K_nm"))
-    size = len(k_nm)
-    raw_omega = parameters.get("omega")
-    if not isinstance(raw_omega, Sequence) or isinstance(raw_omega, (str, bytes)):
-        raise ValueError("omega must be a sequence")
-    if len(raw_omega) != size:
-        raise ValueError("omega length must match the number of nodes")
-    omega = [_as_float("omega entry", entry) for entry in raw_omega]
-    repeats = _as_bounded_int(
+    k_nm, omega = oscillator_network(parameters, maximum_nodes=_MAX_NODES)
+    repeats = bounded_integer(
         "repeats", parameters.get("repeats", 5), minimum=1, maximum=_MAX_REPEATS
     )
-    warmup = _as_bounded_int("warmup", parameters.get("warmup", 1), minimum=0, maximum=_MAX_WARMUP)
+    warmup = bounded_integer("warmup", parameters.get("warmup", 1), minimum=0, maximum=_MAX_WARMUP)
     return {"K_nm": k_nm, "omega": omega, "repeats": repeats, "warmup": warmup}
 
 
@@ -221,6 +174,25 @@ def native_dense_xy_hamiltonian(
         dtype=np.float64,
     )
     return flat.reshape(2**size, 2**size)
+
+
+def operators_agree(native: NDArray[np.float64], reference: NDArray[np.float64]) -> bool:
+    """Tell whether two constructions gave the same operator within the tolerance.
+
+    Parameters
+    ----------
+    native : NDArray[np.float64]
+        The operator of the native kernel.
+    reference : NDArray[np.float64]
+        The operator of the numpy reference.
+
+    Returns
+    -------
+    bool
+        ``True`` if every entry agrees within the parity tolerance.
+
+    """
+    return bool(np.allclose(native, reference, atol=_PARITY_TOLERANCE))
 
 
 def measure_p50_us(fn: Callable[[], object], *, warmup: int, repeats: int) -> float:
@@ -362,7 +334,7 @@ class BenchmarkActionHandler(ActionHandler):
         parity: bool | None = None
         if plan.backend == "rust":
             native = native_dense_xy_hamiltonian(k_nm, omega)
-            parity = bool(np.allclose(native, reference, atol=_PARITY_TOLERANCE))
+            parity = operators_agree(native, reference)
             native_p50_us = measure_p50_us(
                 lambda: native_dense_xy_hamiltonian(k_nm, omega), warmup=warmup, repeats=repeats
             )
@@ -417,17 +389,12 @@ class BenchmarkActionHandler(ActionHandler):
             databank_row_count=int(result.outputs["databank_row_count"]),
             sealed_reference_p50_us=float(result.outputs["reference_p50_us"]),
         )
-        slug = _safe_slug(plan.action_id)
+        slug = script_slug(plan.action_id)
         return build_generated_script(
             filename=f"benchmark_{slug}.py",
             entrypoint=f"python benchmark_{slug}.py",
             source=source,
         )
-
-
-def _safe_slug(action_id: str) -> str:
-    slug = "".join(char if char.isalnum() else "_" for char in action_id).strip("_")
-    return slug or "action"
 
 
 def _render_script(

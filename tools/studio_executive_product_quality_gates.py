@@ -130,11 +130,13 @@ def build_program_authoring_quality_gates(python: str) -> list[Gate]:
         "src/scpn_quantum_control/studio/program_authoring_contracts.py",
         "src/scpn_quantum_control/studio/executive_compile.py",
         "src/scpn_quantum_control/studio/compiler_trace.py",
+        "src/scpn_quantum_control/studio/request_values.py",
     ]
     tests = [
         "tests/test_studio_program_authoring.py",
         "tests/test_studio_executive_compile.py",
         "tests/test_studio_compiler_trace.py",
+        "tests/test_studio_request_values.py",
     ]
     owners = [
         *production,
@@ -197,7 +199,7 @@ def build_program_authoring_quality_gates(python: str) -> list[Gate]:
                 "--precision=2",
                 "--show-missing",
                 "--fail-under=100",
-                "--include=*/studio/program_authoring.py,*/studio/program_authoring_contracts.py,*/studio/executive_compile.py,*/studio/compiler_trace.py",
+                "--include=*/studio/program_authoring.py,*/studio/program_authoring_contracts.py,*/studio/executive_compile.py,*/studio/compiler_trace.py,*/studio/request_values.py",
             ],
         ),
     ]

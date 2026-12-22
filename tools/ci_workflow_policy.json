@@ -299,7 +299,8 @@
       "id": "application-domain",
       "workflow": ".github/workflows/ci-application-domain.yml",
       "caller_needs": [
-        "static-analysis"
+        "static-analysis",
+        "native-build"
       ],
       "jobs": [
         "phase-qnode-product-quality",

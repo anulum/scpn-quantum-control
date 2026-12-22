@@ -27,10 +27,6 @@ if TYPE_CHECKING:
     from scpn_quantum_control.studio.executive_mitigate import (
         MITIGATE_VERB,
         MitigateActionHandler,
-        _as_float,
-        _as_float_sequence,
-        _normalise_mitigate,
-        _safe_slug,
     )
 else:
     pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
@@ -44,10 +40,6 @@ else:
     from scpn_quantum_control.studio.executive_mitigate import (
         MITIGATE_VERB,
         MitigateActionHandler,
-        _as_float,
-        _as_float_sequence,
-        _normalise_mitigate,
-        _safe_slug,
     )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -248,65 +240,49 @@ def test_generated_mitigate_script_executes_real_zne(tmp_path: Path) -> None:
 
 
 # --------------------------------------------------------------------------- #
-# validation helpers
+# refused and accepted sweeps
 # --------------------------------------------------------------------------- #
-@pytest.mark.parametrize("bad", [True, "one", None, float("nan"), float("inf")])
-def test_as_float_rejects_bad(bad: Any) -> None:
-    """Reject booleans, non-numbers, and non-finite scalar inputs."""
-    with pytest.raises(ValueError):
-        _as_float("v", bad)
-
-
-@pytest.mark.parametrize("bad", ["text", 1.0, [1.0, "x"], [True]])
-def test_as_float_sequence_rejects_bad(bad: Any) -> None:
-    """Reject non-sequences and sequences containing invalid scalars."""
-    with pytest.raises(ValueError):
-        _as_float_sequence("v", bad)
-
-
 @pytest.mark.parametrize(
-    "overrides",
+    ("overrides", "reason"),
     [
-        {"unexpected": 1},
-        {"noise_scales": [1.0]},
-        {"noise_scales": [1.0 + 0.1 * i for i in range(33)]},
-        {"noise_scales": [0.5, 2.0, 3.0]},
-        {"noise_scales": [1.0, 1.0, 3.0]},
-        {"expectation_values": [0.9, 0.8]},
-        {"standard_errors": [0.01, 0.012]},
-        {"standard_errors": [0.01, 0.012, 0.0]},
-        {"order": 3},
-        {"order": True},
-        {"coverage": 0.0},
-        {"coverage": 1.0},
-        {"coverage": "wide"},
+        ({"unexpected": 1}, "unknown mitigate parameters"),
+        ({"noise_scales": "text"}, "noise_scales must be a sequence"),
+        (
+            {"expectation_values": [0.9, "x", 0.7]},
+            "expectation_values entry must be a real number",
+        ),
+        ({"noise_scales": [1.0]}, "noise_scales must carry between 2 and 32"),
+        (
+            {"noise_scales": [1.0 + 0.1 * i for i in range(33)]},
+            "noise_scales must carry between 2 and 32",
+        ),
+        ({"noise_scales": [0.5, 2.0, 3.0]}, "noise_scales must be >= 1"),
+        ({"noise_scales": [1.0, 1.0, 3.0]}, "noise_scales must be distinct"),
+        ({"expectation_values": [0.9, 0.8]}, "expectation_values length must match noise_scales"),
+        ({"standard_errors": [0.01, 0.012]}, "standard_errors length must match noise_scales"),
+        ({"standard_errors": [0.01, 0.012, 0.0]}, "standard_errors must be positive"),
+        ({"standard_errors": [0.01, True, 0.015]}, "standard_errors entry must be a real number"),
+        ({"order": 3}, "order must be 1 or 2"),
+        ({"order": True}, "order must be 1 or 2"),
+        ({"coverage": 0.0}, "coverage must lie strictly between 0 and 1"),
+        ({"coverage": 1.0}, "coverage must lie strictly between 0 and 1"),
+        ({"coverage": "wide"}, "coverage must be a real number"),
     ],
 )
-def test_normalise_mitigate_rejects_invalid(overrides: dict[str, Any]) -> None:
-    """Reject malformed, mismatched, or unbounded mitigation requests."""
-    parameters: dict[str, Any] = {
-        "noise_scales": _NOISE_SCALES,
-        "expectation_values": _EXPECTATIONS,
-        "standard_errors": _ERRORS,
-    }
-    parameters.update(overrides)
-    # A 33-point noise_scales override also invalidates the matching-length
-    # checks; every case must raise either way.
-    with pytest.raises(ValueError):
-        _normalise_mitigate(parameters)
+def test_mitigate_refuses_a_malformed_sweep(overrides: dict[str, Any], reason: str) -> None:
+    """The plan names the parameter that is wrong."""
+    with pytest.raises(ValueError, match=reason):
+        preview_action(_request(**overrides), registry=_registry())
 
 
-def test_normalise_mitigate_defaults() -> None:
-    """Default to first-order OLS with 95 percent coverage."""
-    spec = _normalise_mitigate(
-        {"noise_scales": _NOISE_SCALES, "expectation_values": _EXPECTATIONS}
+def test_mitigate_plan_defaults_to_a_first_order_fit_without_errors() -> None:
+    """Without standard errors the plan is an ordinary fit with 95 percent coverage."""
+    request = ExecutiveRequest(
+        verb=MITIGATE_VERB,
+        action_id="zne-sweep",
+        parameters={"noise_scales": _NOISE_SCALES, "expectation_values": _EXPECTATIONS},
     )
-    assert spec["standard_errors"] is None
-    assert spec["order"] == 1
-    assert spec["coverage"] == 0.95
-
-
-def test_safe_slug_normal_and_empty() -> None:
-    """Produce filesystem-safe action slugs and a non-empty fallback."""
-    assert _safe_slug("zne-sweep.v1") == "zne_sweep_v1"
-    assert _safe_slug("!!!") == "action"
+    parameters = preview_action(request, registry=_registry()).parameters
+    assert parameters["standard_errors"] is None
+    assert parameters["order"] == 1
+    assert parameters["coverage"] == 0.95

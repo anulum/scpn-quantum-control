@@ -32,9 +32,6 @@ if TYPE_CHECKING:
     from scpn_quantum_control.studio.executive_replay import (
         REPLAY_VERB,
         ReplayActionHandler,
-        _as_pack_id,
-        _normalise_replay,
-        _safe_slug,
     )
 else:
     pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
@@ -53,9 +50,6 @@ else:
     from scpn_quantum_control.studio.executive_replay import (
         REPLAY_VERB,
         ReplayActionHandler,
-        _as_pack_id,
-        _normalise_replay,
-        _safe_slug,
     )
 
 _COMMITTED_PACK_IDS = [
@@ -208,41 +202,32 @@ def test_generated_replay_script_executes_real_verifier(tmp_path: Path) -> None:
 
 
 # --------------------------------------------------------------------------- #
-# validation helpers
+# refused and accepted selections
 # --------------------------------------------------------------------------- #
-@pytest.mark.parametrize("bad", [True, 1, "", "   ", None])
-def test_as_pack_id_rejects_bad(bad: Any) -> None:
-    """Reject non-string and empty pack identifiers."""
-    with pytest.raises(ValueError):
-        _as_pack_id(bad)
-
-
 @pytest.mark.parametrize(
-    "parameters",
+    ("parameters", "reason"),
     [
-        {"unexpected": 1},
-        {"pack_ids": "pack-a"},
-        {"pack_ids": []},
-        {"pack_ids": ["pack-a"] * 33},
-        {"pack_ids": ["pack-a", "pack-a"]},
-        {"pack_ids": ["pack-a", 2]},
+        ({"unexpected": 1}, "unknown replay parameters"),
+        ({"pack_ids": "pack-a"}, "pack_ids must be a sequence"),
+        ({"pack_ids": []}, "pack_ids must carry between 1 and 32"),
+        ({"pack_ids": ["pack-a"] * 33}, "pack_ids must carry between 1 and 32"),
+        ({"pack_ids": ["pack-a", "pack-a"]}, "pack_ids must be unique"),
+        ({"pack_ids": ["pack-a", 2]}, "each pack id must be a non-empty string"),
+        ({"pack_ids": [True]}, "each pack id must be a non-empty string"),
+        ({"pack_ids": [None]}, "each pack id must be a non-empty string"),
+        ({"pack_ids": [""]}, "each pack id must be a non-empty string"),
+        ({"pack_ids": ["   "]}, "each pack id must be a non-empty string"),
     ],
 )
-def test_normalise_replay_rejects_invalid(parameters: dict[str, Any]) -> None:
-    """Reject unknown, malformed, duplicate, or unbounded pack selections."""
-    with pytest.raises(ValueError):
-        _normalise_replay(parameters)
+def test_replay_refuses_a_malformed_selection(parameters: dict[str, Any], reason: str) -> None:
+    """The plan says what is wrong with the selection."""
+    with pytest.raises(ValueError, match=reason):
+        preview_action(_request(**parameters), registry=_registry())
 
 
-def test_normalise_replay_defaults_and_sorts() -> None:
-    """Default to all packs and sort an explicit bounded selection."""
-    assert _normalise_replay({}) == {"pack_ids": None}
-    assert _normalise_replay({"pack_ids": ["b-pack", "a-pack"]}) == {
-        "pack_ids": ["a-pack", "b-pack"]
-    }
-
-
-def test_safe_slug_normal_and_empty() -> None:
-    """Produce filesystem-safe action slugs and a non-empty fallback."""
-    assert _safe_slug("replay-packs.v1") == "replay_packs_v1"
-    assert _safe_slug("!!!") == "action"
+def test_replay_plan_covers_all_packs_or_the_sorted_selection() -> None:
+    """Without a selection every pack is replayed; a selection is put in order."""
+    everything = preview_action(_request(), registry=_registry())
+    assert everything.parameters == {"pack_ids": None}
+    chosen = preview_action(_request(pack_ids=["b-pack", "a-pack"]), registry=_registry())
+    assert chosen.parameters == {"pack_ids": ["a-pack", "b-pack"]}

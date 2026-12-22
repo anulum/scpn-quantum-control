@@ -40,7 +40,7 @@ differences, and writes a standalone reproduction script. `mul` and `add` are
 exact and reproducible on every platform. `sin` and `cos` come from the platform
 math library, so their last bits are not claimed to agree across platforms. An
 operation with the wrong number of references, or any other operation, is
-refused before execution.
+refused before execution. So is an input or a literal that is not finite.
 
 ```python
 from scpn_quantum_control.studio import ExecutiveRequest, preview_action, run_action

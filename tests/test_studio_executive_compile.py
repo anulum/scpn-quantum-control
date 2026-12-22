@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 from _script_process import run_script
@@ -27,9 +27,6 @@ if TYPE_CHECKING:
     from scpn_quantum_control.studio.executive_compile import (
         COMPILE_VERB,
         CompileActionHandler,
-        _as_float,
-        _normalise_compile,
-        _safe_slug,
     )
 else:
     pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
@@ -43,9 +40,6 @@ else:
     from scpn_quantum_control.studio.executive_compile import (
         COMPILE_VERB,
         CompileActionHandler,
-        _as_float,
-        _normalise_compile,
-        _safe_slug,
     )
 
 _NETWORK: dict[str, Any] = {
@@ -152,67 +146,43 @@ def test_compile_preview_rejects_noninteger_order(bad: object) -> None:
 
 
 # --------------------------------------------------------------------------- #
-# _as_float
-# --------------------------------------------------------------------------- #
-@pytest.mark.parametrize("bad", [True, "1", None, float("inf"), float("nan")])
-def test_as_float_rejects_bad(bad: Any) -> None:
-    """Reject booleans, non-numbers, and non-finite scalar inputs."""
-    with pytest.raises(ValueError):
-        _as_float("v", bad)
-
-
-def test_as_float_accepts_numbers() -> None:
-    """Normalise integer scalar input to a finite float."""
-    assert _as_float("v", 2) == 2.0
-
-
-# --------------------------------------------------------------------------- #
-# _safe_slug
-# --------------------------------------------------------------------------- #
-def test_safe_slug_normal_and_empty() -> None:
-    """Produce filesystem-safe action slugs and a non-empty fallback."""
-    assert _safe_slug("compile-3node.1") == "compile_3node_1"
-    assert _safe_slug("!!!") == "action"
-
-
-# --------------------------------------------------------------------------- #
-# _normalise_compile validation branches
+# refused and accepted networks
 # --------------------------------------------------------------------------- #
 @pytest.mark.parametrize(
-    "overrides",
+    ("overrides", "reason"),
     [
-        {"K_nm": "matrix"},
-        {"K_nm": [1.0, [0.0, 1.0]]},
-        {"K_nm": [[0.0]]},
-        {"K_nm": [[0.0] * 17 for _ in range(17)], "omega": [0.0] * 17},
-        {"K_nm": [[0.0, 1.0], [1.0, 0.0, 0.0]], "omega": [0.0, 0.0]},
-        {"K_nm": [[1.0, 0.0], [0.0, 0.0]], "omega": [0.0, 0.0]},
-        {"K_nm": [[0.0, 1.0], [2.0, 0.0]], "omega": [0.0, 0.0]},
-        {"omega": "not-a-list"},
-        {"omega": [0.1, 0.2]},
-        {"time": 0.0},
-        {"time": -1.0},
-        {"trotter_steps": 0},
-        {"trotter_steps": 999},
-        {"trotter_steps": True},
-        {"trotter_steps": "two"},
-        {"trotter_order": 3},
-        {"trotter_order": True},
+        ({"K_nm": "matrix"}, "K_nm must be a square list of rows"),
+        ({"K_nm": [1.0, [0.0, 1.0]]}, "K_nm row must be a sequence"),
+        ({"K_nm": [[0.0]]}, "K_nm must have between 2 and"),
+        ({"K_nm": [[0.0, 1.0], [1.0, 0.0, 0.0]], "omega": [0.0, 0.0]}, "K_nm must be square"),
+        ({"K_nm": [[1.0, 0.0], [0.0, 0.0]], "omega": [0.0, 0.0]}, "K_nm diagonal must be zero"),
+        ({"K_nm": [[0.0, 1.0], [2.0, 0.0]], "omega": [0.0, 0.0]}, "K_nm must be symmetric"),
+        ({"omega": "not-a-list"}, "omega must be a sequence"),
+        ({"omega": [0.1, 0.2]}, "omega length must match"),
+        (
+            {"K_nm": [[0.0] * 17 for _ in range(17)], "omega": [0.0] * 17},
+            "K_nm must have between 2 and 16 nodes",
+        ),
+        ({"time": 0.0}, "time must be positive"),
+        ({"time": -1.0}, "time must be positive"),
+        ({"time": "soon"}, "time must be a real number"),
+        ({"trotter_steps": 0}, "trotter_steps must be between 1 and"),
+        ({"trotter_steps": 999}, "trotter_steps must be between 1 and"),
+        ({"trotter_steps": True}, "trotter_steps must be an integer"),
+        ({"trotter_steps": "two"}, "trotter_steps must be an integer"),
+        ({"trotter_order": 3}, "trotter_order must be between 1 and 2"),
+        ({"trotter_order": True}, "trotter_order must be an integer"),
     ],
 )
-def test_normalise_compile_rejects_invalid(overrides: dict[str, Any]) -> None:
-    """Reject malformed or unbounded networks through compile normalisation."""
-    parameters = dict(_NETWORK)
-    parameters.update(overrides)
-    with pytest.raises(ValueError):
-        _normalise_compile(parameters)
+def test_compile_refuses_a_malformed_network(overrides: dict[str, Any], reason: str) -> None:
+    """The plan names the parameter that is wrong."""
+    with pytest.raises(ValueError, match=reason):
+        preview_action(_request(**overrides), registry=_registry())
 
 
-def test_normalise_compile_accepts_bounded_network() -> None:
-    """Normalise a bounded symmetric network without changing its order."""
-    compile_spec = _normalise_compile(_NETWORK)
-    assert len(compile_spec["K_nm"]) == 3
-    assert compile_spec["trotter_order"] == 1
+def test_compile_plan_carries_the_network_as_it_was_given() -> None:
+    """The plan holds the values that are compiled, in the order of the request."""
+    assert preview_action(_request(), registry=_registry()).parameters == _NETWORK
 
 
 def test_supported_program_source_emits_original_ir_without_execution() -> None:
@@ -289,7 +259,7 @@ def test_source_plan_is_sealed_against_request_mutation() -> None:
     parameters["program_source"] = "import os"
     assert plan.parameters["program_source"] == source
     with pytest.raises(TypeError):
-        plan.parameters["program_source"] = "changed"  # type: ignore[index]
+        cast(dict[str, Any], plan.parameters)["program_source"] = "changed"
     assert CompileActionHandler().execute(plan).outputs["program"]["source"] == source
 
 

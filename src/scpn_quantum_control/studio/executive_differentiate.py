@@ -41,6 +41,7 @@ from .executive import (
     VerbContract,
     build_generated_script,
 )
+from .request_values import real_number, script_slug
 
 DIFFERENTIATE_VERB: Final[str] = "differentiate"
 _DEFAULT_BACKEND: Final[str] = "python"
@@ -60,15 +61,6 @@ DIFFERENTIATE_OPERATIONS: Final[Mapping[str, int]] = {"mul": 2, "add": 2, "sin":
 
 _Operation = Mapping[str, Any]
 _NormalisedProgram = dict[str, Any]
-
-
-def _as_float(name: str, value: object) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a real number")
-    number = float(value)
-    if number != number or number in (float("inf"), float("-inf")):
-        raise ValueError(f"{name} must be finite")
-    return number
 
 
 def _normalise_program(parameters: Mapping[str, Any]) -> _NormalisedProgram:
@@ -97,7 +89,7 @@ def _normalise_program(parameters: Mapping[str, Any]) -> _NormalisedProgram:
         if name in names:
             raise ValueError(f"duplicate input name {name!r}")
         names[name] = f"%{index}"
-        inputs.append((name, _as_float(f"input {name!r}", pair[1])))
+        inputs.append((name, real_number(f"input {name!r}", pair[1])))
 
     operations: list[dict[str, Any]] = []
     for op_index, operation in enumerate(raw_operations):
@@ -142,10 +134,11 @@ def _resolve_reference(ref: str, names: Mapping[str, str]) -> str:
     if ref in names:
         return names[ref]
     try:
-        float(ref)
+        number = float(ref)
     except ValueError as exc:
         raise ValueError(f"unknown operation reference {ref!r}") from exc
-    return ref
+    # The engine reads fewer spellings of a number than Python; this one it always reads.
+    return repr(real_number(f"operation literal {ref!r}", number))
 
 
 def build_effect_ir(program: _NormalisedProgram) -> tuple[str, tuple[str, ...], list[float]]:
@@ -154,7 +147,7 @@ def build_effect_ir(program: _NormalisedProgram) -> tuple[str, tuple[str, ...], 
     Parameters
     ----------
     program : dict
-        A normalised program from :func:`_normalise_program`.
+        The parameters of a plan of this action.
 
     Returns
     -------
@@ -364,15 +357,10 @@ class DifferentiateActionHandler(ActionHandler):
             gradient=gradient,
         )
         return build_generated_script(
-            filename=f"reproduce_{_safe_slug(plan.action_id)}.py",
-            entrypoint=f"python reproduce_{_safe_slug(plan.action_id)}.py",
+            filename=f"reproduce_{script_slug(plan.action_id)}.py",
+            entrypoint=f"python reproduce_{script_slug(plan.action_id)}.py",
             source=source,
         )
-
-
-def _safe_slug(action_id: str) -> str:
-    slug = "".join(char if char.isalnum() else "_" for char in action_id).strip("_")
-    return slug or "action"
 
 
 def _render_script(

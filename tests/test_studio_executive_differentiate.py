@@ -9,31 +9,47 @@
 
 from __future__ import annotations
 
+import json
 import math
-import sys
-from typing import Any
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 import pytest
+from _reduced_environment import python_without, repository_environment
+from _script_process import run_command
 
-pytest.importorskip("scpn_quantum_engine", reason="Rust engine (pyo3) not installed")
-pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
-
-from scpn_quantum_control.studio.executive import (  # noqa: E402
-    ExecutiveRequest,
-    preview_action,
-    resolve_verb_contract,
-    run_action,
-)
-from scpn_quantum_control.studio.executive_differentiate import (  # noqa: E402
-    DIFFERENTIATE_OPERATIONS,
-    DIFFERENTIATE_VERB,
-    DifferentiateActionHandler,
-    _as_float,
-    _normalise_program,
-    _safe_slug,
-    build_effect_ir,
-    default_registry,
-)
+if TYPE_CHECKING:
+    from scpn_quantum_control.studio.executive import (
+        ExecutiveRequest,
+        preview_action,
+        resolve_verb_contract,
+        run_action,
+    )
+    from scpn_quantum_control.studio.executive_cli import EXIT_FAILED
+    from scpn_quantum_control.studio.executive_differentiate import (
+        DIFFERENTIATE_OPERATIONS,
+        DIFFERENTIATE_VERB,
+        DifferentiateActionHandler,
+        build_effect_ir,
+        default_registry,
+    )
+else:
+    pytest.importorskip("scpn_quantum_engine", reason="Rust engine (pyo3) not installed")
+    pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
+    from scpn_quantum_control.studio.executive import (
+        ExecutiveRequest,
+        preview_action,
+        resolve_verb_contract,
+        run_action,
+    )
+    from scpn_quantum_control.studio.executive_cli import EXIT_FAILED
+    from scpn_quantum_control.studio.executive_differentiate import (
+        DIFFERENTIATE_OPERATIONS,
+        DIFFERENTIATE_VERB,
+        DifferentiateActionHandler,
+        build_effect_ir,
+        default_registry,
+    )
 
 
 def _program(operations: list[dict[str, Any]], output: str, inputs: Any = None) -> dict[str, Any]:
@@ -123,104 +139,136 @@ def test_unknown_backend_is_rejected() -> None:
 # --------------------------------------------------------------------------- #
 def test_build_effect_ir_targets_and_values() -> None:
     """Build stable parameter targets, values, and effect-IR format."""
-    program = _normalise_program(_BILINEAR)
-    ir, targets, values = build_effect_ir(program)
+    plan = preview_action(_request(_BILINEAR), registry=default_registry())
+    ir, targets, values = build_effect_ir(dict(plan.parameters))
     assert targets == ("%0", "%1")
     assert values == [3.0, 5.0]
     assert '"format":"program_ad_effect_ir.v1"' in ir
 
 
 # --------------------------------------------------------------------------- #
-# _as_float
-# --------------------------------------------------------------------------- #
-@pytest.mark.parametrize("bad", [True, "3", None, float("inf"), float("nan")])
-def test_as_float_rejects_non_finite_or_non_numbers(bad: Any) -> None:
-    """Reject non-numeric and non-finite rational-program inputs."""
-    with pytest.raises(ValueError):
-        _as_float("v", bad)
-
-
-def test_as_float_accepts_int_and_float() -> None:
-    """Normalize finite integer and floating-point inputs to floats."""
-    assert _as_float("v", 3) == 3.0
-    assert _as_float("v", 2.5) == 2.5
-
-
-# --------------------------------------------------------------------------- #
-# _safe_slug
-# --------------------------------------------------------------------------- #
-def test_safe_slug_normal_and_empty() -> None:
-    """Sanitize action identifiers and provide a non-empty fallback."""
-    assert _safe_slug("demo-Action.1") == "demo_Action_1"
-    assert _safe_slug("***") == "action"
-
-
-# --------------------------------------------------------------------------- #
-# _normalise_program error branches
+# refused programs
 # --------------------------------------------------------------------------- #
 @pytest.mark.parametrize(
-    "parameters",
+    ("parameters", "reason"),
     [
-        {"inputs": "x", "operations": [], "output": "f"},
-        {"inputs": [["x", 1.0]], "operations": "nope", "output": "f"},
-        {"inputs": [["x", 1.0]], "operations": [{"op": "mul", "inputs": ["x", "x"], "into": "f"}]},
-        {
-            "inputs": [],
-            "operations": [{"op": "mul", "inputs": ["x", "x"], "into": "f"}],
-            "output": "f",
-        },
-        {"inputs": [["x", 1.0]], "operations": [], "output": "f"},
-        {
-            "inputs": [["x", 1.0, 9.0]],
-            "operations": [{"op": "add", "inputs": ["x", "x"], "into": "f"}],
-            "output": "f",
-        },
-        {
-            "inputs": [[1, 1.0]],
-            "operations": [{"op": "add", "inputs": ["x", "x"], "into": "f"}],
-            "output": "f",
-        },
-        {
-            "inputs": [["x", 1.0], ["x", 2.0]],
-            "operations": [{"op": "add", "inputs": ["x", "x"], "into": "f"}],
-            "output": "f",
-        },
-        {
-            "inputs": [["x", 1.0]],
-            "operations": [{"op": "mul", "inputs": ["x", "x"], "into": "g"}],
-            "output": "f",
-        },
+        ({"inputs": "x", "operations": [], "output": "f"}, "inputs must be a sequence of"),
+        (
+            {"inputs": [["x", 1.0]], "operations": "nope", "output": "f"},
+            "operations must be a sequence",
+        ),
+        (
+            {
+                "inputs": [["x", 1.0]],
+                "operations": [{"op": "add", "inputs": ["x", "x"], "into": "f"}],
+            },
+            "output must be a non-empty name",
+        ),
+        (
+            {
+                "inputs": [],
+                "operations": [{"op": "add", "inputs": ["x", "x"], "into": "f"}],
+                "output": "f",
+            },
+            "at least one input parameter",
+        ),
+        ({"inputs": [["x", 1.0]], "operations": [], "output": "f"}, "at least one operation"),
+        (
+            {
+                "inputs": [["x", 1.0, 9.0]],
+                "operations": [{"op": "add", "inputs": ["x", "x"], "into": "f"}],
+                "output": "f",
+            },
+            "each input must be a",
+        ),
+        (
+            {
+                "inputs": [[1, 1.0]],
+                "operations": [{"op": "add", "inputs": ["x", "x"], "into": "f"}],
+                "output": "f",
+            },
+            "input name must be a non-empty string",
+        ),
+        (
+            {
+                "inputs": [["x", 1.0], ["x", 2.0]],
+                "operations": [{"op": "add", "inputs": ["x", "x"], "into": "f"}],
+                "output": "f",
+            },
+            "duplicate input name 'x'",
+        ),
+        (
+            {
+                "inputs": [["x", "3"]],
+                "operations": [{"op": "add", "inputs": ["x", "x"], "into": "f"}],
+                "output": "f",
+            },
+            "input 'x' must be a real number",
+        ),
+        (
+            {
+                "inputs": [["x", float("nan")]],
+                "operations": [{"op": "add", "inputs": ["x", "x"], "into": "f"}],
+                "output": "f",
+            },
+            "input 'x' must be finite",
+        ),
+        (
+            {
+                "inputs": [["x", 1.0]],
+                "operations": [{"op": "add", "inputs": ["x", "x"], "into": "f"}],
+                "output": "g",
+            },
+            "output must name the result of the last operation",
+        ),
     ],
 )
-def test_normalise_program_rejects_invalid(parameters: dict[str, Any]) -> None:
-    """Reject malformed inputs, operations, and output references."""
-    with pytest.raises(ValueError):
-        _normalise_program(parameters)
+def test_a_malformed_program_is_refused(parameters: dict[str, Any], reason: str) -> None:
+    """The plan names the input, the operation list or the output that is wrong."""
+    with pytest.raises(ValueError, match=reason):
+        preview_action(_request(parameters), registry=default_registry())
 
 
 # --------------------------------------------------------------------------- #
-# _normalise_operation / _resolve_reference error branches
+# refused operations and references
 # --------------------------------------------------------------------------- #
 @pytest.mark.parametrize(
-    "operation",
+    ("operation", "reason"),
     [
-        "not-a-mapping",
-        {"op": "sub", "inputs": ["x", "x"], "into": "f"},
-        {"op": "mul", "inputs": ["x", "x"], "into": ""},
-        {"op": "mul", "inputs": ["x", "x"], "into": "x"},
-        {"op": "mul", "inputs": ["x"], "into": "f"},
-        {"op": "mul", "inputs": ["x", ""], "into": "f"},
-        {"op": "mul", "inputs": ["x", "unknown"], "into": "f"},
-        {"op": "cos", "inputs": ["x", "x"], "into": "f"},
-        {"op": "sin", "inputs": [], "into": "f"},
-        {"op": 3, "inputs": ["x"], "into": "f"},
+        ("not-a-mapping", "each operation must be a mapping"),
+        ({"op": "sub", "inputs": ["x", "x"], "into": "f"}, "operation op must be one of"),
+        ({"op": 3, "inputs": ["x"], "into": "f"}, "operation op must be one of"),
+        (
+            {"op": "mul", "inputs": ["x", "x"], "into": ""},
+            "operation into must be a non-empty name",
+        ),
+        (
+            {"op": "mul", "inputs": ["x", "x"], "into": "x"},
+            "operation into 'x' shadows an existing name",
+        ),
+        ({"op": "mul", "inputs": ["x"], "into": "f"}, "operation 'mul' takes two references"),
+        ({"op": "cos", "inputs": ["x", "x"], "into": "f"}, "operation 'cos' takes one reference"),
+        ({"op": "sin", "inputs": [], "into": "f"}, "operation 'sin' takes one reference"),
+        ({"op": "mul", "inputs": ["x", ""], "into": "f"}, "reference must be a non-empty string"),
+        (
+            {"op": "mul", "inputs": ["x", "unknown"], "into": "f"},
+            "unknown operation reference 'unknown'",
+        ),
+        (
+            {"op": "mul", "inputs": ["x", "nan"], "into": "f"},
+            "operation literal 'nan' must be finite",
+        ),
+        (
+            {"op": "mul", "inputs": ["x", "1e999"], "into": "f"},
+            "operation literal '1e999' must be finite",
+        ),
     ],
 )
-def test_normalise_operation_rejects_invalid(operation: Any) -> None:
-    """Reject malformed operations and unresolved input references."""
+def test_a_malformed_operation_is_refused(operation: object, reason: str) -> None:
+    """The plan names the operation, its target or the reference that is wrong."""
     parameters = {"inputs": [["x", 1.0]], "operations": [operation], "output": "f"}
-    with pytest.raises(ValueError):
-        _normalise_program(parameters)
+    with pytest.raises(ValueError, match=reason):
+        preview_action(_request(parameters), registry=default_registry())
 
 
 def test_cos_of_a_rotation_angle_has_gradient_minus_sin() -> None:
@@ -264,7 +312,7 @@ def test_unknown_operation_message_names_every_declared_operation() -> None:
         "output": "f",
     }
     with pytest.raises(ValueError, match="'mul', 'add', 'sin' or 'cos'"):
-        _normalise_program(parameters)
+        preview_action(_request(parameters), registry=default_registry())
     assert dict(DIFFERENTIATE_OPERATIONS) == {"mul": 2, "add": 2, "sin": 1, "cos": 1}
 
 
@@ -278,38 +326,48 @@ def test_numeric_literal_reference_is_accepted() -> None:
     assert record.result.outputs["gradient"] == pytest.approx([2.0])
 
 
-def test_execute_fails_closed_on_unsupported_engine_result(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Fail closed when the engine refuses the bounded rational replay."""
-    import scpn_quantum_engine as engine
-
-    monkeypatch.setattr(
-        engine,
-        "program_ad_effect_ir_interpret_value_and_gradient",
-        lambda ir, inputs: '{"supported": false}',
+@pytest.mark.parametrize("literal", ["1_0", " 10 ", "\u0661\u0660", "+1e1"])
+def test_every_spelling_of_a_number_that_the_plan_accepts_reaches_the_engine(literal: str) -> None:
+    """Python reads more spellings of ten than the engine, which gets the shortest one."""
+    program = _program(
+        [{"op": "mul", "inputs": ["x", literal], "into": "f"}], "f", inputs=[["x", 4.0]]
     )
-    record = run_action(_request(_BILINEAR), registry=default_registry())
-    assert record.result.status == "failed"
-    assert "not a supported bounded rational replay" in (record.result.error or "")
+    outputs = run_action(_request(program), registry=default_registry()).result.outputs
+    assert (outputs["value"], outputs["gradient"]) == (40.0, [10.0])
+    assert '"inputs":["%0","10.0"]' in outputs["effect_ir"]
 
 
-def test_execute_fails_closed_and_names_the_missing_compiled_engine(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Without the compiled engine, the action fails closed with no value or script.
-
-    Parameters
-    ----------
-    monkeypatch
-        Makes the engine import fail for this test only.
-
-    """
-    monkeypatch.setitem(sys.modules, "scpn_quantum_engine", None)
-    record = run_action(_request(_BILINEAR), registry=default_registry())
+def test_a_program_that_leaves_the_range_of_numbers_fails_with_the_reason_of_the_engine() -> None:
+    """The engine refuses the square of 1e200; the action reports it and gives no value."""
+    program = _program(
+        [{"op": "mul", "inputs": ["x", "x"], "into": "f"}], "f", inputs=[["x", 1e200]]
+    )
+    record = run_action(_request(program), registry=default_registry())
     assert record.result.status == "failed"
     assert record.result.outputs == {}
-    assert record.result.error == (
+    assert record.result.error is not None
+    assert "not a supported bounded rational replay" in record.result.error
+    assert "entries must be finite" in record.result.error
+    assert record.script is None
+
+
+def test_without_the_compiled_engine_the_action_fails_and_names_it(tmp_path: Path) -> None:
+    """An environment without the engine gives no value and no script."""
+    completed = run_command(
+        "scpn_quantum_control.studio.executive_cli:main",
+        DIFFERENTIATE_VERB,
+        "--action-id",
+        "no-engine",
+        "--params",
+        json.dumps(_BILINEAR),
+        python=python_without(tmp_path / "env", "scpn-quantum-engine"),
+        env=repository_environment(),
+    )
+    message = (
         "RuntimeError: the differentiate verb requires the compiled scpn_quantum_engine extension"
     )
-    assert record.script is None
+    assert completed.returncode == EXIT_FAILED, completed.stderr
+    assert completed.stderr == f"scpn-studio-run: failed: {message}\n"
+    record = json.loads(completed.stdout)
+    assert record["result"] == {"status": "failed", "outputs": {}, "error": message}
+    assert record["script"] is None

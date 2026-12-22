@@ -27,7 +27,7 @@ Python route as a Rust trajectory.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from typing import Any, Final
 
 import numpy as np
@@ -42,6 +42,7 @@ from .executive import (
     VerbContract,
     build_generated_script,
 )
+from .request_values import bounded_integer, oscillator_network, real_number, script_slug
 from .verbs import QUANTUM_EVOLUTION_SCHEMA
 
 SIMULATE_VERB: Final[str] = "simulate"
@@ -61,70 +62,22 @@ SIMULATE_CLAIM_BOUNDARY: Final[str] = (
 )
 
 
-def _as_float(name: str, value: object) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a real number")
-    number = float(value)
-    if not np.isfinite(number):
-        raise ValueError(f"{name} must be finite")
-    return number
-
-
-def _as_positive_int(name: str, value: object, *, maximum: int) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError(f"{name} must be an integer")
-    if not 1 <= value <= maximum:
-        raise ValueError(f"{name} must be between 1 and {maximum}")
-    return value
-
-
-def _as_row(row: object) -> Sequence[Any]:
-    if not isinstance(row, Sequence) or isinstance(row, (str, bytes)):
-        raise ValueError("each K_nm row must be a sequence")
-    return row
-
-
-def _as_coupling_matrix(value: object) -> list[list[float]]:
-    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
-        raise ValueError("K_nm must be a square list of rows")
-    rows = [[_as_float("K_nm row entry", entry) for entry in _as_row(row)] for row in value]
-    size = len(rows)
-    if not 2 <= size <= _MAX_NODES:
-        raise ValueError(f"K_nm must have between 2 and {_MAX_NODES} nodes")
-    if any(len(row) != size for row in rows):
-        raise ValueError("K_nm must be square")
-    for left in range(size):
-        if rows[left][left] != 0.0:
-            raise ValueError("K_nm diagonal must be zero")
-        for right in range(left + 1, size):
-            if rows[left][right] != rows[right][left]:
-                raise ValueError("K_nm must be symmetric")
-    return rows
-
-
 def _normalise_simulate(parameters: Mapping[str, Any]) -> dict[str, Any]:
-    k_nm = _as_coupling_matrix(parameters.get("K_nm"))
-    size = len(k_nm)
-    raw_omega = parameters.get("omega")
-    if not isinstance(raw_omega, Sequence) or isinstance(raw_omega, (str, bytes)):
-        raise ValueError("omega must be a sequence")
-    if len(raw_omega) != size:
-        raise ValueError("omega length must match the number of nodes")
-    omega = [_as_float("omega entry", entry) for entry in raw_omega]
-    t_max = _as_float("t_max", parameters.get("t_max"))
+    k_nm, omega = oscillator_network(parameters, maximum_nodes=_MAX_NODES)
+    t_max = real_number("t_max", parameters.get("t_max"))
     if t_max <= 0.0:
         raise ValueError("t_max must be positive")
-    dt = _as_float("dt", parameters.get("dt"))
+    dt = real_number("dt", parameters.get("dt"))
     if dt <= 0.0:
         raise ValueError("dt must be positive")
     if dt > t_max:
         raise ValueError("dt must not exceed t_max")
     if t_max / dt > _MAX_TIME_STEPS:
         raise ValueError(f"t_max/dt must resolve to at most {_MAX_TIME_STEPS} steps")
-    trotter_per_step = _as_positive_int(
+    trotter_per_step = bounded_integer(
         "trotter_per_step", parameters.get("trotter_per_step"), maximum=_MAX_TROTTER_PER_STEP
     )
-    trotter_order = _as_positive_int("trotter_order", parameters.get("trotter_order"), maximum=2)
+    trotter_order = bounded_integer("trotter_order", parameters.get("trotter_order"), maximum=2)
     return {
         "K_nm": k_nm,
         "omega": omega,
@@ -266,17 +219,12 @@ class SimulateActionHandler(ActionHandler):
             order_parameter_final=float(result.outputs["order_parameter_final"]),
             order_parameter_mean=float(result.outputs["order_parameter_mean"]),
         )
-        slug = _safe_slug(plan.action_id)
+        slug = script_slug(plan.action_id)
         return build_generated_script(
             filename=f"simulate_{slug}.py",
             entrypoint=f"python simulate_{slug}.py",
             source=source,
         )
-
-
-def _safe_slug(action_id: str) -> str:
-    slug = "".join(char if char.isalnum() else "_" for char in action_id).strip("_")
-    return slug or "action"
 
 
 def _render_script(

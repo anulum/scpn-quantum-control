@@ -36,6 +36,7 @@ from .executive import (
     build_generated_script,
 )
 from .reference_validation import load_reference_validation_registry
+from .request_values import bounded_integer, script_slug
 from .verbs import PHYSICS_VALIDATION_SCHEMA
 
 VALIDATE_VERB: Final[str] = "validate"
@@ -49,19 +50,11 @@ VALIDATE_CLAIM_BOUNDARY: Final[str] = (
 )
 
 
-def _as_positive_int(name: str, value: object, *, maximum: int) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError(f"{name} must be an integer")
-    if not 1 <= value <= maximum:
-        raise ValueError(f"{name} must be between 1 and {maximum}")
-    return value
-
-
 def _normalise_validate(parameters: Mapping[str, Any]) -> dict[str, Any]:
     unknown = set(parameters) - {"minimum_total_claims"}
     if unknown:
         raise ValueError(f"unknown validate parameters: {sorted(unknown)}")
-    minimum_total_claims = _as_positive_int(
+    minimum_total_claims = bounded_integer(
         "minimum_total_claims",
         parameters.get("minimum_total_claims", 1),
         maximum=_MAX_MINIMUM_CLAIMS,
@@ -172,17 +165,12 @@ class ValidateActionHandler(ActionHandler):
             certificate_count=int(result.outputs["certificate_count"]),
             total_claims=int(result.outputs["total_claims"]),
         )
-        slug = _safe_slug(plan.action_id)
+        slug = script_slug(plan.action_id)
         return build_generated_script(
             filename=f"validate_{slug}.py",
             entrypoint=f"python validate_{slug}.py",
             source=source,
         )
-
-
-def _safe_slug(action_id: str) -> str:
-    slug = "".join(char if char.isalnum() else "_" for char in action_id).strip("_")
-    return slug or "action"
 
 
 def _render_script(

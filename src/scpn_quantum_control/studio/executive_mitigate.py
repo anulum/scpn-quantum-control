@@ -23,10 +23,8 @@ experiment.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from typing import Any, Final
-
-import numpy as np
 
 from ..mitigation.zne_uncertainty import zne_extrapolate_with_uncertainty
 from .executive import (
@@ -38,6 +36,7 @@ from .executive import (
     VerbContract,
     build_generated_script,
 )
+from .request_values import real_number, real_numbers, script_slug
 from .verbs import MITIGATION_SCHEMA
 
 MITIGATE_VERB: Final[str] = "mitigate"
@@ -53,28 +52,13 @@ MITIGATE_CLAIM_BOUNDARY: Final[str] = (
 )
 
 
-def _as_float(name: str, value: object) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a real number")
-    number = float(value)
-    if not np.isfinite(number):
-        raise ValueError(f"{name} must be finite")
-    return number
-
-
-def _as_float_sequence(name: str, value: object) -> list[float]:
-    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
-        raise ValueError(f"{name} must be a sequence of real numbers")
-    return [_as_float(f"{name} entry", entry) for entry in value]
-
-
 def _normalise_mitigate(parameters: Mapping[str, Any]) -> dict[str, Any]:
     allowed = {"noise_scales", "expectation_values", "standard_errors", "order", "coverage"}
     unknown = set(parameters) - allowed
     if unknown:
         raise ValueError(f"unknown mitigate parameters: {sorted(unknown)}")
 
-    noise_scales = _as_float_sequence("noise_scales", parameters.get("noise_scales"))
+    noise_scales = real_numbers("noise_scales", parameters.get("noise_scales"))
     if not 2 <= len(noise_scales) <= _MAX_POINTS:
         raise ValueError(f"noise_scales must carry between 2 and {_MAX_POINTS} points")
     if any(scale < 1.0 for scale in noise_scales):
@@ -82,16 +66,14 @@ def _normalise_mitigate(parameters: Mapping[str, Any]) -> dict[str, Any]:
     if len(set(noise_scales)) != len(noise_scales):
         raise ValueError("noise_scales must be distinct")
 
-    expectation_values = _as_float_sequence(
-        "expectation_values", parameters.get("expectation_values")
-    )
+    expectation_values = real_numbers("expectation_values", parameters.get("expectation_values"))
     if len(expectation_values) != len(noise_scales):
         raise ValueError("expectation_values length must match noise_scales")
 
     raw_errors = parameters.get("standard_errors")
     standard_errors: list[float] | None = None
     if raw_errors is not None:
-        standard_errors = _as_float_sequence("standard_errors", raw_errors)
+        standard_errors = real_numbers("standard_errors", raw_errors)
         if len(standard_errors) != len(noise_scales):
             raise ValueError("standard_errors length must match noise_scales")
         if any(error <= 0.0 for error in standard_errors):
@@ -101,7 +83,7 @@ def _normalise_mitigate(parameters: Mapping[str, Any]) -> dict[str, Any]:
     if order not in (1, 2) or isinstance(order, bool):
         raise ValueError("order must be 1 or 2")
 
-    coverage = _as_float("coverage", parameters.get("coverage", 0.95))
+    coverage = real_number("coverage", parameters.get("coverage", 0.95))
     if not 0.0 < coverage < 1.0:
         raise ValueError("coverage must lie strictly between 0 and 1")
 
@@ -236,17 +218,12 @@ class MitigateActionHandler(ActionHandler):
             standard_error=float(result.outputs["standard_error"]),
             method=str(result.outputs["method"]),
         )
-        slug = _safe_slug(plan.action_id)
+        slug = script_slug(plan.action_id)
         return build_generated_script(
             filename=f"mitigate_{slug}.py",
             entrypoint=f"python mitigate_{slug}.py",
             source=source,
         )
-
-
-def _safe_slug(action_id: str) -> str:
-    slug = "".join(char if char.isalnum() else "_" for char in action_id).strip("_")
-    return slug or "action"
 
 
 def _render_script(

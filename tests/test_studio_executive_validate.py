@@ -9,26 +9,35 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
-pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
-
-from scpn_quantum_control.studio.executive import (  # noqa: E402
-    ActionRegistry,
-    ExecutiveRequest,
-    preview_action,
-    resolve_verb_contract,
-    run_action,
-)
-from scpn_quantum_control.studio.executive_validate import (  # noqa: E402
-    VALIDATE_VERB,
-    ValidateActionHandler,
-    _as_positive_int,
-    _normalise_validate,
-    _safe_slug,
-)
+if TYPE_CHECKING:
+    from scpn_quantum_control.studio.executive import (
+        ActionRegistry,
+        ExecutiveRequest,
+        preview_action,
+        resolve_verb_contract,
+        run_action,
+    )
+    from scpn_quantum_control.studio.executive_validate import (
+        VALIDATE_VERB,
+        ValidateActionHandler,
+    )
+else:
+    pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
+    from scpn_quantum_control.studio.executive import (
+        ActionRegistry,
+        ExecutiveRequest,
+        preview_action,
+        resolve_verb_contract,
+        run_action,
+    )
+    from scpn_quantum_control.studio.executive_validate import (
+        VALIDATE_VERB,
+        ValidateActionHandler,
+    )
 
 
 def _registry() -> ActionRegistry:
@@ -98,37 +107,25 @@ def test_generated_validate_script_embeds_verdict_and_compiles() -> None:
 
 
 # --------------------------------------------------------------------------- #
-# validation helpers
+# refused and accepted options
 # --------------------------------------------------------------------------- #
-@pytest.mark.parametrize("bad", [True, "two", 0, 5000])
-def test_as_positive_int_rejects_bad(bad: Any) -> None:
-    """A non-positive integer is refused."""
-    with pytest.raises(ValueError):
-        _as_positive_int("v", bad, maximum=4096)
-
-
-def test_safe_slug_normal_and_empty() -> None:
-    """Slugs are made safe, with a fallback for empty input."""
-    assert _safe_slug("validate-ledger.1") == "validate_ledger_1"
-    assert _safe_slug("!!!") == "action"
-
-
 @pytest.mark.parametrize(
-    "parameters",
+    ("parameters", "reason"),
     [
-        {"unexpected": 1},
-        {"minimum_total_claims": 0},
-        {"minimum_total_claims": True},
-        {"minimum_total_claims": "many"},
+        ({"unexpected": 1}, "unknown validate parameters"),
+        ({"minimum_total_claims": 0}, "minimum_total_claims must be between 1 and 4096"),
+        ({"minimum_total_claims": 4097}, "minimum_total_claims must be between 1 and 4096"),
+        ({"minimum_total_claims": True}, "minimum_total_claims must be an integer"),
+        ({"minimum_total_claims": "many"}, "minimum_total_claims must be an integer"),
     ],
 )
-def test_normalise_validate_rejects_invalid(parameters: dict[str, Any]) -> None:
-    """Invalid validation options are refused."""
-    with pytest.raises(ValueError):
-        _normalise_validate(parameters)
+def test_validate_refuses_malformed_options(parameters: dict[str, Any], reason: str) -> None:
+    """The plan names the option that is wrong."""
+    with pytest.raises(ValueError, match=reason):
+        preview_action(_request(**parameters), registry=_registry())
 
 
-def test_normalise_validate_defaults_minimum() -> None:
-    """The minimum claim count defaults to one."""
-    assert _normalise_validate({}) == {"minimum_total_claims": 1}
-    assert _normalise_validate({"minimum_total_claims": 5}) == {"minimum_total_claims": 5}
+def test_validate_plan_carries_the_given_minimum() -> None:
+    """A minimum inside the admitted range reaches the plan unchanged."""
+    plan = preview_action(_request(minimum_total_claims=5), registry=_registry())
+    assert plan.parameters == {"minimum_total_claims": 5}

@@ -26,8 +26,6 @@ if TYPE_CHECKING:
     from scpn_quantum_control.studio.executive_execute import (
         EXECUTE_VERB,
         ExecuteActionHandler,
-        _normalise_deployment,
-        _safe_slug,
     )
 else:
     pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
@@ -41,8 +39,6 @@ else:
     from scpn_quantum_control.studio.executive_execute import (
         EXECUTE_VERB,
         ExecuteActionHandler,
-        _normalise_deployment,
-        _safe_slug,
     )
 
 _DEPLOYMENT: dict[str, Any] = {
@@ -173,42 +169,31 @@ def test_deployment_dossier_carries_optional_calibration_ref() -> None:
 
 
 # --------------------------------------------------------------------------- #
-# _normalise_deployment validation branches
+# refused and accepted deployments
 # --------------------------------------------------------------------------- #
 @pytest.mark.parametrize(
-    "overrides",
+    ("overrides", "reason"),
     [
-        {"provider": ""},
-        {"provider": 3},
-        {"endpoint": "  "},
-        {"circuit_digest": "abc123"},
-        {"circuit_digest": ""},
-        {"circuit_ref": ""},
-        {"shots": 0},
-        {"shots": -5},
-        {"shots": True},
-        {"shots": "many"},
-        {"shots": 10_000_000},
-        {"calibration_ref": ""},
+        ({"provider": ""}, "provider must be a non-empty string"),
+        ({"provider": 3}, "provider must be a non-empty string"),
+        ({"endpoint": "  "}, "endpoint must be a non-empty string"),
+        ({"circuit_digest": "abc123"}, "circuit_digest must"),
+        ({"circuit_digest": ""}, "circuit_digest must be a non-empty string"),
+        ({"circuit_ref": ""}, "circuit_ref must be a non-empty string"),
+        ({"shots": 0}, "shots must be between 1 and"),
+        ({"shots": -5}, "shots must be between 1 and"),
+        ({"shots": True}, "shots must be an integer"),
+        ({"shots": "many"}, "shots must be an integer"),
+        ({"shots": 10_000_000}, "shots must be between 1 and"),
+        ({"calibration_ref": ""}, "calibration_ref must be a non-empty string"),
     ],
 )
-def test_normalise_deployment_rejects_invalid(overrides: dict[str, Any]) -> None:
-    """Reject malformed or unbounded deployment fields through the handler parser."""
-    parameters = dict(_DEPLOYMENT)
-    parameters.update(overrides)
-    with pytest.raises(ValueError):
-        _normalise_deployment(parameters)
+def test_execute_refuses_a_malformed_deployment(overrides: dict[str, Any], reason: str) -> None:
+    """The plan names the field that is wrong."""
+    with pytest.raises(ValueError, match=reason):
+        preview_action(_request(**overrides), registry=_registry())
 
 
-def test_normalise_deployment_accepts_bounded_spec() -> None:
-    """Normalise a bounded deployment while leaving absent options absent."""
-    deployment = _normalise_deployment(_DEPLOYMENT)
-    assert deployment["provider"] == "ibm-quantum"
-    assert deployment["shots"] == 4096
-    assert "calibration_ref" not in deployment
-
-
-def test_safe_slug_normal_and_empty() -> None:
-    """Produce filesystem-safe action slugs and a non-empty fallback."""
-    assert _safe_slug("deploy-brisbane.1") == "deploy_brisbane_1"
-    assert _safe_slug("///") == "action"
+def test_execute_plan_leaves_an_absent_option_absent() -> None:
+    """A deployment without a calibration reference does not get an empty one."""
+    assert preview_action(_request(), registry=_registry()).parameters == _DEPLOYMENT

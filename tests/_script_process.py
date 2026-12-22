@@ -110,7 +110,12 @@ def run_module(
 
 
 def run_command(
-    entry_point: str, *arguments: str | Path, timeout: float = 300.0, cwd: Path = REPOSITORY
+    entry_point: str,
+    *arguments: str | Path,
+    timeout: float = 300.0,
+    cwd: Path = REPOSITORY,
+    env: Mapping[str, str] | None = None,
+    python: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run the entry point of an installed console command in a process and wait for it.
 
@@ -124,6 +129,10 @@ def run_command(
         Seconds after which the process is stopped and the test fails.
     cwd : pathlib.Path
         Folder the process starts in; the repository root unless given.
+    env : mapping of str to str, optional
+        The complete environment of the process; this process's own unless given.
+    python : pathlib.Path, optional
+        The interpreter that runs the command; the one of the tests unless given.
 
     Returns
     -------
@@ -133,7 +142,7 @@ def run_command(
     """
     module, _, function = entry_point.partition(":")
     program = f"import sys\nfrom {module} import {function}\nsys.exit({function}())"
-    return _run(["-c", program, *map(str, arguments)], timeout, cwd)
+    return _run(["-c", program, *map(str, arguments)], timeout, cwd, env, python=python)
 
 
 def run_program(program: str, timeout: float = 300.0) -> subprocess.CompletedProcess[str]:

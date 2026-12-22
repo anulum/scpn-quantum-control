@@ -825,6 +825,7 @@
         "tests/test_studio_recompute_kernel.py",
         "tests/test_studio_reference_validation.py",
         "tests/test_studio_replay_quality_gate.py",
+        "tests/test_studio_request_values.py",
         "tests/test_studio_scorecard_bundle.py",
         "tests/test_studio_scorecard_bundle_quality_gate.py",
         "tests/test_studio_sensing_instrument_artifact.py",

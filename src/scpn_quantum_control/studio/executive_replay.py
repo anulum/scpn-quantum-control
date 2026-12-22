@@ -38,6 +38,7 @@ from .executive import (
     VerbContract,
     build_generated_script,
 )
+from .request_values import script_slug
 from .verbs import EVIDENCE_REPLAY_SCHEMA
 
 REPLAY_VERB: Final[str] = "replay"
@@ -191,17 +192,12 @@ class ReplayActionHandler(ActionHandler):
             pack_count=int(result.outputs["pack_count"]),
             artifact_count=int(result.outputs["artifact_count"]),
         )
-        slug = _safe_slug(plan.action_id)
+        slug = script_slug(plan.action_id)
         return build_generated_script(
             filename=f"replay_{slug}.py",
             entrypoint=f"python replay_{slug}.py",
             source=source,
         )
-
-
-def _safe_slug(action_id: str) -> str:
-    slug = "".join(char if char.isalnum() else "_" for char in action_id).strip("_")
-    return slug or "action"
 
 
 def _render_script(

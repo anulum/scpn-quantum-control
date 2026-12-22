@@ -23,7 +23,7 @@ or a statement about any generating model.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from typing import Any, Final
 
 import numpy as np
@@ -41,6 +41,7 @@ from .executive import (
     VerbContract,
     build_generated_script,
 )
+from .request_values import bounded_integer, real_number, real_numbers, script_slug
 from .verbs import SYNC_ANALYSIS_SCHEMA
 
 ANALYSE_VERB: Final[str] = "analyse"
@@ -58,45 +59,23 @@ ANALYSE_CLAIM_BOUNDARY: Final[str] = (
 )
 
 
-def _as_float(name: str, value: object) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a real number")
-    number = float(value)
-    if not np.isfinite(number):
-        raise ValueError(f"{name} must be finite")
-    return number
-
-
-def _as_float_sequence(name: str, value: object, *, maximum: int) -> list[float]:
-    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
-        raise ValueError(f"{name} must be a sequence of real numbers")
-    entries = [_as_float(f"{name} entry", entry) for entry in value]
-    if not 2 <= len(entries) <= maximum:
-        raise ValueError(f"{name} must have between 2 and {maximum} entries")
-    return entries
-
-
-def _as_positive_int(name: str, value: object, *, maximum: int) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError(f"{name} must be an integer")
-    if not 1 <= value <= maximum:
-        raise ValueError(f"{name} must be between 1 and {maximum}")
-    return value
-
-
 def _normalise_analyse(parameters: Mapping[str, Any]) -> dict[str, Any]:
-    phases = _as_float_sequence("phases", parameters.get("phases"), maximum=_MAX_NODES)
-    thresholds = _as_float_sequence(
-        "thresholds", parameters.get("thresholds"), maximum=_MAX_THRESHOLDS
-    )
+    phases = real_numbers("phases", parameters.get("phases"))
+    thresholds = real_numbers("thresholds", parameters.get("thresholds"))
+    for name, entries, maximum in (
+        ("phases", phases, _MAX_NODES),
+        ("thresholds", thresholds, _MAX_THRESHOLDS),
+    ):
+        if not 2 <= len(entries) <= maximum:
+            raise ValueError(f"{name} must have between 2 and {maximum} entries")
     if any(later <= earlier for earlier, later in zip(thresholds, thresholds[1:], strict=False)):
         raise ValueError("thresholds must be strictly increasing")
     if thresholds[0] < 0.0:
         raise ValueError("thresholds must be non-negative")
-    reference_scale = _as_float("reference_scale", parameters.get("reference_scale"))
+    reference_scale = real_number("reference_scale", parameters.get("reference_scale"))
     if not thresholds[0] <= reference_scale <= thresholds[-1]:
         raise ValueError("reference_scale must lie within the threshold range")
-    expected_components = _as_positive_int(
+    expected_components = bounded_integer(
         "expected_components",
         parameters.get("expected_components", 1),
         maximum=_MAX_NODES,
@@ -267,17 +246,12 @@ class AnalyseActionHandler(ActionHandler):
             component_count=int(result.outputs["persistent_component_count"]),
             dominant_h1=float(result.outputs["dominant_h1_persistence"]),
         )
-        slug = _safe_slug(plan.action_id)
+        slug = script_slug(plan.action_id)
         return build_generated_script(
             filename=f"analyse_{slug}.py",
             entrypoint=f"python analyse_{slug}.py",
             source=source,
         )
-
-
-def _safe_slug(action_id: str) -> str:
-    slug = "".join(char if char.isalnum() else "_" for char in action_id).strip("_")
-    return slug or "action"
 
 
 def _render_script(

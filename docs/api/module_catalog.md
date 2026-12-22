@@ -4,8 +4,8 @@ This static catalog makes every ordinary Python module and every public
 module-level class or function discoverable without importing optional
 provider, accelerator, or scientific dependencies.
 
-- **907 modules** across **42 package families**
-- **4893 documented public module-level symbols**
+- **908 modules** across **42 package families**
+- **4899 documented public module-level symbols**
 - **883 root-package exports** governed by the stable API surface
 
 The catalog is an inventory, not a stability or product claim. Start with
@@ -5805,11 +5805,11 @@ The ``analyse`` executive action handler — synchronisation witness of a phase 
 
 The ``benchmark`` executive action handler — native construction speedup.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/studio/executive_benchmark.py) · Public symbols: **4**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/studio/executive_benchmark.py) · Public symbols: **5**
 
 **Classes:** `BenchmarkActionHandler`
 
-**Functions:** `reference_dense_xy_hamiltonian()`, `native_dense_xy_hamiltonian()`, `measure_p50_us()`
+**Functions:** `reference_dense_xy_hamiltonian()`, `native_dense_xy_hamiltonian()`, `operators_agree()`, `measure_p50_us()`
 
 ### `scpn_quantum_control.studio.executive_cli`
 
@@ -6066,6 +6066,14 @@ Per-claim reference-validation certifications for the Studio frontier.
 **Classes:** `ReferenceValidationCertification`, `ReferenceValidationRegistryValidation`, `ReferenceValidationRegistry`
 
 **Functions:** `load_reference_validation_registry()`
+
+### `scpn_quantum_control.studio.request_values`
+
+Read the values of an execution request.
+
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/studio/request_values.py) · Public symbols: **5**
+
+**Functions:** `real_number()`, `bounded_integer()`, `real_numbers()`, `oscillator_network()`, `script_slug()`
 
 ### `scpn_quantum_control.studio.result_pack_seal`
 
