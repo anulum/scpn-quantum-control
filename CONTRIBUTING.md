@@ -57,8 +57,13 @@ Use Python 3.12 or newer; 3.15 is the primary CI interpreter.
 
 ```bash
 python -m pip install -e ".[dev]"
-pre-commit install
+pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push
+python tools/enforce_main_branch_policy.py install
 ```
+
+The last command adds the main-only reference and push hooks. pre-commit alone
+reports one pushed branch to its hooks and skips them for a deletion; the native
+push hook checks every reference and runs before the others.
 
 For Rust engine work:
 

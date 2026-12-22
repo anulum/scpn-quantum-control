@@ -507,7 +507,7 @@ For development (editable install with test/lint tooling):
 
 ```bash
 pip install -e ".[dev]"
-pre-commit install
+pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push
 pytest tests/ -v
 ```
 
