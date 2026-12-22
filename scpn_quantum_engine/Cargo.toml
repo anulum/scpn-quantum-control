@@ -40,7 +40,7 @@ latency-runner = ["dep:reqwest"]
 
 [dependencies]
 pyo3 = { version = "0.30", default-features = false, features = ["macros"] }
-ndarray = "0.16"
+ndarray = "0.17"
 numpy = "0.30"
 num-complex = "0.4"
 rand = "0.10"
@@ -62,7 +62,7 @@ path = "src/bin/ibm_runtime_latency_runner.rs"
 required-features = ["latency-runner"]
 
 [dev-dependencies]
-criterion = { version = "0.5", features = ["html_reports"] }
+criterion = { version = "0.8", features = ["html_reports"] }
 
 [[bench]]
 name = "hot_paths"
