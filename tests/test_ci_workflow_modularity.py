@@ -294,10 +294,10 @@ def test_live_inventory_is_complete_unique_and_bounded() -> None:
     jobs = [job for category in policy["categories"] for job in category["jobs"]]
 
     assert len(policy["categories"]) == 21
-    assert len(jobs) == len(set(jobs)) == len(policy["job_order"]) == 223
+    assert len(jobs) == len(set(jobs)) == len(policy["job_order"]) == 224
     assert set(jobs) == set(policy["job_order"])
     assert modularity.audit_ci_workflow_modularity(policy) == []
-    assert modularity.main() == 0
+    assert modularity.main([]) == 0
 
 
 def test_automatic_ci_passes_a_boolean_to_the_reusable_parity_workflow() -> None:
@@ -329,19 +329,15 @@ def test_inventory_reconstructs_real_jobs_and_resolves_owners() -> None:
         inventory.workflow_path_for_job("unknown-job")
 
 
-def test_inventory_rejects_non_object_duplicate_and_missing_surfaces(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_inventory_rejects_non_object_duplicate_and_missing_surfaces(tmp_path: Path) -> None:
     """Fail closed on malformed policy, duplicate jobs, and absent gate ownership."""
     policy = _policy()
     _write_fixture(tmp_path, policy)
     policy_path = tmp_path / "tools" / "ci_workflow_policy.json"
-    monkeypatch.setattr(inventory, "REPOSITORY_ROOT", tmp_path)
-    monkeypatch.setattr(inventory, "CI_WORKFLOW_POLICY", policy_path)
 
     policy_path.write_text("[]", encoding="utf-8")
     with pytest.raises(ValueError, match="JSON object"):
-        inventory.load_ci_workflow_policy()
+        inventory.load_ci_workflow_policy(repo_root=tmp_path)
     policy_path.write_text(json.dumps(policy), encoding="utf-8")
 
     category = tmp_path / ".github/workflows/ci-unit-quality.yml"
@@ -349,28 +345,25 @@ def test_inventory_rejects_non_object_duplicate_and_missing_surfaces(
         category.read_text(encoding="utf-8") + "  unit:\n    runs-on: ubuntu-latest\n"
     )
     with pytest.raises(ValueError, match="multiple times in one workflow"):
-        inventory.read_ci_workflow_source()
+        inventory.read_ci_workflow_source(repo_root=tmp_path)
 
     _write_fixture(tmp_path, policy)
     coordinator = tmp_path / ".github/workflows/ci.yml"
     coordinator.write_text("name: CI\non:\n  push:\njobs:\n", encoding="utf-8")
     with pytest.raises(ValueError, match="missing required gate"):
-        inventory.read_ci_workflow_source()
+        inventory.read_ci_workflow_source(repo_root=tmp_path)
 
     _write_fixture(tmp_path, policy)
     policy["job_order"] = ["unit", "absent"]
     policy_path.write_text(json.dumps(policy), encoding="utf-8")
     with pytest.raises(ValueError, match="missing jobs"):
-        inventory.read_ci_workflow_source()
+        inventory.read_ci_workflow_source(repo_root=tmp_path)
 
 
-def test_modularity_audit_reports_policy_size_and_coordinator_failures(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_modularity_audit_reports_policy_size_and_coordinator_failures(tmp_path: Path) -> None:
     """Reject unsupported schemas, excessive counts, size growth, and call drift."""
     policy = _policy()
     _write_fixture(tmp_path, policy)
-    monkeypatch.setattr(modularity, "REPOSITORY_ROOT", tmp_path)
     policy["schema_version"] = 2
     policy["limits"]["max_reusable_workflows"] = 0
     policy["limits"]["coordinator_max_lines"] = 1
@@ -386,7 +379,7 @@ def test_modularity_audit_reports_policy_size_and_coordinator_failures(
         encoding="utf-8",
     )
 
-    errors = modularity.audit_ci_workflow_modularity(policy)
+    errors = modularity.audit_ci_workflow_modularity(policy, repo_root=tmp_path)
 
     assert any("schema_version" in error for error in errors)
     assert any("reusable workflow count" in error for error in errors)
@@ -398,13 +391,10 @@ def test_modularity_audit_reports_policy_size_and_coordinator_failures(
     assert any("fail closed" in error for error in errors)
 
 
-def test_modularity_audit_reports_category_ownership_and_security_failures(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_modularity_audit_reports_category_ownership_and_security_failures(tmp_path: Path) -> None:
     """Reject direct triggers, oversize categories, cross-needs, and mutable actions."""
     policy = _policy()
     _write_fixture(tmp_path, policy)
-    monkeypatch.setattr(modularity, "REPOSITORY_ROOT", tmp_path)
     policy["limits"]["reusable_max_lines"] = 1
     policy["limits"]["reusable_max_bytes"] = 1
     policy["categories"][0]["jobs"] = ["expected"]
@@ -418,7 +408,7 @@ def test_modularity_audit_reports_category_ownership_and_security_failures(
         encoding="utf-8",
     )
 
-    errors = modularity.audit_ci_workflow_modularity(policy)
+    errors = modularity.audit_ci_workflow_modularity(policy, repo_root=tmp_path)
 
     assert any("reusable category" in error for error in errors)
     assert any("read-only contents permission" in error for error in errors)
@@ -431,7 +421,7 @@ def test_modularity_audit_reports_category_ownership_and_security_failures(
 
 
 def test_modularity_audit_rejects_duplicate_jobs_and_direct_coordinator_readers(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """Reject shared job ownership and renewed test coupling to the coordinator."""
     policy = _policy()
@@ -444,7 +434,6 @@ def test_modularity_audit_rejects_duplicate_jobs_and_direct_coordinator_readers(
     policy["categories"].append(duplicate)
     policy["optional_jobs"] = ["absent"]
     _write_fixture(tmp_path, policy)
-    monkeypatch.setattr(modularity, "REPOSITORY_ROOT", tmp_path)
     source = tmp_path / ".github/workflows/ci-unit-quality.yml"
     (tmp_path / duplicate["workflow"]).write_text(source.read_text(encoding="utf-8"))
     coordinator = tmp_path / ".github/workflows/ci.yml"
@@ -462,7 +451,7 @@ def test_modularity_audit_rejects_duplicate_jobs_and_direct_coordinator_readers(
         f'Path("{coordinator_literal}").read_text()\n', encoding="utf-8"
     )
 
-    errors = modularity.audit_ci_workflow_modularity(policy)
+    errors = modularity.audit_ci_workflow_modularity(policy, repo_root=tmp_path)
 
     assert any("duplicated" in error for error in errors)
     assert any("distributed CI inventory" in error for error in errors)
@@ -470,78 +459,97 @@ def test_modularity_audit_rejects_duplicate_jobs_and_direct_coordinator_readers(
 
 
 def test_modularity_audit_rejects_unregistered_categories_and_unguarded_optional_jobs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """Reject policy bypass files and optional jobs without explicit semantics."""
     policy = _policy()
     policy["optional_jobs"] = ["unit"]
     _write_fixture(tmp_path, policy)
-    monkeypatch.setattr(modularity, "REPOSITORY_ROOT", tmp_path)
     (tmp_path / ".github/workflows/ci-unregistered.yml").write_text(
         "name: Undeclared\non:\n  workflow_call:\njobs: {}\n", encoding="utf-8"
     )
 
-    errors = modularity.audit_ci_workflow_modularity(policy)
+    errors = modularity.audit_ci_workflow_modularity(policy, repo_root=tmp_path)
 
     assert any("physical CI category workflows" in error for error in errors)
     assert any("optional job unit lacks" in error for error in errors)
 
 
-def test_modularity_audit_fails_loudly_on_non_mapping_workflows(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_modularity_audit_fails_loudly_on_non_mapping_workflows(tmp_path: Path) -> None:
     """Reject syntactically valid YAML that is not a workflow mapping."""
     policy = _policy()
     _write_fixture(tmp_path, policy)
-    monkeypatch.setattr(modularity, "REPOSITORY_ROOT", tmp_path)
     (tmp_path / ".github/workflows/ci-unit-quality.yml").write_text("[]\n", encoding="utf-8")
 
     with pytest.raises(ValueError, match="workflow must be a mapping"):
-        modularity.audit_ci_workflow_modularity(policy)
+        modularity.audit_ci_workflow_modularity(policy, repo_root=tmp_path)
 
 
-def test_modularity_helpers_reject_malformed_needs_actions_and_jobs(tmp_path: Path) -> None:
-    """Cover fail-closed helper behavior for malformed workflow fragments."""
-    workflow = tmp_path / "workflow.yml"
-    workflow.write_text("jobs: []\n", encoding="utf-8")
-    assert modularity._load_workflow(workflow) == {"jobs": []}
-    assert modularity._needs({"needs": "lint"}) == ["lint"]
-    assert modularity._needs({"needs": ["lint", "test"]}) == ["lint", "test"]
-    with pytest.raises(ValueError, match="job needs"):
-        modularity._needs({"needs": ["lint", 1]})
-
-    errors: list[str] = []
-    modularity._check_action_pins({"jobs": []}, workflow, errors)
-    modularity._check_action_pins(
-        {
-            "jobs": {
-                "scalar": "invalid",
-                "local": {"uses": "./.github/workflows/local.yml"},
-                "mutable": {"uses": "owner/action@main"},
-                "nonlist": {"steps": "invalid"},
-                "steps": {
-                    "steps": [
-                        "invalid",
-                        {"run": "true"},
-                        {"uses": f"owner/action@{_ACTION_SHA} # pinned"},
-                        {"uses": "owner/action@v1"},
-                    ]
-                },
-            }
-        },
-        workflow,
-        errors,
+def test_modularity_audit_reads_the_action_references_of_every_job(tmp_path: Path) -> None:
+    """Calls and steps count, local workflows and pinned actions pass, and malformed parts do not."""
+    policy = _policy()
+    policy["categories"][0]["jobs"] = ["scalar", "local", "mutable", "nonlist", "steps"]
+    policy["job_order"] = list(policy["categories"][0]["jobs"])
+    _write_fixture(tmp_path, policy)
+    category = tmp_path / ".github/workflows/ci-unit-quality.yml"
+    category.write_text(
+        f"""name: CI / Unit Quality
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  scalar: invalid
+  local:
+    uses: ./.github/workflows/local.yml
+  mutable:
+    uses: owner/called@main
+  nonlist:
+    steps: invalid
+  steps:
+    steps:
+      - invalid
+      - run: "true"
+      - uses: "owner/action@{_ACTION_SHA} # pinned"
+      - uses: owner/action@v1
+""",
+        encoding="utf-8",
     )
-    assert any("jobs must be a mapping" in error for error in errors)
-    assert sum("unpinned action" in error for error in errors) == 2
+    errors = modularity.audit_ci_workflow_modularity(policy, repo_root=tmp_path)
+    assert [error for error in errors if str(category) in error] == [
+        f"{category}: job scalar must be a mapping",
+        f"{category}: job mutable has unpinned action owner/called@main",
+        f"{category}: job steps has unpinned action owner/action@v1",
+    ]
 
-    with pytest.raises(ValueError, match="workflow job not found"):
-        modularity._job_text(workflow, "missing")
 
-
-def test_inventory_rejects_jobs_shared_between_reusable_workflows(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("name", "old", "new", "message"),
+    [
+        (
+            "ci-unit-quality.yml",
+            "    runs-on",
+            "    needs: {lint: true}\n    runs-on",
+            "job needs",
+        ),
+        ("ci.yml", "  ci-gate:", '  "ci-gate":', "workflow job not found: ci-gate"),
+    ],
+)
+def test_modularity_audit_stops_at_a_workflow_it_cannot_read(
+    tmp_path: Path, name: str, old: str, new: str, message: str
 ) -> None:
+    """Needs that are no name or list, and a gate that is not written as a plain key, are refused."""
+    policy = _policy()
+    _write_fixture(tmp_path, policy)
+    workflow = tmp_path / ".github/workflows" / name
+    source = workflow.read_text(encoding="utf-8")
+    assert source.count(old) == 1
+    workflow.write_text(source.replace(old, new), encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        modularity.audit_ci_workflow_modularity(policy, repo_root=tmp_path)
+
+
+def test_inventory_rejects_jobs_shared_between_reusable_workflows(tmp_path: Path) -> None:
     """Reject duplicate ownership even when each workflow is valid alone."""
     policy = _policy()
     duplicate: WorkflowCategory = {
@@ -554,25 +562,18 @@ def test_inventory_rejects_jobs_shared_between_reusable_workflows(
     _write_fixture(tmp_path, policy)
     source = tmp_path / ".github/workflows/ci-unit-quality.yml"
     (tmp_path / duplicate["workflow"]).write_text(source.read_text(encoding="utf-8"))
-    monkeypatch.setattr(inventory, "REPOSITORY_ROOT", tmp_path)
-    monkeypatch.setattr(
-        inventory, "CI_WORKFLOW_POLICY", tmp_path / "tools" / "ci_workflow_policy.json"
-    )
 
     with pytest.raises(ValueError, match="multiple reusable workflows"):
-        inventory.read_ci_workflow_source()
+        inventory.read_ci_workflow_source(repo_root=tmp_path)
 
 
-def test_modularity_audit_rejects_non_mapping_job_collections(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_modularity_audit_rejects_non_mapping_job_collections(tmp_path: Path) -> None:
     """Reject coordinators and categories whose jobs are not mappings."""
     policy = _policy()
     _write_fixture(tmp_path, policy)
-    monkeypatch.setattr(modularity, "REPOSITORY_ROOT", tmp_path)
     coordinator = tmp_path / ".github/workflows/ci.yml"
     coordinator.write_text("name: CI\njobs: []\n", encoding="utf-8")
-    errors = modularity.audit_ci_workflow_modularity(policy)
+    errors = modularity.audit_ci_workflow_modularity(policy, repo_root=tmp_path)
     assert any("jobs must be a mapping" in error for error in errors)
 
     _write_fixture(tmp_path, policy)
@@ -580,17 +581,14 @@ def test_modularity_audit_rejects_non_mapping_job_collections(
     category.write_text(
         "name: CI / Unit Quality\non:\n  workflow_call:\njobs: []\n", encoding="utf-8"
     )
-    errors = modularity.audit_ci_workflow_modularity(policy)
+    errors = modularity.audit_ci_workflow_modularity(policy, repo_root=tmp_path)
     assert any(f"{category}: jobs must be a mapping" == error for error in errors)
 
 
-def test_modularity_audit_rejects_missing_calls_gates_and_non_mapping_jobs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_modularity_audit_rejects_missing_calls_gates_and_non_mapping_jobs(tmp_path: Path) -> None:
     """Exercise missing coordinator ownership and malformed category jobs."""
     policy = _policy()
     _write_fixture(tmp_path, policy)
-    monkeypatch.setattr(modularity, "REPOSITORY_ROOT", tmp_path)
     coordinator = tmp_path / ".github/workflows/ci.yml"
     coordinator.write_text(
         "name: CI\npermissions:\n  contents: write\njobs:\n  unrelated: invalid\n",
@@ -603,7 +601,7 @@ def test_modularity_audit_rejects_missing_calls_gates_and_non_mapping_jobs(
         encoding="utf-8",
     )
 
-    errors = modularity.audit_ci_workflow_modularity(policy)
+    errors = modularity.audit_ci_workflow_modularity(policy, repo_root=tmp_path)
 
     assert any("coordinator must retain read-only" in error for error in errors)
     assert any("coordinator jobs do not match" in error for error in errors)
@@ -612,13 +610,10 @@ def test_modularity_audit_rejects_missing_calls_gates_and_non_mapping_jobs(
     assert any("missing required gate ci-gate" in error for error in errors)
 
 
-def test_modularity_audit_rejects_scalar_triggers_calls_and_gates(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_modularity_audit_rejects_scalar_triggers_calls_and_gates(tmp_path: Path) -> None:
     """Reject scalar YAML where reusable triggers and coordinator jobs are required."""
     policy = _policy()
     _write_fixture(tmp_path, policy)
-    monkeypatch.setattr(modularity, "REPOSITORY_ROOT", tmp_path)
     coordinator = tmp_path / ".github/workflows/ci.yml"
     coordinator.write_text(
         "name: CI\npermissions:\n  contents: read\njobs:\n"
@@ -640,20 +635,17 @@ jobs:
         encoding="utf-8",
     )
 
-    errors = modularity.audit_ci_workflow_modularity(policy)
+    errors = modularity.audit_ci_workflow_modularity(policy, repo_root=tmp_path)
 
     assert any("reusable category must expose" in error for error in errors)
     assert any("missing reusable call unit-quality" in error for error in errors)
     assert any("missing required gate ci-gate" in error for error in errors)
 
 
-def test_modularity_audit_rejects_reusable_call_dependency_drift(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_modularity_audit_rejects_reusable_call_dependency_drift(tmp_path: Path) -> None:
     """Require coordinator call dependencies to match the category policy exactly."""
     policy = _policy()
     _write_fixture(tmp_path, policy)
-    monkeypatch.setattr(modularity, "REPOSITORY_ROOT", tmp_path)
     coordinator = tmp_path / ".github/workflows/ci.yml"
     coordinator.write_text(
         coordinator.read_text(encoding="utf-8").replace(
@@ -663,20 +655,17 @@ def test_modularity_audit_rejects_reusable_call_dependency_drift(
         encoding="utf-8",
     )
 
-    errors = modularity.audit_ci_workflow_modularity(policy)
+    errors = modularity.audit_ci_workflow_modularity(policy, repo_root=tmp_path)
 
     assert any("call unit-quality has incorrect dependencies" in error for error in errors)
 
 
-def test_modularity_audit_accepts_explicit_optional_waivers(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_modularity_audit_accepts_explicit_optional_waivers(tmp_path: Path) -> None:
     """Accept either supported explicit semantic for optional category jobs."""
     for waiver in ("    if: success()\n", "    continue-on-error: true\n"):
         policy = _policy()
         policy["optional_jobs"] = ["unit"]
         _write_fixture(tmp_path, policy)
-        monkeypatch.setattr(modularity, "REPOSITORY_ROOT", tmp_path)
         category = tmp_path / ".github/workflows/ci-unit-quality.yml"
         category.write_text(
             category.read_text(encoding="utf-8").replace(
@@ -685,21 +674,34 @@ def test_modularity_audit_accepts_explicit_optional_waivers(
             encoding="utf-8",
         )
 
-        errors = modularity.audit_ci_workflow_modularity(policy)
+        errors = modularity.audit_ci_workflow_modularity(policy, repo_root=tmp_path)
 
         assert not any("optional job unit lacks" in error for error in errors)
 
 
-def test_modularity_main_prints_failures(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_modularity_main_prints_every_failure_of_the_chosen_checkout(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Return a failing shell status and print every audit violation."""
-    monkeypatch.setattr(
-        modularity, "audit_ci_workflow_modularity", lambda: ["first failure", "second failure"]
-    )
+    """The status is 1 and each violation has its own line; a repaired checkout passes."""
+    policy = _policy()
+    _write_fixture(tmp_path, policy)
+    arguments = ["--repo-root", str(tmp_path)]
+    assert modularity.main(arguments) == 1
+    printed = capsys.readouterr().out.splitlines()
+    assert printed == modularity.audit_ci_workflow_modularity(policy, repo_root=tmp_path)
+    assert len(printed) == 2 and all("read-only contents permission" in line for line in printed)
 
-    assert modularity.main() == 1
-    assert capsys.readouterr().out.splitlines() == ["first failure", "second failure"]
+    for name in ("ci.yml", "ci-unit-quality.yml"):
+        workflow = tmp_path / ".github/workflows" / name
+        source = workflow.read_text(encoding="utf-8")
+        workflow.write_text(
+            source.replace("\njobs:", "\npermissions:\n  contents: read\njobs:"), encoding="utf-8"
+        )
+    assert modularity.main(arguments) == 0
+    assert capsys.readouterr().out == (
+        "CI workflow modularity passed: 1 reusable categories, "
+        "1 exclusively owned jobs, stable ci-gate\n"
+    )
 
 
 def test_modularity_script_entrypoint_exits_successfully() -> None:

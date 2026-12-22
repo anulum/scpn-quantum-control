@@ -15,22 +15,43 @@ tests; this file gates the provenance function itself.
 from __future__ import annotations
 
 import hashlib
-import importlib
+import importlib.metadata
 import json
 import os
 import socket
-import sys
-from collections.abc import Callable
+from collections.abc import Mapping
 from pathlib import Path
-from types import SimpleNamespace
-from typing import cast
+from typing import Any
 
 import pytest
+from _reduced_environment import python_without, repository_environment
 from _script_process import run_script
 
+from scpn_quantum_control._rust_accel import optional_rust_engine
 from scpn_quantum_control._source_checkout import find_source_checkout, source_commit
 from scpn_quantum_control.hardware import provenance
 from scpn_quantum_control.hardware.provenance import capture_provenance
+
+MODULE = Path(provenance.__file__)
+
+CAPTURE = """import json
+
+from scpn_quantum_control.hardware.provenance import capture_provenance
+
+print(json.dumps(capture_provenance()))
+"""
+
+
+def _capture_in_process(
+    folder: Path, *, before: str = "", python: Path | None = None, **changes: str
+) -> Mapping[str, Any]:
+    """Return what a process of its own captures, after it has run ``before``."""
+    script = folder / "capture.py"
+    script.write_bytes((before + CAPTURE).encode("utf-8"))
+    done = run_script(script, env={**repository_environment(), **changes}, python=python)
+    assert done.returncode == 0, done.stderr
+    facts: Mapping[str, Any] = json.loads(done.stdout)
+    return facts
 
 
 class TestCapturedFields:
@@ -107,11 +128,7 @@ class TestHostnameAnonymisation:
         from scpn_quantum_control.config import reload_config
 
         reload_config()
-        try:
-            expected = socket.gethostname()
-        except OSError:
-            pytest.skip("gethostname unavailable")
-        assert capture_provenance()["runtime"]["hostname"] == expected
+        assert capture_provenance()["runtime"]["hostname"] == socket.gethostname()
 
     def test_hashed_hostname_when_env_set(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """The hostname is hashed when the anonymisation toggle is enabled."""
@@ -124,28 +141,16 @@ class TestHostnameAnonymisation:
         assert host.startswith("h")
         assert len(host) == 9  # "h" + 8 hex chars
         # Must be the first 8 chars of the SHA-256 of the real hostname
-        try:
-            real = socket.gethostname()
-        except OSError:
-            pytest.skip("gethostname unavailable")
+        real = socket.gethostname()
         assert host[1:] == hashlib.sha256(real.encode("utf-8")).hexdigest()[:8]
 
 
 class TestGracefulFailure:
-    """Fail-closed checks for optional provenance dependencies."""
+    """Whatever the surroundings lack is recorded, and the capture never fails."""
 
     def test_no_exception_when_git_absent(self, tmp_path: Path) -> None:
         """Without Git every field of the checkout is unknown, the state of its files too."""
-        script = tmp_path / "capture.py"
-        script.write_text(
-            "import json\n"
-            "from scpn_quantum_control.hardware.provenance import capture_provenance\n"
-            "print(json.dumps(capture_provenance()['git']))\n",
-            encoding="utf-8",
-        )
-        done = run_script(script, env={**os.environ, "PATH": str(tmp_path)})
-        assert done.returncode == 0, done.stderr
-        assert json.loads(done.stdout) == {
+        assert _capture_in_process(tmp_path, PATH=str(tmp_path))["git"] == {
             "commit": "unknown",
             "short": "unknown",
             "branch": "unknown",
@@ -154,89 +159,59 @@ class TestGracefulFailure:
         }
 
     def test_the_facts_are_those_of_the_checkout_that_holds_the_module(self) -> None:
-        """Commit, short form and state of the files agree with Git itself."""
-        source = Path(provenance.__file__)
-        checkout = find_source_checkout(source)
+        """Commit, short form and state of the files agree with Git itself.
+
+        The container image tracks the package without any commit; both say so then.
+        """
+        checkout = find_source_checkout(MODULE)
         git = capture_provenance()["git"]
         assert checkout is not None
-        assert git["commit"] == source_commit(source) != "unknown"
+        assert git["commit"] == source_commit(MODULE)
         assert git["commit"].startswith(git["short"])
         assert git["dirty"] is (checkout.read("status", "--porcelain") != "")
 
-    def test_anonymous_hostname_falls_back_when_config_import_breaks(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """The anonymous-hostname toggle falls back to the legacy env var."""
-        prov_mod = importlib.import_module("scpn_quantum_control.hardware.provenance")
-        anonymous_enabled = cast(
-            Callable[[], bool], prov_mod.__dict__["_anonymous_hostname_enabled"]
+    def test_a_minimal_installation_is_recorded_as_such(self, tmp_path: Path) -> None:
+        """Absent packages are named, and the anonymous host name works without the settings."""
+        python = python_without(
+            tmp_path / "minimal", "scpn-quantum-engine", "qiskit-ibm-runtime", "pydantic-settings"
         )
-        monkeypatch.setitem(sys.modules, "scpn_quantum_control.config", None)
-        monkeypatch.setenv("SCPN_ANONYMOUS_HOSTNAME", "1")
+        facts = _capture_in_process(tmp_path, python=python, SCPN_ANONYMOUS_HOSTNAME="1")
+        assert facts["versions"]["scpn_quantum_engine"] == "not installed"
+        assert facts["versions"]["qiskit_ibm_runtime"] == "not installed"
+        assert facts["versions"]["numpy"] == importlib.metadata.version("numpy")
+        digest = hashlib.sha256(socket.gethostname().encode("utf-8")).hexdigest()
+        assert facts["runtime"]["hostname"] == f"h{digest[:8]}"
 
-        assert anonymous_enabled() is True
+    def test_the_version_of_the_installed_engine_is_recorded(self) -> None:
+        """The compiled engine states no version itself, so its metadata does."""
+        installed = {item.name: item.version for item in importlib.metadata.distributions()}
+        expected = "not installed"
+        if optional_rust_engine() is not None:
+            expected = installed["scpn-quantum-engine"]
+        assert capture_provenance()["versions"]["scpn_quantum_engine"] == expected
 
-    def test_missing_optional_engine(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """A missing optional engine is recorded without aborting capture."""
-        # Simulate scpn_quantum_engine not installed by shadowing the
-        # import. `importlib.import_module` is called inside
-        # `_optional_engine_version`; raising ImportError there must
-        # not abort the rest of the capture.
+    def test_an_engine_that_states_its_version_is_taken_at_its_word(self, tmp_path: Path) -> None:
+        """The attribute of the imported module goes before the metadata.
 
-        def _raise(name: str) -> object:
-            raise ImportError(name)
+        No released engine has the attribute, so this module is written here. The capture
+        reads nothing else from it.
+        """
+        package = tmp_path / "engine" / "scpn_quantum_engine"
+        package.mkdir(parents=True)
+        (package / "__init__.py").write_bytes(b'__version__ = "9.8.7"\n')
+        path = os.pathsep.join((str(package.parent), repository_environment()["PYTHONPATH"]))
+        facts = _capture_in_process(tmp_path, PYTHONPATH=path)
+        assert facts["versions"]["scpn_quantum_engine"] == "9.8.7"
 
-        monkeypatch.setattr(
-            "scpn_quantum_control.hardware.provenance.importlib.import_module", _raise
+    def test_a_withheld_host_name_is_recorded_as_unknown(self, tmp_path: Path) -> None:
+        """An audit hook may forbid a process to read the host name; the capture goes on."""
+        hook = (
+            "import sys\n\n\n"
+            "def refuse(event: str, _arguments: tuple[object, ...]) -> None:\n"
+            "    if event == 'socket.gethostname':\n"
+            "        raise PermissionError(event)\n\n\n"
+            "sys.addaudithook(refuse)\n"
         )
-        prov = capture_provenance()
-        assert prov["versions"]["scpn_quantum_engine"] in (
-            "not installed",
-            "unknown",
-        )
-
-    def test_missing_package_metadata_is_recorded(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Missing package metadata is represented as a not-installed value."""
-        metadata = importlib.import_module("importlib.metadata")
-
-        original_version = importlib.metadata.version
-
-        def version_or_missing(name: str) -> str:
-            if name == "numpy":
-                raise importlib.metadata.PackageNotFoundError(name)
-            return original_version(name)
-
-        monkeypatch.setattr(metadata, "version", version_or_missing)
-        prov = capture_provenance()
-        assert prov["versions"]["numpy"] == "not installed"
-
-    def test_optional_engine_module_version_is_recorded(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """An installed optional engine module version is preserved."""
-        original_import_module = importlib.import_module
-
-        def import_engine(name: str) -> object:
-            if name == "scpn_quantum_engine":
-                return SimpleNamespace(__version__="9.8.7")
-            return original_import_module(name)
-
-        monkeypatch.setattr(
-            "scpn_quantum_control.hardware.provenance.importlib.import_module",
-            import_engine,
-        )
-        prov = capture_provenance()
-        assert prov["versions"]["scpn_quantum_engine"] == "9.8.7"
-
-    def test_hostname_lookup_failure_is_recorded(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Hostname lookup failures are recorded as unknown."""
-
-        def fail_hostname() -> str:
-            raise OSError("hostname unavailable")
-
-        monkeypatch.setattr(
-            "scpn_quantum_control.hardware.provenance.socket.gethostname",
-            fail_hostname,
-        )
-        prov = capture_provenance()
-        assert prov["runtime"]["hostname"] == "unknown"
+        facts = _capture_in_process(tmp_path, before=hook)
+        assert facts["runtime"]["hostname"] == "unknown"
+        assert facts["versions"]["numpy"] == importlib.metadata.version("numpy")

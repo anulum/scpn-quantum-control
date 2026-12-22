@@ -16,7 +16,7 @@
 | Notebook files | 109 |
 | Example files | 43 |
 | Optional extras | 43 |
-| Python test files | 1690 |
+| Python test files | 1691 |
 | Public documentation pages | 385 |
 | GitHub Actions workflows | 45 |
 

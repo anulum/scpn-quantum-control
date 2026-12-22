@@ -45,6 +45,13 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   Before, the combine step looked in the shared temporary folder and stopped with "No data to combine".
 - Preflight: gates that run mypy or Ruff with the same options run as one process over all their files, which turns the
   459 static gates into 51 runs. Every file is still checked with exactly the options of its gate.
+- Preflight and CI: `tools/audit_derived_records.py` compares 30 committed records with a fresh build, among them the
+  Atlas snapshot, the evidence lineage and the capability manifest, and fails when a generator is not checked at all.
+  The preflight checks the documented module counts too. Before, only the hosted test run noticed a stale record.
+- Tools: `tools/audit_ci_workflow_modularity.py` takes `--repo-root`, so it can check another checkout of the repository.
+- Fixed: the Atlas snapshot, the evidence lineage and the documented module count agree with the sources again.
+- Tests: the provenance tests use an installation without the optional packages and a process that may not read the
+  host name, in place of replaced functions. The container without Git history no longer fails two checkout tests.
 
 ## [1.4.1] - 2026-12-13
 

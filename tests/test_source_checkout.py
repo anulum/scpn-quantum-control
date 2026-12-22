@@ -14,7 +14,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from _script_process import REPOSITORY, run_script
+from _script_process import run_script
 
 from scpn_quantum_control._source_checkout import find_source_checkout, source_commit
 
@@ -41,10 +41,8 @@ def _git(folder: Path, *arguments: str) -> str:
     return done.stdout.strip()
 
 
-@pytest.fixture
-def tracked(tmp_path: Path) -> Path:
+def _new_checkout(root: Path) -> Path:
     """Return a file tracked by a new repository with one commit."""
-    root = tmp_path / "project"
     (root / "package").mkdir(parents=True)
     source = root / "package" / "module.py"
     source.write_text("VALUE = 1\n", encoding="utf-8")
@@ -54,6 +52,12 @@ def tracked(tmp_path: Path) -> Path:
     _git(root, "add", "--all")
     _git(root, "commit", "--quiet", "--message", "first")
     return source
+
+
+@pytest.fixture
+def tracked(tmp_path: Path) -> Path:
+    """Return a file tracked by a new repository with one commit."""
+    return _new_checkout(tmp_path / "project")
 
 
 def _ask(script: Path, source: Path, **changes: str) -> str:
@@ -152,10 +156,11 @@ def test_a_tracked_file_without_any_commit_has_none(tracked: Path) -> None:
 
 def test_the_repository_a_running_hook_names_is_not_taken(tracked: Path, tmp_path: Path) -> None:
     """The variables of a hook point to the repository being committed, not to the source."""
-    own = _git(REPOSITORY, "rev-parse", "HEAD")
-    source = REPOSITORY / "src" / "scpn_quantum_control" / "__init__.py"
-    git_dir = str(tracked.parents[1] / ".git")
-    assert _ask(tmp_path / "ask.py", source, GIT_DIR=git_dir) == own
+    committed = _new_checkout(tmp_path / "committed").parents[1]
+    _git(committed, "commit", "--quiet", "--allow-empty", "--message", "second")
+    own = _git(tracked.parents[1], "rev-parse", "HEAD")
+    assert own != _git(committed, "rev-parse", "HEAD")
+    assert _ask(tmp_path / "ask.py", tracked, GIT_DIR=str(committed / ".git")) == own
 
 
 def test_without_a_working_git_there_is_no_commit(tracked: Path, tmp_path: Path) -> None:

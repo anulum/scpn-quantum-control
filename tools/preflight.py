@@ -36,7 +36,7 @@ Usage:
 
 from __future__ import annotations
 
-import subprocess  # nosec B404
+import subprocess
 import sys
 import time
 from collections.abc import Iterable, Mapping, Sequence
@@ -1152,6 +1152,26 @@ STATIC_GATES: list[tuple[str, list[str]]] = [
             "--explicit-package-bases",
             "tools/audit_tracked_file_size_ceiling.py",
             "tests/test_audit_tracked_file_size_ceiling.py",
+        ],
+    ),
+    (
+        "derived-record-currency",
+        [_PY, "tools/audit_derived_records.py"],
+    ),
+    (
+        "documented-inventory-counts",
+        [_PY, "-m", "pytest", "-q", "tests/test_documentation_inventory_consistency.py"],
+    ),
+    (
+        "mypy-strict-derived-record-currency",
+        [
+            _PY,
+            "-m",
+            "mypy",
+            "--strict",
+            "--explicit-package-bases",
+            "tools/audit_derived_records.py",
+            "tests/test_audit_derived_records.py",
         ],
     ),
     (
@@ -2357,7 +2377,7 @@ def run_gate(name: str, cmd: list[str]) -> bool:
         print(f"  FAIL  {name} ({elapsed:.1f}s)")
         print(f"        {exc}")
         return False
-    result = subprocess.run(  # nosec B603
+    result = subprocess.run(
         admitted_cmd,
         cwd=ROOT,
         capture_output=True,
@@ -2708,5 +2728,5 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
 
 
-if __name__ == "__main__":  # pragma: no cover
+if __name__ == "__main__":
     sys.exit(main())

@@ -467,6 +467,22 @@ so the reviewer sees it.
 Sizes are those of the staged blobs, so stage the file before running the gate.
 The gate runs in CI and in the pre-push check.
 
+## Derived Records
+
+Many committed files are written from the sources: the capability manifest, the
+documentation catalogue, the Atlas snapshot, the evidence lineage and the data
+of the Studio instruments. A change of a source makes them stale.
+
+`python tools/audit_derived_records.py` compares every such record with a fresh
+build and names each one that differs. Run the named generator with its
+`--write` option, or as its description says, and commit the result with the
+change that caused it. The Atlas snapshot reads the evidence lineage, so write
+the lineage first.
+
+A new generator with a `--check` option needs an entry in the audit or a
+pre-push gate of its own; the audit fails until it has one. The audit runs in
+CI and in the pre-push check.
+
 ## Commit Messages
 
 Use conventional subjects:

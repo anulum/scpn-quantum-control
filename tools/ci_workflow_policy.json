@@ -260,7 +260,8 @@
         "qualification-projection-quality",
         "advisory-workflow-steps",
         "mutation-survivor-gate-tests",
-        "tracked-file-size-ceiling"
+        "tracked-file-size-ceiling",
+        "derived-record-currency"
       ]
     },
     {
@@ -586,6 +587,7 @@
     "advisory-workflow-steps",
     "mutation-survivor-gate-tests",
     "tracked-file-size-ceiling",
+    "derived-record-currency",
     "whole-program-ad-product-quality",
     "neural-operator-cost-model-quality",
     "neural-operator-baseline-product-quality",

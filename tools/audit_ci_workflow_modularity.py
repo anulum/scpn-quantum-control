@@ -9,8 +9,10 @@
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -21,11 +23,11 @@ if __package__ in {None, ""}:
 
 from tools.ci_workflow_inventory import (
     REPOSITORY_ROOT,
+    WorkflowCategory,
     WorkflowPolicy,
     load_ci_workflow_policy,
 )
 
-_LOCAL_WORKFLOW_PREFIX = "./.github/workflows/"
 _PINNED_ACTION = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
 _READ_ONLY_PERMISSIONS = {"contents": "read"}
 
@@ -58,12 +60,8 @@ def _measure(path: Path) -> tuple[int, int]:
     return len(text.splitlines()), len(text.encode("utf-8"))
 
 
-def _check_action_pins(workflow: dict[str, Any], path: Path, errors: list[str]) -> None:
+def _check_action_pins(jobs: dict[str, Any], path: Path, errors: list[str]) -> None:
     """Require immutable SHAs for every non-local action reference."""
-    jobs = workflow.get("jobs", {})
-    if not isinstance(jobs, dict):
-        errors.append(f"{path}: jobs must be a mapping")
-        return
     for job_id, job in jobs.items():
         if not isinstance(job, dict):
             continue
@@ -86,25 +84,169 @@ def _check_action_pins(workflow: dict[str, Any], path: Path, errors: list[str]) 
                 errors.append(f"{path}: job {job_id} has unpinned action {reference}")
 
 
-def _check_no_direct_coordinator_readers(errors: list[str]) -> None:
+def _check_no_direct_coordinator_readers(root: Path, errors: list[str]) -> None:
     """Prevent tests and tools from coupling new contracts to the coordinator file."""
     allowed = {
-        REPOSITORY_ROOT / "tools/audit_ci_workflow_modularity.py",
-        REPOSITORY_ROOT / "tools/ci_workflow_inventory.py",
-        REPOSITORY_ROOT / "tests/test_ci_workflow_modularity.py",
+        root / "tools/audit_ci_workflow_modularity.py",
+        root / "tools/ci_workflow_inventory.py",
+        root / "tests/test_ci_workflow_modularity.py",
     }
     literal = ".github/workflows/ci.yml"
     for root_name in ("tests", "tools", "scripts"):
-        for path in (REPOSITORY_ROOT / root_name).rglob("*.py"):
+        for path in (root / root_name).rglob("*.py"):
             if path in allowed:
                 continue
             if literal in path.read_text(encoding="utf-8"):
                 errors.append(f"{path}: use the distributed CI inventory instead of {literal}")
 
 
-def audit_ci_workflow_modularity(policy: WorkflowPolicy | None = None) -> list[str]:
-    """Return deterministic violations of the CI modularity contract."""
-    resolved = load_ci_workflow_policy() if policy is None else policy
+def _check_size(path: Path, max_lines: int, max_bytes: int, errors: list[str]) -> None:
+    """Hold one workflow file to its line and byte limits."""
+    lines, size = _measure(path)
+    if lines > max_lines:
+        errors.append(f"{path}: {lines} lines exceed {max_lines}")
+    if size > max_bytes:
+        errors.append(f"{path}: {size} bytes exceed {max_bytes}")
+
+
+def _check_category_job(
+    job_id: str,
+    job: object,
+    *,
+    path: Path,
+    category: WorkflowCategory,
+    optional_jobs: list[str],
+    errors: list[str],
+) -> None:
+    """Require the needs of one job to stay in its category and an optional job to say why."""
+    if not isinstance(job, dict):
+        errors.append(f"{path}: job {job_id} must be a mapping")
+        return
+    external = set(_needs(job)) - set(category["jobs"])
+    if external:
+        errors.append(f"{path}: job {job_id} has cross-category needs {sorted(external)}")
+    if job_id in optional_jobs and not ("if" in job or job.get("continue-on-error") == "true"):
+        errors.append(f"{path}: optional job {job_id} lacks an explicit condition or waiver")
+
+
+def _check_caller(
+    category: WorkflowCategory, coordinator_jobs: dict[str, Any], errors: list[str]
+) -> None:
+    """Require the coordinator to call one category with the declared dependencies."""
+    category_id = category["id"]
+    caller = coordinator_jobs.get(category_id)
+    if not isinstance(caller, dict):
+        errors.append(f"CI coordinator is missing reusable call {category_id}")
+        return
+    if caller.get("uses") != f"./{category['workflow']}":
+        errors.append(f"CI coordinator call {category_id} targets the wrong workflow")
+    if _needs(caller) != category["caller_needs"]:
+        errors.append(f"CI coordinator call {category_id} has incorrect dependencies")
+
+
+def _check_category(
+    category: WorkflowCategory,
+    policy: WorkflowPolicy,
+    *,
+    repo_root: Path,
+    coordinator_jobs: dict[str, Any],
+    owned_jobs: dict[str, str],
+    errors: list[str],
+) -> None:
+    """Check one reusable workflow and record in ``owned_jobs`` which jobs it holds."""
+    limits = policy["limits"]
+    category_id = category["id"]
+    path = repo_root / category["workflow"]
+    _check_size(path, limits["reusable_max_lines"], limits["reusable_max_bytes"], errors)
+    workflow = _load_workflow(path)
+    trigger = workflow.get("on")
+    if not isinstance(trigger, dict) or set(trigger) != {"workflow_call"}:
+        errors.append(f"{path}: reusable category must expose only workflow_call")
+    if workflow.get("permissions") != _READ_ONLY_PERMISSIONS:
+        errors.append(f"{path}: reusable category must retain read-only contents permission")
+    jobs = workflow.get("jobs", {})
+    if not isinstance(jobs, dict):
+        errors.append(f"{path}: jobs must be a mapping")
+        return
+    if list(jobs) != category["jobs"]:
+        errors.append(f"{path}: job order/ownership differs from the policy")
+    for job_id, job in jobs.items():
+        if job_id in owned_jobs:
+            errors.append(
+                f"CI job {job_id} is duplicated in {owned_jobs[job_id]} and {category_id}"
+            )
+        owned_jobs[job_id] = category_id
+        _check_category_job(
+            job_id,
+            job,
+            path=path,
+            category=category,
+            optional_jobs=policy["optional_jobs"],
+            errors=errors,
+        )
+    _check_caller(category, coordinator_jobs, errors)
+    _check_action_pins(jobs, path, errors)
+
+
+def _check_job_inventory(
+    policy: WorkflowPolicy, owned_jobs: dict[str, str], errors: list[str]
+) -> None:
+    """Require the declared, the ordered and the present jobs to be the same."""
+    ordered = set(policy["job_order"])
+    declared = {job for category in policy["categories"] for job in category["jobs"]}
+    if set(owned_jobs) != ordered or declared != ordered:
+        errors.append("distributed CI job inventory is incomplete or contains undeclared jobs")
+    if not ordered.issuperset(policy["optional_jobs"]):
+        errors.append("optional CI job inventory contains an undeclared job")
+
+
+def _check_required_gate(
+    policy: WorkflowPolicy,
+    coordinator_path: Path,
+    coordinator_jobs: dict[str, Any],
+    errors: list[str],
+) -> None:
+    """Require one gate that always runs and fails unless every category succeeded."""
+    gate_id = policy["required_gate"]
+    gate = coordinator_jobs.get(gate_id)
+    if not isinstance(gate, dict):
+        errors.append(f"CI coordinator is missing required gate {gate_id}")
+        return
+    if _needs(gate) != [category["id"] for category in policy["categories"]]:
+        errors.append("required CI gate does not aggregate every category exactly once")
+    if gate.get("if") != "always()":
+        errors.append("required CI gate must run with if: always()")
+    gate_text = _job_text(coordinator_path, gate_id)
+    if "toJSON(needs)" not in gate_text or 'value["result"] != "success"' not in gate_text:
+        errors.append("required CI gate must fail closed over every category result")
+
+
+def audit_ci_workflow_modularity(
+    policy: WorkflowPolicy | None = None, *, repo_root: Path = REPOSITORY_ROOT
+) -> list[str]:
+    """Return deterministic violations of the CI modularity contract.
+
+    Parameters
+    ----------
+    policy
+        Explicit policy, or the policy file of the checkout.
+    repo_root
+        Checkout whose workflows, tests, tools and scripts are read.
+
+    Returns
+    -------
+    list[str]
+        One message per violation; empty when the checkout keeps the contract.
+
+    Raises
+    ------
+    ValueError
+        If the policy or a workflow is not a mapping, or a job names malformed needs.
+    OSError
+        If the policy or a declared workflow cannot be read.
+
+    """
+    resolved = load_ci_workflow_policy(repo_root=repo_root) if policy is None else policy
     errors: list[str] = []
     limits = resolved["limits"]
     categories = resolved["categories"]
@@ -112,107 +254,38 @@ def audit_ci_workflow_modularity(policy: WorkflowPolicy | None = None) -> list[s
         errors.append("CI workflow policy schema_version must equal 1")
     if len(categories) > limits["max_reusable_workflows"]:
         errors.append("CI reusable workflow count exceeds the repository policy")
-
-    workflow_root = REPOSITORY_ROOT / ".github/workflows"
-    expected_category_paths = {REPOSITORY_ROOT / category["workflow"] for category in categories}
-    if set(workflow_root.glob("ci-*.yml")) != expected_category_paths:
+    expected_category_paths = {repo_root / category["workflow"] for category in categories}
+    if set((repo_root / ".github/workflows").glob("ci-*.yml")) != expected_category_paths:
         errors.append("physical CI category workflows do not match the versioned policy")
 
-    coordinator_path = REPOSITORY_ROOT / resolved["coordinator"]
-    coordinator_lines, coordinator_bytes = _measure(coordinator_path)
-    if coordinator_lines > limits["coordinator_max_lines"]:
-        errors.append(
-            f"{coordinator_path}: {coordinator_lines} lines exceed "
-            f"{limits['coordinator_max_lines']}"
-        )
-    if coordinator_bytes > limits["coordinator_max_bytes"]:
-        errors.append(
-            f"{coordinator_path}: {coordinator_bytes} bytes exceed "
-            f"{limits['coordinator_max_bytes']}"
-        )
+    coordinator_path = repo_root / resolved["coordinator"]
+    _check_size(
+        coordinator_path, limits["coordinator_max_lines"], limits["coordinator_max_bytes"], errors
+    )
     coordinator = _load_workflow(coordinator_path)
     if coordinator.get("permissions") != _READ_ONLY_PERMISSIONS:
         errors.append("CI coordinator must retain read-only contents permission")
     coordinator_jobs = coordinator.get("jobs", {})
     if not isinstance(coordinator_jobs, dict):
         return [*errors, f"{coordinator_path}: jobs must be a mapping"]
-
-    category_ids = [category["id"] for category in categories]
-    expected_coordinator_jobs = {*category_ids, resolved["required_gate"]}
-    if set(coordinator_jobs) != expected_coordinator_jobs:
+    expected_jobs = {*(category["id"] for category in categories), resolved["required_gate"]}
+    if set(coordinator_jobs) != expected_jobs:
         errors.append("CI coordinator jobs do not match category calls plus the required gate")
 
     owned_jobs: dict[str, str] = {}
-    declared_jobs = [job for category in categories for job in category["jobs"]]
     for category in categories:
-        category_id = category["id"]
-        path = REPOSITORY_ROOT / category["workflow"]
-        lines, size = _measure(path)
-        if lines > limits["reusable_max_lines"]:
-            errors.append(f"{path}: {lines} lines exceed {limits['reusable_max_lines']}")
-        if size > limits["reusable_max_bytes"]:
-            errors.append(f"{path}: {size} bytes exceed {limits['reusable_max_bytes']}")
-        workflow = _load_workflow(path)
-        trigger = workflow.get("on")
-        if not isinstance(trigger, dict) or set(trigger) != {"workflow_call"}:
-            errors.append(f"{path}: reusable category must expose only workflow_call")
-        if workflow.get("permissions") != _READ_ONLY_PERMISSIONS:
-            errors.append(f"{path}: reusable category must retain read-only contents permission")
-        jobs = workflow.get("jobs", {})
-        if not isinstance(jobs, dict):
-            errors.append(f"{path}: jobs must be a mapping")
-            continue
-        if list(jobs) != category["jobs"]:
-            errors.append(f"{path}: job order/ownership differs from the policy")
-        for job_id, job in jobs.items():
-            if job_id in owned_jobs:
-                errors.append(
-                    f"CI job {job_id} is duplicated in {owned_jobs[job_id]} and {category_id}"
-                )
-            owned_jobs[job_id] = category_id
-            if not isinstance(job, dict):
-                errors.append(f"{path}: job {job_id} must be a mapping")
-                continue
-            external = set(_needs(job)) - set(category["jobs"])
-            if external:
-                errors.append(f"{path}: job {job_id} has cross-category needs {sorted(external)}")
-            if job_id in resolved["optional_jobs"] and not (
-                "if" in job or job.get("continue-on-error") == "true"
-            ):
-                errors.append(
-                    f"{path}: optional job {job_id} lacks an explicit condition or waiver"
-                )
-        caller = coordinator_jobs.get(category_id)
-        if not isinstance(caller, dict):
-            errors.append(f"CI coordinator is missing reusable call {category_id}")
-        else:
-            if caller.get("uses") != f"./{category['workflow']}":
-                errors.append(f"CI coordinator call {category_id} targets the wrong workflow")
-            if _needs(caller) != category["caller_needs"]:
-                errors.append(f"CI coordinator call {category_id} has incorrect dependencies")
-        _check_action_pins(workflow, path, errors)
-
-    if set(owned_jobs) != set(resolved["job_order"]) or set(declared_jobs) != set(
-        resolved["job_order"]
-    ):
-        errors.append("distributed CI job inventory is incomplete or contains undeclared jobs")
-    if not set(resolved["optional_jobs"]).issubset(resolved["job_order"]):
-        errors.append("optional CI job inventory contains an undeclared job")
-
-    gate_id = resolved["required_gate"]
-    gate = coordinator_jobs.get(gate_id)
-    if not isinstance(gate, dict):
-        errors.append(f"CI coordinator is missing required gate {gate_id}")
-    else:
-        if _needs(gate) != category_ids:
-            errors.append("required CI gate does not aggregate every category exactly once")
-        if gate.get("if") != "always()":
-            errors.append("required CI gate must run with if: always()")
-        gate_text = _job_text(coordinator_path, gate_id)
-        if "toJSON(needs)" not in gate_text or 'value["result"] != "success"' not in gate_text:
-            errors.append("required CI gate must fail closed over every category result")
-    _check_action_pins(coordinator, coordinator_path, errors)
-    _check_no_direct_coordinator_readers(errors)
+        _check_category(
+            category,
+            resolved,
+            repo_root=repo_root,
+            coordinator_jobs=coordinator_jobs,
+            owned_jobs=owned_jobs,
+            errors=errors,
+        )
+    _check_job_inventory(resolved, owned_jobs, errors)
+    _check_required_gate(resolved, coordinator_path, coordinator_jobs, errors)
+    _check_action_pins(coordinator_jobs, coordinator_path, errors)
+    _check_no_direct_coordinator_readers(repo_root, errors)
     return errors
 
 
@@ -229,14 +302,31 @@ def _job_text(path: Path, job_id: str) -> str:
     return match.group(0)
 
 
-def main() -> int:
-    """Print modularity violations and return a shell-compatible status."""
-    errors = audit_ci_workflow_modularity()
+def main(argv: Sequence[str] | None = None) -> int:
+    """Print the violations of one checkout.
+
+    Parameters
+    ----------
+    argv
+        Command-line arguments; those of the process when omitted.
+
+    Returns
+    -------
+    int
+        ``0`` when the checkout keeps the contract, ``1`` otherwise.
+
+    """
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--repo-root", type=Path, default=REPOSITORY_ROOT, help="checkout to audit"
+    )
+    root = parser.parse_args(argv).repo_root
+    policy = load_ci_workflow_policy(repo_root=root)
+    errors = audit_ci_workflow_modularity(policy, repo_root=root)
     if errors:
         for error in errors:
             print(error)
         return 1
-    policy = load_ci_workflow_policy()
     print(
         "CI workflow modularity passed: "
         f"{len(policy['categories'])} reusable categories, "
