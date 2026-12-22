@@ -13,6 +13,7 @@ import os
 import stat
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -157,6 +158,19 @@ def _run_git(*arguments: str, cwd: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
+def _prepare_deletion(repository: Path, oid: str) -> subprocess.CompletedProcess[str]:
+    """Run the hook as Git does before it removes the main branch from the loose storage."""
+    script = Path(__file__).resolve().parents[1] / "tools" / "enforce_main_branch_policy.py"
+    return subprocess.run(
+        (sys.executable, str(script), "reference-transaction", "prepared"),
+        input=f"{oid} {ZERO_OID} refs/heads/main\n",
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=repository,
+    )
+
+
 @pytest.mark.parametrize("storage", ["loose", "packed", "mixed", "stale-packed"])
 @pytest.mark.parametrize("compare_old", [False, True])
 def test_pack_refs_preserves_main_and_deletion_remains_blocked(
@@ -203,50 +217,55 @@ def test_pack_refs_preserves_main_and_deletion_remains_blocked(
     ],
 )
 def test_prune_verification_fails_closed_for_missing_or_ambiguous_storage(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, contents: bytes | None
+    tmp_path: Path, contents: bytes | None
 ) -> None:
     """Unavailable, stale, duplicate and malformed packed copies cannot permit deletion."""
-    packed = tmp_path / "packed-refs"
+    assert _run_git("init", "--initial-branch=main", str(tmp_path), cwd=tmp_path).returncode == 0
     if contents is not None:
-        packed.write_bytes(contents)
-    monkeypatch.setattr(policy, "_git_path", lambda root, name: packed)
-    assert not policy._is_packed_ref_prune("refs/heads/main", "1" * 40)
+        (tmp_path / ".git" / "packed-refs").write_bytes(contents)
+    result = _prepare_deletion(tmp_path, "1" * 40)
+    assert result.returncode == 1
+    assert "main branch may not be deleted" in result.stderr
 
 
-def test_prune_verification_requires_unlocked_identical_packed_copy(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_prune_verification_fails_closed_outside_a_repository(tmp_path: Path) -> None:
+    """Without a repository there is no packed copy that could permit the deletion."""
+    result = _prepare_deletion(tmp_path, "1" * 40)
+    assert result.returncode == 1
+    assert "main branch may not be deleted" in result.stderr
+
+
+def test_prune_verification_requires_unlocked_identical_packed_copy(tmp_path: Path) -> None:
     """Packed storage proof never permits a transaction holding its deletion lock."""
-    packed = tmp_path / "packed-refs"
+    assert _run_git("init", "--initial-branch=main", str(tmp_path), cwd=tmp_path).returncode == 0
+    packed = tmp_path / ".git" / "packed-refs"
     packed.write_text(f"# pack-refs with: peeled\n{'1' * 40} refs/heads/main\n", encoding="ascii")
-    monkeypatch.setattr(policy, "_git_path", lambda root, name: packed)
-    line = f"{'1' * 40} {ZERO_OID} refs/heads/main"
-    assert (
-        evaluate_reference_transaction(
-            [line], "prepared", ref_prune_verifier=policy._is_packed_ref_prune
-        )
-        == ()
-    )
-    (tmp_path / "packed-refs.lock").touch()
-    assert evaluate_reference_transaction(
-        [line], "prepared", ref_prune_verifier=policy._is_packed_ref_prune
-    )
+    assert _prepare_deletion(tmp_path, "1" * 40).returncode == 0
+    (tmp_path / ".git" / "packed-refs.lock").touch()
+    assert _prepare_deletion(tmp_path, "1" * 40).returncode == 1
 
 
-def test_prune_verification_rechecks_lock_after_read(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A lock appearing during inspection prevents a positive storage verdict."""
+@pytest.mark.parametrize("take_lock", [False, True])
+def test_prune_verification_rechecks_lock_after_read(tmp_path: Path, take_lock: bool) -> None:
+    """A lock appearing during the reading prevents a positive storage verdict.
+
+    The packed file is a named pipe: opening it for writing waits for the reader, who has
+    looked for the lock by then, and the reader gets the records only after the lock exists.
+    """
     packed = tmp_path / "packed-refs"
-    monkeypatch.setattr(policy, "_git_path", lambda root, name: packed)
+    os.mkfifo(packed)
 
-    def read_with_lock(path: Path, encoding: str) -> str:
-        """Model a concurrent packed-ref transaction taking its lock."""
-        (tmp_path / "packed-refs.lock").touch()
-        return f"{'1' * 40} refs/heads/main\n"
+    def another_transaction() -> None:
+        with packed.open("w", encoding="ascii") as stream:
+            if take_lock:
+                (tmp_path / "packed-refs.lock").touch()
+            stream.write(f"{'1' * 40} refs/heads/main\n")
 
-    monkeypatch.setattr(Path, "read_text", read_with_lock)
-    assert not policy._is_packed_ref_prune("refs/heads/main", "1" * 40)
+    writer = threading.Thread(target=another_transaction, daemon=True)
+    writer.start()
+    settled = policy.packed_copy_is_settled(packed, "refs/heads/main", "1" * 40)
+    writer.join(timeout=30)
+    assert settled is not take_lock
 
 
 def test_cli_passes_through_undocumented_reference_transaction_states(tmp_path: Path) -> None:

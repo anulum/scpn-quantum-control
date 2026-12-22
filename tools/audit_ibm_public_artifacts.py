@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import shutil
 import subprocess  # nosec B404
@@ -141,42 +140,18 @@ def _is_default_excluded(path: Path) -> bool:
 
 def _git_tracked_files(project_root: Path) -> tuple[Path, ...] | None:
     """Return git-tracked files relative to the project root when git is available."""
-    git_executable = _resolve_git_executable()
-    if git_executable is None:
+    git = shutil.which("git")
+    if git is None:
         return None
-    try:
-        completed = _run_git(project_root, git_executable, "ls-files")
-    except (FileNotFoundError, subprocess.CalledProcessError):
-        return None
-    return tuple(Path(line) for line in completed.stdout.splitlines() if line.strip())
-
-
-def _resolve_git_executable() -> str | None:
-    """Return an absolute executable path for git when available."""
-    located = shutil.which("git")
-    if located is None:
-        return None
-    try:
-        resolved = Path(located).resolve(strict=True)
-    except (OSError, ValueError):
-        return None
-    if not resolved.is_file() or not os.access(resolved, os.X_OK):
-        return None
-    return str(resolved)
-
-
-def _run_git(
-    project_root: Path, git_executable: str, *args: str
-) -> subprocess.CompletedProcess[str]:
-    """Run an admitted git command for ``project_root`` without shell expansion."""
-    return subprocess.run(  # nosec B603
-        [git_executable, *args],
-        cwd=project_root,
-        check=True,
-        text=True,
+    listed = subprocess.run(  # nosec B603
+        [git, "-C", str(project_root), "ls-files", "-z"],
         capture_output=True,
-        shell=False,
+        check=False,
+        text=True,
     )
+    if listed.returncode != 0:
+        return None
+    return tuple(Path(name) for name in listed.stdout.split("\0") if name)
 
 
 def candidate_files(

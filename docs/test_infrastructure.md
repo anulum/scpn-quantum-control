@@ -59,7 +59,7 @@ A cohort that runs scripts or modules in processes of their own uses
 file beside the database, and the report combines them before it applies the
 threshold. Tests start such processes with `tests/_script_process.py`: a script
 gets real arguments, streams, import path and exit status, and nothing in the
-test process is replaced. `tests/test_child_process_coverage.py` checks on a
+test process is replaced. `tests/test_child_process_recording.py` checks on a
 small real script that the lines only a child process executes count with this
 configuration and do not count without it.
 

@@ -11,11 +11,13 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from _script_process import run_script
 
 ROOT = Path(__file__).resolve().parents[1]
 _AUDIT_TOOL = ROOT / "tools" / "audit_ibm_public_artifacts.py"
@@ -288,13 +290,38 @@ def test_ibm_audit_candidate_files_can_include_internal_paths(tmp_path: Path) ->
     assert Path("docs") / "internal" / "private.md" in files
 
 
-def test_ibm_audit_candidate_files_handles_empty_discovery(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """Nothing to discover gives no files."""
-    monkeypatch.setattr(_MODULE, "_resolve_git_executable", lambda: None)
-
+def test_ibm_audit_candidate_files_of_a_plain_folder(tmp_path: Path) -> None:
+    """Outside a repository every file of the folder is a candidate; an empty one has none."""
     assert candidate_files(tmp_path) == ()
+    _write(tmp_path / "docs" / "worktree.md")
+
+    assert candidate_files(tmp_path) == (Path("docs/worktree.md"),)
+
+
+def test_ibm_audit_reads_tracked_names_beyond_ascii(tmp_path: Path) -> None:
+    """A tracked file whose name Git would quote is scanned like any other."""
+    _init_repo(tmp_path)
+    _write(tmp_path / "docs" / "meranie_č1.md")
+    subprocess.run(["git", "-C", str(tmp_path), "add", "--all"], check=True)
+
+    assert candidate_files(tmp_path) == (Path("docs/meranie_č1.md"),)
+
+
+def test_ibm_audit_without_git_scans_the_working_tree(tmp_path: Path) -> None:
+    """A machine without Git finds a raw identifier in an untracked file."""
+    _write(tmp_path / "docs" / "worktree.md", f'"job_id": "{RAW_EXAMPLE_ID}"\n')
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    result = run_script(
+        _AUDIT_TOOL,
+        "--project-root",
+        tmp_path,
+        "--fail-on-private",
+        env={**os.environ, "PATH": str(empty)},
+    )
+
+    assert result.returncode == 1, result.stderr
+    assert "docs/worktree.md" in result.stdout
 
 
 def test_ibm_audit_candidate_files_default_to_tracked_git_files(tmp_path: Path) -> None:
@@ -308,62 +335,6 @@ def test_ibm_audit_candidate_files_default_to_tracked_git_files(tmp_path: Path) 
 
     assert Path("docs/tracked.md") in files
     assert Path("docs/untracked.md") not in files
-
-
-def test_ibm_audit_candidate_files_fall_back_to_worktree_when_git_unavailable(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """Without git the working tree is scanned."""
-    _write(tmp_path / "docs" / "worktree.md")
-    monkeypatch.setattr(_MODULE, "_resolve_git_executable", lambda: None)
-
-    files = candidate_files(tmp_path)
-
-    assert files == (Path("docs/worktree.md"),)
-
-
-def test_ibm_audit_candidate_files_fall_back_to_worktree_when_git_fails(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """When git fails the working tree is scanned."""
-    _write(tmp_path / "docs" / "worktree.md")
-    monkeypatch.setattr(_MODULE, "_resolve_git_executable", lambda: sys.executable)
-
-    def failing_git(
-        _project_root: Path, _git_executable: str, *args: str
-    ) -> subprocess.CompletedProcess[str]:
-        raise subprocess.CalledProcessError(128, ["git", *args], stderr="not a repository")
-
-    monkeypatch.setattr(_MODULE, "_run_git", failing_git)
-
-    assert candidate_files(tmp_path) == (Path("docs/worktree.md"),)
-
-
-def test_ibm_audit_resolver_rejects_missing_stale_and_non_executable_git(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """A missing, stale or non-executable git resolves to None."""
-    monkeypatch.setattr(_MODULE.shutil, "which", lambda _name: None)
-    assert _MODULE._resolve_git_executable() is None
-
-    missing = tmp_path / "missing-git"
-    monkeypatch.setattr(_MODULE.shutil, "which", lambda _name: str(missing))
-    assert _MODULE._resolve_git_executable() is None
-
-    candidate = tmp_path / "git"
-    candidate.write_text("#!/bin/sh\n", encoding="utf-8")
-    candidate.chmod(0o644)
-    monkeypatch.setattr(_MODULE.shutil, "which", lambda _name: str(candidate))
-    assert _MODULE._resolve_git_executable() is None
-
-
-def test_ibm_audit_resolver_and_run_git_admit_current_git() -> None:
-    """The installed git resolves and runs."""
-    git_executable = _MODULE._resolve_git_executable()
-
-    assert git_executable is not None
-    result = _MODULE._run_git(ROOT, git_executable, "--version")
-    assert result.stdout.startswith("git version ")
 
 
 def test_ibm_audit_json_output_is_deterministic() -> None:

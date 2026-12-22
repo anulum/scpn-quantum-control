@@ -18,6 +18,7 @@ from types import ModuleType
 
 import pytest
 import yaml
+from _script_process import run_script
 
 
 def _load_tool_module(module_name: str, filename: str) -> ModuleType:
@@ -305,94 +306,72 @@ def test_ci_audit_default_range_starts_at_clean_public_tag() -> None:
     assert _check_commit_trailers.DEFAULT_AUDIT_RANGE == "v0.9.6..HEAD"
 
 
-def test_ci_audit_fails_closed_when_git_executable_is_unavailable(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """The CI audit refuses to launch a partial git command."""
-    monkeypatch.setenv("PATH", "")
+def _repository(folder: Path, *messages: str) -> list[str]:
+    """Create a repository with one empty commit per message; return the commits in order."""
+    folder.mkdir()
+    environment = {name: value for name, value in os.environ.items() if name[:4] != "GIT_"}
 
-    assert _check_commit_trailers._ci_audit("HEAD") == 2
-    assert "git executable unavailable" in capsys.readouterr().err
+    def git(*arguments: str) -> str:
+        done = subprocess.run(
+            ["git", *arguments],
+            cwd=folder,
+            env=environment,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return done.stdout.strip()
 
-
-def test_resolve_git_executable_rejects_unresolvable_path(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """A stale path from PATH lookup is not admitted as git."""
-    missing = tmp_path / "missing-git"
-    monkeypatch.setattr(_check_commit_trailers.shutil, "which", lambda _name: str(missing))
-
-    assert _check_commit_trailers._resolve_git_executable() is None
-
-
-def test_resolve_git_executable_rejects_non_executable_file(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """A non-executable file is not admitted as git."""
-    candidate = tmp_path / "git"
-    candidate.write_text("#!/bin/sh\n", encoding="utf-8")
-    candidate.chmod(0o644)
-    monkeypatch.setattr(_check_commit_trailers.shutil, "which", lambda _name: str(candidate))
-
-    assert _check_commit_trailers._resolve_git_executable() is None
+    git("init", "--quiet")
+    git("config", "user.name", "Contract Test")
+    git("config", "user.email", "test@example.invalid")
+    commits = []
+    for message in messages:
+        git("commit", "--quiet", "--allow-empty", "--message", message)
+        commits.append(git("rev-parse", "HEAD"))
+    git("tag", "v0.9.6", commits[0])
+    return commits
 
 
-def test_resolve_git_executable_and_run_git_admit_current_git() -> None:
-    """The resolver returns an executable path that can run a harmless git command."""
-    git_executable = _check_commit_trailers._resolve_git_executable()
+def test_ci_audit_fails_closed_without_git(tmp_path: Path) -> None:
+    """A machine without Git cannot audit, so the audit must not pass."""
+    result = run_script(TOOL_PATH, "--range", "HEAD", env={**os.environ, "PATH": str(tmp_path)})
 
-    assert git_executable is not None
-    result = _check_commit_trailers._run_git(git_executable, "--version")
-    assert result.stdout.startswith("git version ")
+    assert result.returncode == 2
+    assert "git executable unavailable" in result.stderr
 
 
 def test_ci_audit_reports_rev_list_failure(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A failing rev-list call returns the CI-audit infrastructure error code."""
-    monkeypatch.setattr(_check_commit_trailers, "_resolve_git_executable", lambda: sys.executable)
+    """A range Git does not know returns the infrastructure error code."""
+    _repository(tmp_path / "audited", f"Add audit\n\n{REQUIRED_AUTHORSHIP_LINE}")
 
-    def fake_run_git(_git_executable: str, *args: str) -> subprocess.CompletedProcess[str]:
-        raise subprocess.CalledProcessError(128, ["git", *args], stderr="bad revision")
-
-    monkeypatch.setattr(_check_commit_trailers, "_run_git", fake_run_git)
-
-    assert _check_commit_trailers._ci_audit("bad..range") == 2
-    assert "git rev-list failed: bad revision" in capsys.readouterr().err
+    assert _check_commit_trailers.audit_range("absent..HEAD", repository=tmp_path / "audited") == 2
+    assert "git rev-list failed: fatal:" in capsys.readouterr().err
 
 
 def test_ci_audit_reports_exempt_and_failing_commits(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The CI audit counts historical exemptions and reports current violations."""
-    monkeypatch.setattr(_check_commit_trailers, "_resolve_git_executable", lambda: sys.executable)
-    clean_sha = "abc1234567890"
-    exempt_sha = "2a7d604000000"
-    failing_sha = "bad9999000000"
+    _clean, exempt, failing = _repository(
+        tmp_path / "audited",
+        f"Add audit\n\n{REQUIRED_AUTHORSHIP_LINE}",
+        "Merge without trailers",
+        "Add audit",
+    )
 
-    def fake_run_git(_git_executable: str, *args: str) -> subprocess.CompletedProcess[str]:
-        if args == ("rev-list", "HEAD"):
-            return subprocess.CompletedProcess(
-                args, 0, stdout=f"{clean_sha}\n{exempt_sha}\n{failing_sha}\n"
-            )
-        if args == ("log", "-1", "--format=%B", clean_sha):
-            return subprocess.CompletedProcess(
-                args, 0, stdout=f"Add audit\n\n{REQUIRED_AUTHORSHIP_LINE}\n"
-            )
-        if args == ("log", "-1", "--format=%B", failing_sha):
-            return subprocess.CompletedProcess(args, 0, stdout="Add audit\n")
-        if args[0:3] == ("log", "-1", "--format=%cI"):
-            return subprocess.CompletedProcess(args, 0, stdout="2026-06-01T00:00:00+00:00\n")
-        raise AssertionError(f"unexpected git args: {args}")
+    status = _check_commit_trailers.audit_range(
+        "HEAD", repository=tmp_path / "audited", exempt=frozenset({exempt[:7]})
+    )
 
-    monkeypatch.setattr(_check_commit_trailers, "_run_git", fake_run_git)
-
-    assert _check_commit_trailers._ci_audit("HEAD") == 1
+    assert status == 1
     out = capsys.readouterr().out
     assert "Audited 3 commits in HEAD" in out
     assert "Exempt (historical debt): 1" in out
     assert "Violations: 1" in out
-    assert f"{failing_sha[:7]}: missing `{REQUIRED_AUTHORSHIP_LINE}` authorship line" in out
+    assert f"{failing[:7]}: missing `{REQUIRED_AUTHORSHIP_LINE}` authorship line" in out
 
 
 def test_pr_183_immutable_merge_is_explicitly_exempt() -> None:
@@ -407,25 +386,25 @@ def test_modularity_fix_forward_authorship_debt_is_exactly_exempt() -> None:
     )
 
 
-def test_main_dispatches_audit_ranges(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The CLI dispatcher passes the requested audit range through."""
-    seen: list[str] = []
+def test_main_dispatches_audit_ranges(tmp_path: Path) -> None:
+    """Each command line audits the range it names, or the default one."""
+    root = tmp_path / "audited"
+    _repository(
+        root,
+        "Before the policy",
+        f"Add audit\n\n{REQUIRED_AUTHORSHIP_LINE}",
+        f"Add test\n\n{REQUIRED_AUTHORSHIP_LINE}",
+    )
+    default = "Audited 2 commits in v0.9.6..HEAD"
 
-    def fake_ci_audit(range_spec: str = _check_commit_trailers.DEFAULT_AUDIT_RANGE) -> int:
-        seen.append(range_spec)
-        return 0
-
-    monkeypatch.setattr(_check_commit_trailers, "_ci_audit", fake_ci_audit)
-
-    assert _check_commit_trailers.main(["check_commit_trailers.py", "--audit"]) == 0
-    assert _check_commit_trailers.main(["check_commit_trailers.py", "--range", "HEAD"]) == 0
-    assert _check_commit_trailers.main(["check_commit_trailers.py", "--range"]) == 2
-    assert _check_commit_trailers.main(["check_commit_trailers.py"]) == 0
-    assert seen == [
-        _check_commit_trailers.DEFAULT_AUDIT_RANGE,
-        "HEAD",
-        _check_commit_trailers.DEFAULT_AUDIT_RANGE,
-    ]
+    for arguments in (("--audit",), ()):
+        result = run_script(TOOL_PATH, *arguments, cwd=root)
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert default in result.stdout
+    explicit = run_script(TOOL_PATH, "--range", "HEAD~1..HEAD", cwd=root)
+    assert explicit.returncode == 0
+    assert "Audited 1 commits in HEAD~1..HEAD" in explicit.stdout
+    assert run_script(TOOL_PATH, "--range", cwd=root).returncode == 2
 
 
 def _vendor_token() -> str:
@@ -532,7 +511,7 @@ def test_cli_rejects_additional_authorship(tmp_path: Path, extra: str) -> None:
 
 @pytest.mark.parametrize("violation", ["missing_seat", "legacy", "vendor", "duplicate", "none"])
 def test_strict_audit_uses_real_git_objects_without_date_escape(
-    tmp_path: Path, violation: str, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, violation: str
 ) -> None:
     """CI rejects invalid messages even when object timestamps predate the policy."""
     environment = {
@@ -588,11 +567,13 @@ def test_strict_audit_uses_real_git_objects_without_date_escape(
     )
     assert result.returncode == (0 if violation == "none" else 1), result.stdout + result.stderr
     assert "Audited 1 commits" in result.stdout
-    monkeypatch.chdir(tmp_path / "objects.git")
-    monkeypatch.setattr(_check_commit_trailers, "HISTORICAL_EXEMPT_SHAS", {commit[:7]})
-    assert _check_commit_trailers.main([str(TOOL_PATH), "--strict", "--range", f"{commit}^!"]) == (
-        0 if violation == "none" else 1
+    status = _check_commit_trailers.audit_range(
+        f"{commit}^!",
+        strict=True,
+        repository=tmp_path / "objects.git",
+        exempt=frozenset({commit[:7]}),
     )
+    assert status == (0 if violation == "none" else 1)
     assert not subprocess.run(
         [*git_args, "for-each-ref", "--format=%(refname)"],
         capture_output=True,
@@ -950,7 +931,6 @@ def test_strict_audit_applies_the_identifier_rule_by_the_commit_tool_copy(
     tool_text: str | None,
     expected_returncode: int,
     checked: int,
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Only a commit whose own tool copy carries the marker is judged by the rule."""
@@ -1010,9 +990,8 @@ def test_strict_audit_applies_the_identifier_rule_by_the_commit_tool_copy(
     assert result.returncode == expected_returncode, result.stdout + result.stderr
     assert f"Identifier rule (commit-body-policy-v2): {checked} commits" in result.stdout
     assert (f"coordination record name in the message: {record}" in result.stdout) is bool(checked)
-    monkeypatch.chdir(repository)
     assert (
-        _check_commit_trailers.main([str(TOOL_PATH), "--strict", "--range", f"{commit}^!"])
+        _check_commit_trailers.audit_range(f"{commit}^!", strict=True, repository=repository)
         == expected_returncode
     )
     assert f"Identifier rule (commit-body-policy-v2): {checked} commits" in capsys.readouterr().out

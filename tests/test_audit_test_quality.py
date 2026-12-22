@@ -10,12 +10,14 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
 
 import pytest
+from _script_process import run_script
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOL_PATH = ROOT / "tools" / "audit_test_quality.py"
@@ -111,78 +113,35 @@ def test_repository_test_paths_reads_tracked_and_worktree_tests(tmp_path: Path) 
     ]
 
 
-def test_repository_test_paths_falls_back_without_git(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Without git the filesystem is scanned."""
+def test_a_tracked_test_that_was_removed_from_the_working_tree_is_read(tmp_path: Path) -> None:
+    """The names Git tracks count, with letters beyond ASCII, even without their files."""
+    tool = _load_tool_module()
+    _init_repo(tmp_path)
+    removed = tmp_path / "tests" / "test_merač_contract.py"
+    _write(removed)
+    subprocess.run(["git", "-C", str(tmp_path), "add", "--all"], check=True)
+    removed.unlink()
+
+    assert tool.repository_test_paths(tmp_path) == [Path("tests/test_merač_contract.py")]
+
+
+def test_repository_test_paths_reads_a_plain_folder(tmp_path: Path) -> None:
+    """Outside a repository the files of the folder are read."""
     tool = _load_tool_module()
     _write(tmp_path / "tests" / "test_domain_contract.py")
-
-    monkeypatch.setattr(tool, "_resolve_git_executable", lambda: None)
 
     assert tool.repository_test_paths(tmp_path) == [Path("tests/test_domain_contract.py")]
 
 
-def test_repository_test_paths_falls_back_when_git_fails(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """When git fails the filesystem is scanned."""
-    tool = _load_tool_module()
-    _write(tmp_path / "tests" / "test_domain_contract.py")
-    monkeypatch.setattr(tool, "_resolve_git_executable", lambda: sys.executable)
+def test_the_audit_without_git_still_reads_the_working_tree(tmp_path: Path) -> None:
+    """A machine without Git reports the same forbidden file."""
+    _write(tmp_path / "tests" / "test_final_bucket.py")
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    result = run_script(TOOL_PATH, "--root", tmp_path, env={**os.environ, "PATH": str(empty)})
 
-    def failing_git(
-        _root: Path, _git_executable: str, *args: str
-    ) -> subprocess.CompletedProcess[str]:
-        raise subprocess.CalledProcessError(128, ["git", *args], stderr="not a repository")
-
-    monkeypatch.setattr(tool, "_run_git", failing_git)
-
-    assert tool.repository_test_paths(tmp_path) == [Path("tests/test_domain_contract.py")]
-
-
-def test_resolve_git_executable_returns_none_when_missing(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A missing git executable resolves to None."""
-    tool = _load_tool_module()
-    monkeypatch.setattr(tool.shutil, "which", lambda _name: None)
-
-    assert tool._resolve_git_executable() is None
-
-
-def test_resolve_git_executable_rejects_stale_path(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """A stale git path resolves to None."""
-    tool = _load_tool_module()
-    missing = tmp_path / "missing-git"
-    monkeypatch.setattr(tool.shutil, "which", lambda _name: str(missing))
-
-    assert tool._resolve_git_executable() is None
-
-
-def test_resolve_git_executable_rejects_non_executable_file(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """A non-executable git file resolves to None."""
-    tool = _load_tool_module()
-    candidate = tmp_path / "git"
-    candidate.write_text("#!/bin/sh\n", encoding="utf-8")
-    candidate.chmod(0o644)
-    monkeypatch.setattr(tool.shutil, "which", lambda _name: str(candidate))
-
-    assert tool._resolve_git_executable() is None
-
-
-def test_resolve_git_executable_and_run_git_admit_current_git() -> None:
-    """The installed git resolves and runs."""
-    tool = _load_tool_module()
-    git_executable = tool._resolve_git_executable()
-
-    assert git_executable is not None
-    result = tool._run_git(ROOT, git_executable, "--version")
-    assert result.stdout.startswith("git version ")
+    assert result.returncode == 1, result.stderr
+    assert "tests/test_final_bucket.py" in result.stdout
 
 
 def test_format_findings_pass_and_fail_messages() -> None:

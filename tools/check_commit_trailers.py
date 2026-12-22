@@ -60,7 +60,6 @@ that cannot be rewritten without violating branch protection.
 
 from __future__ import annotations
 
-import os
 import re
 import shutil
 import subprocess  # nosec B404
@@ -458,24 +457,10 @@ def _commit_msg_hook(path: Path) -> int:
 DEFAULT_AUDIT_RANGE = "v0.9.6..HEAD"
 
 
-def _resolve_git_executable() -> str | None:
-    """Return an absolute executable path for git when it is available."""
-    located = shutil.which("git")
-    if located is None:
-        return None
-    try:
-        resolved = Path(located).resolve(strict=True)
-    except (OSError, ValueError):
-        return None
-    if not resolved.is_file() or not os.access(resolved, os.X_OK):
-        return None
-    return str(resolved)
-
-
-def _run_git(git_executable: str, *args: str) -> subprocess.CompletedProcess[str]:
-    """Run an admitted git command without shell expansion."""
+def _run_git(git: str, repository: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """Run a git command in ``repository`` without shell expansion."""
     return subprocess.run(  # nosec B603
-        [git_executable, *args],
+        [git, "-C", str(repository), *args],
         capture_output=True,
         text=True,
         check=True,
@@ -483,13 +468,15 @@ def _run_git(git_executable: str, *args: str) -> subprocess.CompletedProcess[str
     )
 
 
-def _tool_copy_carries_identifier_policy(git_executable: str, sha: str) -> bool:
+def _tool_copy_carries_identifier_policy(git: str, repository: Path, sha: str) -> bool:
     """Return whether ``sha``'s own copy of this tool carries the identifier policy.
 
     Parameters
     ----------
-    git_executable : str
-        Admitted absolute path of the git executable.
+    git : str
+        Path of the git executable.
+    repository : pathlib.Path
+        The audited repository.
     sha : str
         The audited commit.
 
@@ -502,23 +489,47 @@ def _tool_copy_carries_identifier_policy(git_executable: str, sha: str) -> bool:
 
     """
     try:
-        copy = _run_git(git_executable, "show", f"{sha}:{TOOL_REPOSITORY_PATH}")
+        copy = _run_git(git, repository, "show", f"{sha}:{TOOL_REPOSITORY_PATH}")
     except subprocess.CalledProcessError:
         return False
     return IDENTIFIER_POLICY_MARKER in copy.stdout
 
 
-def _ci_audit(range_spec: str = DEFAULT_AUDIT_RANGE, *, strict: bool = False) -> int:
-    """Audit an explicit revision set under strict or historical message policy."""
+def audit_range(
+    range_spec: str = DEFAULT_AUDIT_RANGE,
+    *,
+    strict: bool = False,
+    repository: Path = Path(),
+    exempt: frozenset[str] = HISTORICAL_EXEMPT_SHAS,
+) -> int:
+    """Audit an explicit revision set under strict or historical message policy.
+
+    Parameters
+    ----------
+    range_spec : str
+        Revisions to audit, as ``git rev-list`` takes them.
+    strict : bool
+        Apply the complete policy and ignore the exemptions.
+    repository : pathlib.Path
+        The audited repository; the working directory unless given.
+    exempt : frozenset of str
+        Abbreviated commits whose message cannot be corrected any more.
+
+    Returns
+    -------
+    int
+        0 without violations, 1 with violations, 2 when nothing could be audited.
+
+    """
     # Pipe the SHAs through a second git call that fetches each
     # message cleanly — avoids the newline-quoting pitfalls of
     # `git log --format=%B` piped through a single invocation.
-    git_executable = _resolve_git_executable()
-    if git_executable is None:
+    git = shutil.which("git")
+    if git is None:
         print("git executable unavailable", file=sys.stderr)
         return 2
     try:
-        sha_result = _run_git(git_executable, "rev-list", range_spec)
+        sha_result = _run_git(git, repository, "rev-list", range_spec)
     except subprocess.CalledProcessError as exc:
         print(f"git rev-list failed: {exc.stderr}", file=sys.stderr)
         return 2
@@ -531,13 +542,13 @@ def _ci_audit(range_spec: str = DEFAULT_AUDIT_RANGE, *, strict: bool = False) ->
     identifier_checked = 0
     for sha in shas:
         short = sha[:7]
-        if not strict and short in HISTORICAL_EXEMPT_SHAS:
+        if not strict and short in exempt:
             exempt_hits.append(short)
             continue
-        msg_result = _run_git(git_executable, "log", "-1", "--format=%B", sha)
-        date_result = _run_git(git_executable, "log", "-1", "--format=%cI", sha)
+        msg_result = _run_git(git, repository, "log", "-1", "--format=%B", sha)
+        date_result = _run_git(git, repository, "log", "-1", "--format=%cI", sha)
         committed_at = datetime.fromisoformat(date_result.stdout.strip())
-        check_identifiers = strict and _tool_copy_carries_identifier_policy(git_executable, sha)
+        check_identifiers = strict and _tool_copy_carries_identifier_policy(git, repository, sha)
         identifier_checked += check_identifiers
         violations = _message_violations(
             msg_result.stdout,
@@ -585,13 +596,13 @@ def main(argv: list[str]) -> int:
             print("--range requires a revision expression", file=sys.stderr)
             return 2
         if "--strict" in argv:
-            return _ci_audit(range_spec, strict=True)
-        return _ci_audit(range_spec)
+            return audit_range(range_spec, strict=True)
+        return audit_range(range_spec)
     if len(argv) >= 2:
         # commit-msg hook: first arg is path to message file
         return _commit_msg_hook(Path(argv[1]))
     # No args: default to CI audit mode
-    return _ci_audit(DEFAULT_AUDIT_RANGE)
+    return audit_range(DEFAULT_AUDIT_RANGE)
 
 
 if __name__ == "__main__":

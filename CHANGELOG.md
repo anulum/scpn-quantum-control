@@ -10,6 +10,10 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   added lines that look like a diff header, and quoted passwords with a digit, and it ignores the user's diff settings.
 - Security: the same scan fails with status 2 when Git, a tracked file or the vault cannot be read. Before, it reported
   success. A missing vault still skips the scan with a warning. Each match names its file and line.
+- Security: the internal to-do policy guard fails with status 2 when Git cannot say which files of a checkout are
+  tracked. Before, it reported that no internal file is tracked.
+- Fixed: the test-name audit, the public-artefact audit and the to-do policy guard read tracked files whose names are
+  not ASCII. Before, they compared the quoted form that Git prints.
 - Fixed: result records name a Git commit only when the checkout tracks this software. A copy installed inside another
   repository, for example in its virtual environment, recorded the commit of that repository; it now records `unknown`.
 - Fixed: the provenance queries no longer lock the Git index. A query stopped at its time limit left `index.lock`

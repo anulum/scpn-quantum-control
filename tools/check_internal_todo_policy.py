@@ -19,8 +19,8 @@ How it works:
   3. A missing canonical TODO is reported as a non-blocking notice, because the
      queue is gitignored and legitimately absent on a fresh checkout.
 
-Exit status is non-zero only when a blocking violation is found, so the guard is
-safe to run on a fresh clone.
+Exit status is 1 when a blocking violation is found, so the guard is safe to run on
+a fresh clone, and 2 when Git cannot say which files of a checkout are tracked.
 
 Usage:
   python tools/check_internal_todo_policy.py             # check the current repo
@@ -69,50 +69,40 @@ class Finding:
     blocking: bool
 
 
-def _resolve_git_executable() -> str | None:
-    """Return an absolute executable path for git when available."""
-    located = shutil.which("git")
-    if located is None:
-        return None
-    try:
-        resolved = Path(located).resolve(strict=True)
-    except (OSError, ValueError):
-        return None
-    if not resolved.is_file() or not os.access(resolved, os.X_OK):
-        return None
-    return str(resolved)
-
-
-def _run_git(git_executable: str, root: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    """Run an admitted git command for ``root`` without shell expansion."""
-    return subprocess.run(  # nosec B603
-        [git_executable, "-C", str(root), *args],
-        capture_output=True,
-        text=True,
-        check=False,
-        shell=False,
-    )
+class TrackingUnknownError(RuntimeError):
+    """Git could not say which files of the checkout are tracked."""
 
 
 def _repo_root(start: Path) -> Path:
-    git_executable = _resolve_git_executable()
-    if git_executable is None:
-        return start
-    result = _run_git(git_executable, start, "rev-parse", "--show-toplevel")
-    if result.returncode != 0:
-        return start
-    return Path(result.stdout.strip())
+    """Return the enclosing checkout, or ``start`` in an exported source tree."""
+    return next((path for path in (start, *start.parents) if (path / ".git").exists()), start)
 
 
 def tracked_local_only_paths(root: Path) -> list[str]:
-    """Return git-tracked paths under the local-only trees (policy violations)."""
-    git_executable = _resolve_git_executable()
-    if git_executable is None:
+    """Return git-tracked paths under the local-only trees (policy violations).
+
+    An exported source tree tracks nothing.
+
+    Raises
+    ------
+    TrackingUnknownError
+        If ``root`` is a checkout and Git is missing or refuses the query.
+
+    """
+    if not (root / ".git").exists():
         return []
-    result = _run_git(git_executable, root, "ls-files", "--", *LOCAL_ONLY_TREES)
-    if result.returncode != 0:
-        return []
-    return [line for line in result.stdout.splitlines() if line]
+    git = shutil.which("git")
+    if git is None:
+        raise TrackingUnknownError("git was not found on PATH")
+    listed = subprocess.run(  # nosec B603
+        [git, "-C", str(root), "ls-files", "-z", "--", *LOCAL_ONLY_TREES],
+        capture_output=True,
+        check=False,
+        text=True,
+    )
+    if listed.returncode != 0:
+        raise TrackingUnknownError(listed.stderr.strip())
+    return [name for name in listed.stdout.split("\0") if name]
 
 
 def _iter_files(root: Path) -> Iterator[Path]:
@@ -181,13 +171,17 @@ def format_findings(findings: list[Finding]) -> str:
 
 
 def main(argv: list[str]) -> int:
-    """Run the policy guard; return 1 only when a blocking violation is found."""
+    """Run the policy guard; return 1 for a blocking violation, 2 when Git cannot answer."""
     parser = argparse.ArgumentParser(description="Canonical internal TODO policy guard")
     parser.add_argument("--root", default=None, help="worktree to check (default: current repo)")
     args = parser.parse_args(argv)
     start = Path(args.root).resolve() if args.root else Path.cwd()
     root = _repo_root(start)
-    findings = check_internal_todo_policy(root)
+    try:
+        findings = check_internal_todo_policy(root)
+    except TrackingUnknownError as error:
+        print(f"internal TODO policy: NOT CHECKED: {error}", file=sys.stderr)
+        return 2
     print(format_findings(findings))
     return 1 if any(finding.blocking for finding in findings) else 0
 

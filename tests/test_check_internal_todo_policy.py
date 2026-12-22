@@ -14,12 +14,14 @@ the working-tree scans are exercised against real state rather than mocks.
 from __future__ import annotations
 
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
 
 import pytest
+from _script_process import run_script
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _TOOLS_DIR = _REPO_ROOT / "tools"
@@ -173,42 +175,43 @@ def test_exported_source_tree_without_git_still_scans_filesystem(tmp_path: Path)
     assert main(["--root", str(tmp_path)]) == 1
 
 
-def test_repo_root_falls_back_when_git_executable_is_unavailable(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+def test_a_folder_of_a_checkout_is_judged_by_the_whole_checkout(tmp_path: Path) -> None:
+    """A run from a subfolder finds the violation at the root of the checkout."""
+    root = _make_clean_repo(tmp_path)
+    _write(root / "docs" / "internal" / "plán.md", "leaked\n")
+    subprocess.run(["git", "-C", str(root), "add", "-f", "docs/internal/plán.md"], check=True)
+    result = run_script(_TOOLS_DIR / "check_internal_todo_policy.py", cwd=root / "docs")
+
+    assert result.returncode == 1
+    assert "tracked-internal-path: docs/internal/plán.md" in result.stdout
+
+
+def test_a_checkout_without_git_is_reported_as_not_checked(tmp_path: Path) -> None:
+    """Without Git nobody knows what is tracked, so the guard must not pass."""
+    root = _make_clean_repo(tmp_path / "project")
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    result = run_script(
+        _TOOLS_DIR / "check_internal_todo_policy.py",
+        "--root",
+        root,
+        env={**os.environ, "PATH": str(empty)},
+    )
+
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "NOT CHECKED: git was not found on PATH" in result.stderr
+
+
+def test_a_damaged_checkout_is_reported_as_not_checked(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Repository-root discovery does not launch a partial git command."""
-    monkeypatch.setenv("PATH", "")
+    """An index Git refuses to read must not pass either."""
+    root = _make_clean_repo(tmp_path)
+    (root / ".git" / "index").write_bytes(b"damaged")
 
-    assert _guard._repo_root(tmp_path) == tmp_path
-
-
-def test_tracked_local_only_paths_falls_back_when_git_executable_is_unavailable(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """Tracked internal-path discovery treats unavailable git as no tracked paths."""
-    monkeypatch.setenv("PATH", "")
-
-    assert _guard.tracked_local_only_paths(tmp_path) == []
-
-
-def test_git_resolver_rejects_stale_path(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """A stale PATH lookup result is not admitted as a git executable."""
-    missing = tmp_path / "missing-git"
-    monkeypatch.setattr(_guard.shutil, "which", lambda _name: str(missing))
-
-    assert _guard._resolve_git_executable() is None
-
-
-def test_git_resolver_rejects_non_executable_file(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """A non-executable file is not admitted as a git executable."""
-    candidate = tmp_path / "git"
-    candidate.write_text("#!/bin/sh\n", encoding="utf-8")
-    candidate.chmod(0o644)
-    monkeypatch.setattr(_guard.shutil, "which", lambda _name: str(candidate))
-
-    assert _guard._resolve_git_executable() is None
+    assert main(["--root", str(root)]) == 2
+    assert "NOT CHECKED" in capsys.readouterr().err
 
 
 def test_format_findings_reports_clean_state() -> None:

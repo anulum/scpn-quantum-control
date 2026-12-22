@@ -172,21 +172,18 @@ def render_findings(findings: Sequence[BranchPolicyFinding]) -> str:
     return "\n".join(lines)
 
 
-def _resolve_git_executable() -> str:
-    """Return a trusted Git executable path."""
+def _git() -> str:
+    """Return the path of the git executable."""
     located = shutil.which("git")
     if located is None:
         raise RuntimeError("git executable was not found on PATH")
-    resolved = Path(located).resolve(strict=True)
-    if not resolved.is_file() or not os.access(resolved, os.X_OK):
-        raise RuntimeError(f"git executable is not executable: {resolved}")
-    return str(resolved)
+    return located
 
 
 def _repo_root() -> Path:
     """Return the current Git worktree root."""
     completed = subprocess.run(  # nosec B603
-        [_resolve_git_executable(), "rev-parse", "--show-toplevel"],
+        [_git(), "rev-parse", "--show-toplevel"],
         capture_output=True,
         check=True,
         text=True,
@@ -197,7 +194,7 @@ def _repo_root() -> Path:
 def _git_path(repo_root: Path, path: str) -> Path:
     """Return Git's resolved path for a repository-managed file."""
     completed = subprocess.run(  # nosec B603
-        [_resolve_git_executable(), "-C", str(repo_root), "rev-parse", "--git-path", path],
+        [_git(), "-C", str(repo_root), "rev-parse", "--git-path", path],
         capture_output=True,
         check=True,
         text=True,
@@ -211,7 +208,7 @@ def _git_path(repo_root: Path, path: str) -> Path:
 def _current_ref_oid(ref: str) -> str | None:
     """Return the currently stored object ID for ``ref`` when it exists."""
     completed = subprocess.run(  # nosec B603
-        [_resolve_git_executable(), "rev-parse", "--verify", "--quiet", ref],
+        [_git(), "rev-parse", "--verify", "--quiet", ref],
         capture_output=True,
         check=False,
         text=True,
@@ -235,15 +232,42 @@ def _is_packed_ref_prune(ref: str, old_oid: str) -> bool:
     storage check, not permission to delete main or a hook bypass token.
     """
     try:
-        packed = _git_path(Path.cwd(), "packed-refs")
-        lock = packed.with_name("packed-refs.lock")
-        if lock.exists():
-            return False
-        records = packed.read_text(encoding="ascii").splitlines()
-        matches = [line.split() for line in records if line.split()[-1:] == [ref]]
-        return matches == [[old_oid, ref]] and not lock.exists()
+        return packed_copy_is_settled(_git_path(Path.cwd(), "packed-refs"), ref, old_oid)
     except (OSError, UnicodeError, subprocess.CalledProcessError, RuntimeError):
         return False
+
+
+def packed_copy_is_settled(packed: Path, ref: str, oid: str) -> bool:
+    """Return whether an unlocked packed-refs file holds ``ref`` once, at ``oid``.
+
+    Parameters
+    ----------
+    packed
+        The packed-refs file of the repository.
+    ref
+        Full reference name.
+    oid
+        Object ID the packed copy must have.
+
+    Returns
+    -------
+    bool
+        False while the lock exists, also when it appears during the reading.
+
+    Raises
+    ------
+    OSError
+        If the file cannot be read.
+    UnicodeError
+        If the file is not ASCII.
+
+    """
+    lock = packed.with_name("packed-refs.lock")
+    if lock.exists():
+        return False
+    records = [line.split() for line in packed.read_text(encoding="ascii").splitlines()]
+    matches = [record for record in records if record[-1:] == [ref]]
+    return matches == [[oid, ref]] and not lock.exists()
 
 
 def install_reference_transaction_hook(repo_root: Path) -> Path:
