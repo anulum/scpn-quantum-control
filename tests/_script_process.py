@@ -30,9 +30,10 @@ def _run(
     cwd: Path = REPOSITORY,
     env: Mapping[str, str] | None = None,
     program: str | None = None,
+    python: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, *command],
+        [str(python or sys.executable), *command],
         cwd=cwd,
         env=env,
         input=program,
@@ -49,6 +50,7 @@ def run_script(
     timeout: float = 300.0,
     cwd: Path = REPOSITORY,
     env: Mapping[str, str] | None = None,
+    python: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run ``script`` with ``arguments`` and wait for it.
 
@@ -64,6 +66,8 @@ def run_script(
         Folder the process starts in; the repository root unless given.
     env : mapping of str to str, optional
         The complete environment of the process; this process's own unless given.
+    python : pathlib.Path, optional
+        The interpreter that runs the script; the one of the tests unless given.
 
     Returns
     -------
@@ -71,7 +75,7 @@ def run_script(
         The exit status and both decoded output streams.
 
     """
-    return _run([str(script), *map(str, arguments)], timeout, cwd, env)
+    return _run([str(script), *map(str, arguments)], timeout, cwd, env, python=python)
 
 
 def run_module(

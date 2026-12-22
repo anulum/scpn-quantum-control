@@ -404,4 +404,4 @@ sources:
 - Pulser neutral-atom hardware specifications:
   <https://pulser.readthedocs.io/en/stable/hardware.html>
 - D-Wave Leap:
-  <https://www.dwavequantum.com/quantum-cloud-services/>
+  <https://www.dwavequantum.com/products/cloud-platform>

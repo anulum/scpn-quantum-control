@@ -84,14 +84,14 @@
     {
       "path": "data/differentiable_phase_qnode/differentiable_dependency_environment_map_20260627.json",
       "role": "Differentiable dependency and environment evidence map artefact",
-      "sha256": "1fe42bdea8c79d98af3519bf84db9ae2c02bdf91b792ceda2fc1a2dc4f98e0f3",
-      "size_bytes": 20467
+      "sha256": "309ae06b30a1747aec913178bf7af0595662c2cec58d0126ab28b03a6d470130",
+      "size_bytes": 20474
     },
     {
       "path": "data/differentiable_phase_qnode/differentiable_dependency_environment_map_20260627.md",
       "role": "Differentiable dependency and environment evidence map reviewer summary",
-      "sha256": "d25690e8647a07ac0f668e13a6843b78cb97b19e8dfe6d676117da3779016d4c",
-      "size_bytes": 4746
+      "sha256": "1dd05a86f40f53939286c75915a3fea0228a693b21b3b5d6d4b45a1e4facefba",
+      "size_bytes": 4753
     },
     {
       "path": "data/differentiable_phase_qnode/differentiable_isolated_benchmark_plan_20260627.json",

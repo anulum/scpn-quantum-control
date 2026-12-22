@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -824,19 +825,21 @@ def _is_contained_repo_path(repo_root: Path, path: str) -> bool:
 
 
 def _version_pin_is_cited(version_pin: str, source_text: str) -> bool:
-    """Return whether cited sources contain one declared version or constraint."""
+    """Return whether a cited source gives this version to this very package.
+
+    A pin is cited when a source contains it literally, or when it names the package and,
+    directly after it, the version, as ``name = "rand"`` and ``version = "0.10.5"`` do in a
+    Cargo lock. A version that belongs to another package of the same source does not count.
+    """
     if version_pin in source_text:
         return True
-    if "==" not in version_pin:
+    package, _, version = version_pin.partition("==")
+    if not version:
         return False
-    package, version = version_pin.split("==", maxsplit=1)
-    lowered_source = source_text.lower().replace("-", " ").replace("_", " ")
-    package_tokens = package.lower().replace("-", " ").replace("_", " ").split()
-    return (
-        bool(version)
-        and version in source_text
-        and all(token in lowered_source for token in package_tokens)
-    )
+    name = "[-_ ]".join(re.escape(part) for part in re.split(r"[-_ ]", package))
+    between = r"\W{1,6}(?:[\w ]{0,24}\bversion\W{1,6})?"
+    cited = rf"(?<![\w-]){name}{between}{re.escape(version)}(?![\w.+-]*\d)"
+    return re.search(cited, source_text, re.IGNORECASE) is not None
 
 
 def _markdown_cell(value: str) -> str:

@@ -32,26 +32,38 @@ def test_minimal_install_uses_locked_dependencies_and_hashed_local_wheels() -> N
     assert "pip install pytest hypothesis" not in block
 
 
-def test_dependency_update_actions_use_the_reviewed_release_commits() -> None:
-    """Keep all Dependabot-proposed action upgrades synchronized on exact SHAs."""
-    codeql = _workflow(".github/workflows/codeql.yml")
-    scorecard = _workflow(".github/workflows/scorecard.yml")
-    pnpm_workflows = "\n".join(
-        _workflow(path)
-        for path in (
-            ".github/workflows/ci-studio.yml",
-            ".github/workflows/docs-strict.yml",
-            ".github/workflows/studio-remote-release.yml",
-        )
-    )
-    stale = _workflow(".github/workflows/stale.yml")
+def test_every_action_is_pinned_to_one_commit_with_its_release_named() -> None:
+    """Keep each action at one exact commit in all workflows, beside the release it belongs to.
 
-    codeql_sha = "915412ff23e8b7659517e607487dbeae018f2934"
-    pnpm_sha = "73e46992e05b19abd31f2f3c20e0e7370d762115"
-    assert codeql.count(codeql_sha) == 2
-    assert scorecard.count(codeql_sha) == 1
-    assert pnpm_workflows.count(pnpm_sha) == 3
-    assert "actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93" in stale
+    The commit itself is not repeated here: a second copy of the pin would refuse every update
+    and prove nothing about the first.
+    """
+    used = re.compile(r"^\s*(?:- )?uses:\s*(?P<action>[^\s@]+)(?:@(?P<pin>.*))?$")
+    pinned = re.compile(r"(?P<commit>[0-9a-f]{40}) +# v\d+(?:\.\d+)+")
+    commits: dict[str, set[str]] = {}
+    for path in sorted(Path(".github").rglob("*.yml")):
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            found = used.match(line)
+            if found is None or found["action"].startswith("./"):
+                continue
+            pin = pinned.fullmatch(found["pin"] or "")
+            assert pin is not None, f"{path}:{number}: {line.strip()}"
+            family = "/".join(found["action"].split("/")[:2])
+            commits.setdefault(family, set()).add(pin["commit"])
+
+    assert {"actions/checkout", "github/codeql-action", "pnpm/action-setup"} <= commits.keys()
+    assert {family: pins for family, pins in commits.items() if len(pins) > 1} == {}
+
+
+def test_each_directory_gets_one_update_proposal_at_a_time() -> None:
+    """Updates of one directory arrive together, so one branch and one CI run decide them."""
+    updates = yaml.safe_load(_workflow(".github/dependabot.yml"))["updates"]
+    proposing = [entry for entry in updates if entry.get("open-pull-requests-limit") != 0]
+
+    assert proposing
+    for entry in proposing:
+        groups = entry["groups"]
+        assert [group["patterns"] for group in groups.values()] == [["*"]], entry["directory"]
 
 
 def test_ci_lock_inputs_cover_the_new_security_and_typing_surfaces() -> None:

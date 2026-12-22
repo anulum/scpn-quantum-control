@@ -4,8 +4,8 @@ This static catalog makes every ordinary Python module and every public
 module-level class or function discoverable without importing optional
 provider, accelerator, or scientific dependencies.
 
-- **904 modules** across **42 package families**
-- **4883 documented public module-level symbols**
+- **905 modules** across **42 package families**
+- **4887 documented public module-level symbols**
 - **883 root-package exports** governed by the stable API surface
 
 The catalog is an inventory, not a stability or product claim. Start with
@@ -6403,6 +6403,16 @@ Single resilient entry point to the optional :mod:`oscillatools` Rust engine.
 
 **Functions:** `optional_rust_engine()`
 
+### `scpn_quantum_control._source_checkout`
+
+Read facts of the Git checkout that holds a source file, for provenance records.
+
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/_source_checkout.py) · Public symbols: **3**
+
+**Classes:** `SourceCheckout`
+
+**Functions:** `find_source_checkout()`, `source_commit()`
+
 ### `scpn_quantum_control.active_sensing_product`
 
 Policy-bounded active sensing over existing analytic-design surfaces.
@@ -6855,11 +6865,11 @@ Empirical-Fisher matrix-free solves for residual-map derivatives.
 
 Reproducible CPU-only overlay profile for optional AD frameworks.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/differentiable_framework_overlay.py) · Public symbols: **10**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/differentiable_framework_overlay.py) · Public symbols: **11**
 
 **Classes:** `FrameworkOverlayManifest`, `FrameworkOverlayVerification`
 
-**Functions:** `default_framework_overlay_path()`, `build_framework_overlay_manifest()`, `base_environment_constraints()`, `install_framework_overlay()`, `verify_framework_overlay_manifest()`, `verify_framework_overlay_path()`, `framework_overlay_pythonpath()`, `main()`
+**Functions:** `default_framework_overlay_path()`, `build_framework_overlay_manifest()`, `framework_overlay_constraints()`, `base_environment_constraints()`, `install_framework_overlay()`, `verify_framework_overlay_manifest()`, `verify_framework_overlay_path()`, `framework_overlay_pythonpath()`, `main()`
 
 ### `scpn_quantum_control.differentiable_gradient_descent`
 

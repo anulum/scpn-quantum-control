@@ -21,13 +21,22 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .differentiable_torch_compile_specialisation import DYNAMIC_COMPILE_QUALIFIED_TORCH
+
 CPU_FRAMEWORK_WHEELS: tuple[str, ...] = (
     "jax[cpu]",
     "torch",
     "tensorflow-cpu",
     "pennylane",
 )
-CPU_FRAMEWORK_PACKAGE_ROOTS: tuple[str, ...] = ("jax", "torch", "tensorflow", "pennylane")
+_FRAMEWORK_DISTRIBUTIONS: dict[str, tuple[str, ...]] = {
+    "jax": ("jax",),
+    "torch": ("torch",),
+    "tensorflow": ("tensorflow", "tensorflow-cpu"),
+    "pennylane": ("pennylane",),
+}
+"""Import package of each framework and the distributions that provide it."""
+CPU_FRAMEWORK_PACKAGE_ROOTS: tuple[str, ...] = tuple(_FRAMEWORK_DISTRIBUTIONS)
 PYTORCH_CPU_INDEX_URL = "https://download.pytorch.org/whl/cpu"
 FRAMEWORK_OVERLAY_SCHEMA = "scpn_qc_framework_overlay_manifest_v2"
 FRAMEWORK_OVERLAY_ARTIFACT_ID = "diff-qnode-framework-overlay-profile-v1"
@@ -207,6 +216,31 @@ def build_framework_overlay_manifest(
     )
 
 
+def framework_overlay_constraints(overlay_path: Path) -> tuple[str, ...]:
+    """Return the version constraints of an overlay installation.
+
+    They are the pins of the base environment and, unless it has PyTorch itself, the
+    newest PyTorch release the dynamic compile audits were qualified on. A newer release
+    would install, but the audits refuse it.
+
+    Parameters
+    ----------
+    overlay_path
+        Overlay target; distributions installed there are not base packages.
+
+    Returns
+    -------
+    tuple[str, ...]
+        Requirement lines for pip.
+
+    """
+    pins = base_environment_constraints(overlay_path)
+    if any(pin.lower().startswith("torch==") for pin in pins):
+        return pins
+    major, minor = max(DYNAMIC_COMPILE_QUALIFIED_TORCH)
+    return (*pins, f"torch=={major}.{minor}.*")
+
+
 def _validated_overlay_install_path(overlay_path: Path) -> Path:
     raw = str(overlay_path)
     if "\x00" in raw:
@@ -250,7 +284,7 @@ def base_environment_constraints(overlay_path: Path) -> tuple[str, ...]:
         location = Path(str(dist.locate_file(""))).resolve()
         if location == target or target in location.parents:
             continue
-        pins.setdefault(re.sub(r"[-_.]+", "-", name).lower(), f"{name}=={dist.version}")
+        pins.setdefault(_canonical_distribution(name), f"{name}=={dist.version}")
     return tuple(sorted(pins.values(), key=str.lower))
 
 
@@ -288,8 +322,9 @@ def _installed_torch_requirements(overlay_path: Path) -> tuple[str, ...]:
 def install_framework_overlay(overlay_path: Path) -> FrameworkOverlayManifest:
     """Install the CPU-only optional-framework overlay and return its manifest.
 
-    The base environment's installed versions are written next to the overlay
-    and passed to pip as constraints, so the overlay never replaces them.
+    The base environment's installed versions and the newest qualified PyTorch
+    release are written next to the overlay and passed to pip as constraints, so
+    the overlay never replaces the base and never brings a release the audits refuse.
     Torch comes from the PyTorch CPU index without its dependencies, because
     that index mirrors only some releases of them (filelock stops at 4.2.4,
     below the patched base pin); its declared dependencies are then installed
@@ -299,7 +334,7 @@ def install_framework_overlay(overlay_path: Path) -> FrameworkOverlayManifest:
     target.mkdir(parents=True, exist_ok=True)
     constraints = target / BASE_ENVIRONMENT_CONSTRAINTS_NAME
     constraints.write_text(
-        "".join(f"{line}\n" for line in base_environment_constraints(target)), encoding="utf-8"
+        "".join(f"{line}\n" for line in framework_overlay_constraints(target)), encoding="utf-8"
     )
     pinned = ("--target", str(target), "--upgrade", "--constraint", str(constraints))
     base_command = (
@@ -381,21 +416,28 @@ def verify_framework_overlay_path(
 
 
 def _discover_overlay_versions(overlay_path: Path) -> dict[str, str]:
-    """Return installed package versions discoverable from overlay dist-info."""
-    versions: dict[str, str] = {}
-    for package in CPU_FRAMEWORK_PACKAGE_ROOTS:
-        for dist_info in overlay_path.glob(f"{package.replace('_', '-')}*.dist-info"):
-            metadata = dist_info / "METADATA"
-            if metadata.exists():
-                versions[package] = _metadata_version(metadata)
-                break
-        if package not in versions:
-            for dist_info in overlay_path.glob(f"{package}*.dist-info"):
-                metadata = dist_info / "METADATA"
-                if metadata.exists():
-                    versions[package] = _metadata_version(metadata)
-                    break
-    return versions
+    """Return installed package versions discoverable from overlay dist-info.
+
+    A distribution counts by its whole name. A prefix would take the version of
+    ``pennylane-lightning`` for ``pennylane`` whenever its folder is listed first.
+    """
+    installed: dict[str, str] = {}
+    for dist_info in sorted(overlay_path.glob("*.dist-info")):
+        metadata = dist_info / "METADATA"
+        if metadata.exists():
+            name = dist_info.name.removesuffix(".dist-info").rpartition("-")[0]
+            installed[_canonical_distribution(name)] = _metadata_version(metadata)
+    return {
+        package: installed[distribution]
+        for package, distributions in _FRAMEWORK_DISTRIBUTIONS.items()
+        for distribution in distributions
+        if distribution in installed
+    }
+
+
+def _canonical_distribution(name: str) -> str:
+    """Return a distribution name in its normalised spelling."""
+    return re.sub(r"[-_.]+", "-", name).lower()
 
 
 def _metadata_version(metadata_path: Path) -> str:
@@ -498,6 +540,7 @@ __all__ = [
     "base_environment_constraints",
     "build_framework_overlay_manifest",
     "default_framework_overlay_path",
+    "framework_overlay_constraints",
     "framework_overlay_pythonpath",
     "install_framework_overlay",
     "main",

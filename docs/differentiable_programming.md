@@ -773,7 +773,10 @@ PYTHONPATH=src:. python scripts/install_differentiable_framework_overlay.py \
 
 The generated manifest prints the exact `PYTHONPATH` for parity runs, records
 package versions when verification succeeds, and lists only CPU wheels:
-`jax[cpu]`, `torch`, `tensorflow-cpu`, and `pennylane`. The installer rejects
+`jax[cpu]`, `torch`, `tensorflow-cpu`, and `pennylane`. Unless the base
+environment already has PyTorch, the installer takes the newest release in
+`DYNAMIC_COMPILE_QUALIFIED_TORCH`, because the dynamic compile audits refuse
+any other. The installer rejects
 relative overlay targets, filesystem-root targets, and existing non-directory
 targets before invoking `pip`; use an absolute directory path on the working
 ext4 disk for reproducible framework-overlay evidence.

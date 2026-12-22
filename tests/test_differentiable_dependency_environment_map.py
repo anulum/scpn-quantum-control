@@ -654,6 +654,34 @@ def test_dependency_environment_validation_rejects_stale_evidence_inventory() ->
     )
 
 
+@pytest.mark.parametrize(
+    ("version_pin", "cited"),
+    [
+        ("rand==0.10.5", True),
+        ("num_complex==0.4.6", True),
+        ("rand==0.10.4", False),
+        ("rand==0.10", False),
+        ("rand==1.0.230", False),
+        ("serde==1.0.157", False),
+        ("complex==0.4.6", False),
+    ],
+)
+def test_a_crate_version_counts_only_beside_its_own_crate(version_pin: str, cited: bool) -> None:
+    """The Cargo lock holds 1.0.230 for ``serde``, which says nothing about ``rand``."""
+    environment_map = run_differentiable_dependency_environment_map()
+    records = tuple(
+        replace(record, version_pins=(version_pin,))
+        if record.evidence_id == "rust_crates"
+        else record
+        for record in environment_map.evidence_records
+    )
+    validation = validate_differentiable_dependency_environment_map(
+        replace(environment_map, evidence_records=records)
+    )
+    expected = () if cited else (f"rust_crates: uncited version pin: {version_pin}",)
+    assert validation.errors == expected
+
+
 def test_dependency_environment_validation_rejects_unsafe_evidence_record_paths() -> None:
     """Toolchain and route sources must be regular repository-contained files."""
     environment_lock = build_external_validation_environment_lock()

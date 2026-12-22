@@ -178,11 +178,15 @@ def _tanh_derivative_interval_maxima(
 
     def abs_second(argument: NDArray[np.float64]) -> NDArray[np.float64]:
         tangent = np.tanh(argument)
-        return np.abs(2.0 * tangent * (1.0 - tangent**2))
+        magnitude: NDArray[np.float64] = np.abs(2.0 * tangent * (1.0 - tangent**2))
+        return magnitude
 
     def abs_third(argument: NDArray[np.float64]) -> NDArray[np.float64]:
         tangent = np.tanh(argument)
-        return np.abs(-2.0 * (1.0 - tangent**2) * (1.0 - 3.0 * tangent**2))
+        magnitude: NDArray[np.float64] = np.abs(
+            -2.0 * (1.0 - tangent**2) * (1.0 - 3.0 * tangent**2)
+        )
+        return magnitude
 
     nearest_zero = np.minimum(np.maximum(0.0, lower), upper)
     first = 1.0 - np.tanh(nearest_zero) ** 2

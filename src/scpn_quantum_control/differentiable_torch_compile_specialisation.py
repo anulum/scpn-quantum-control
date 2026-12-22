@@ -23,6 +23,9 @@ from collections.abc import Collection
 from contextlib import AbstractContextManager, nullcontext
 from typing import Any, cast
 
+DYNAMIC_COMPILE_QUALIFIED_TORCH: frozenset[tuple[int, int]] = frozenset({(2, 13), (2, 15)})
+"""PyTorch minor releases on which the dynamic Phase-QNode compile audits were qualified."""
+
 
 def torch_minor_release(torch_module: Any) -> tuple[int, int] | None:
     """Return the ``(major, minor)`` release of a PyTorch module, if readable.
@@ -95,4 +98,8 @@ def torch_static_integer_specialisation(
     return cast(AbstractContextManager[object], config.patch(specialize_int=True))
 
 
-__all__ = ["torch_minor_release", "torch_static_integer_specialisation"]
+__all__ = [
+    "DYNAMIC_COMPILE_QUALIFIED_TORCH",
+    "torch_minor_release",
+    "torch_static_integer_specialisation",
+]

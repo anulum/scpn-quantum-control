@@ -6,12 +6,18 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — Dependabot
 version: 2
+# Every directory gets one proposal at a time. Actions of one family (CodeQL) only work at the
+# same release, and each separate proposal would leave a branch and a full CI run behind.
 updates:
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: weekly
       day: monday
+    groups:
+      actions:
+        patterns:
+          - "*"
   - package-ecosystem: pip
     directory: "/"
     schedule:
@@ -29,16 +35,28 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    groups:
+      python:
+        patterns:
+          - "*"
   - package-ecosystem: cargo
     directory: "/scpn_quantum_engine"
     schedule:
       interval: weekly
       day: monday
+    groups:
+      rust:
+        patterns:
+          - "*"
   - package-ecosystem: cargo
     directory: "/scpn_quantum_engine/fuzz"
     schedule:
       interval: weekly
       day: monday
+    groups:
+      rust:
+        patterns:
+          - "*"
     # The fuzz crate passes ndarray values into the engine, so its exact
     # ndarray pin must equal the engine's ndarray version; it moves together
     # with the engine, never as a separate fuzz-only proposal.
@@ -49,13 +67,25 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    groups:
+      rust:
+        patterns:
+          - "*"
   - package-ecosystem: cargo
     directory: "/scpn_quantum_engine/studio_program_ad_wasm"
     schedule:
       interval: weekly
       day: monday
+    groups:
+      rust:
+        patterns:
+          - "*"
   - package-ecosystem: cargo
     directory: "/scpn_quantum_engine/studio_wasm_kernel"
     schedule:
       interval: weekly
       day: monday
+    groups:
+      rust:
+        patterns:
+          - "*"

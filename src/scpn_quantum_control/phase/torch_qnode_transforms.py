@@ -31,6 +31,7 @@ from ..differentiable_tensor_materialization import (
 from ..differentiable_tensor_materialization import (
     materialize_torch_host_values as _materialize_torch_host_values,
 )
+from ..differentiable_torch_compile_specialisation import DYNAMIC_COMPILE_QUALIFIED_TORCH
 from ..differentiable_torch_compile_specialisation import (
     torch_static_integer_specialisation as _torch_static_integer_specialisation,
 )
@@ -288,10 +289,6 @@ def _torch_phase_qnode_scalar_value(
     return value
 
 
-_DYNAMIC_AUDIT_QUALIFIED_TORCH: frozenset[tuple[int, int]] = frozenset({(2, 13), (2, 15)})
-"""PyTorch minor releases whose scoped integer specialisation was qualified."""
-
-
 def _torch_static_circuit_integers(
     torch_module: Any, dynamic: bool
 ) -> AbstractContextManager[object]:
@@ -318,7 +315,7 @@ def _torch_static_circuit_integers(
         torch_module,
         dynamic,
         purpose="dynamic Phase-QNode compile audit",
-        qualified_releases=_DYNAMIC_AUDIT_QUALIFIED_TORCH,
+        qualified_releases=DYNAMIC_COMPILE_QUALIFIED_TORCH,
     )
 
 

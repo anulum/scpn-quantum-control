@@ -7,8 +7,8 @@
 |---|---:|
 | Package version | 1.4.1 |
 | Public API exports | 883 |
-| Python source modules | 904 |
-| Public Python classes | 1723 |
+| Python source modules | 905 |
+| Public Python classes | 1724 |
 | Domain package families | 41 |
 | API documentation pages | 14 |
 | Rust PyO3 function bindings | 177 |
@@ -16,7 +16,7 @@
 | Notebook files | 109 |
 | Example files | 43 |
 | Optional extras | 43 |
-| Python test files | 1685 |
+| Python test files | 1690 |
 | Public documentation pages | 385 |
 | GitHub Actions workflows | 45 |
 

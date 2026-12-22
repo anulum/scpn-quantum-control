@@ -112,7 +112,7 @@
         "python==3.12",
         "python==3.13",
         "python==3.15",
-        "enzyme-runner-python==3.9"
+        "Python 3.9 Enzyme/JAX runner"
       ],
       "evidence_paths": [
         "pyproject.toml",
@@ -148,7 +148,7 @@
         "numpy==0.30.0",
         "nalgebra==0.35.0",
         "num-complex==0.4.6",
-        "rand==0.10.4",
+        "rand==0.10.5",
         "rayon==1.11.0",
         "reqwest==0.13.5",
         "scpn-quantum-program-ad-replay==0.1.0",
@@ -159,7 +159,7 @@
         "scpn_quantum_engine/Cargo.lock"
       ],
       "evidence_sha256": [
-        "9a11ecaaf5ce056d6b89b18c1e76ea0061919f09a291dbcf7994f30ad4775574"
+        "6cc5c8799cf3c971a8d73a7704762a48aa22d5f9b70c5aac2f5e2f2698a62864"
       ],
       "evidence_status": "locked",
       "blockers": [],
@@ -297,7 +297,7 @@
         "enzyme-ad==0.0.6",
         "Enzyme LLVM plugin 0.0.79",
         "LLVM==18.1.3",
-        "MLIR==18.1.3"
+        "mlir-opt==18.1.3"
       ],
       "evidence_paths": [
         "data/differentiable_phase_qnode/local_benchmark_20260616T0955Z/enzyme_py39_freeze.txt",

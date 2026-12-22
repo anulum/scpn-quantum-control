@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from scpn_quantum_control.differentiable_dependency_environment_map import (
     render_differentiable_dependency_environment_map_markdown,
     run_differentiable_dependency_environment_map,
+    validate_differentiable_dependency_environment_map,
 )
 from scpn_quantum_control.differentiable_external_validation import (
     DEFAULT_EXTERNAL_VALIDATION_ARTIFACT_BUNDLE_PATH,
@@ -84,9 +85,9 @@ def refresh_manifests() -> None:
 
 
 def audit_dependency_map() -> tuple[str, ...]:
-    """Return drift findings of the committed dependency map against the live map."""
+    """Return what the live dependency map lacks and where the committed map differs from it."""
     environment_map = run_differentiable_dependency_environment_map()
-    findings: list[str] = []
+    findings = list(validate_differentiable_dependency_environment_map(environment_map).errors)
     if json.loads(MAP_PATH.read_text(encoding="utf-8")) != environment_map.to_dict():
         findings.append(f"committed JSON differs from the live map: {MAP_PATH.name}")
     if MAP_MARKDOWN_PATH.read_text(

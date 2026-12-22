@@ -27,6 +27,16 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 - Fixed: benchmark records of an interactive session name `python` as their command. Before, the command was empty and
   the validation of the timing rows refused it.
 - Changed: `dependency_versions` of the decisive-run harness accepts the distribution names to look up.
+- Fixed: the framework overlay installs the newest PyTorch release on which the dynamic compile audits were qualified,
+  now 2.15. Before, it took the newest release on the index, and the audits refused PyTorch 2.16.
+- Fixed: the overlay manifest records the version of each framework from its own distribution. Before, a companion such
+  as `pennylane-lightning` or `jaxlib` could give its version instead, depending on the order of the folder.
+- Fixed: the dependency map accepts a recorded version only when its source gives it to the same package. Before, the
+  version of any other package in the file was enough. The manifest gate runs this check too and refuses a stale pin.
+- Dependencies: CodeQL action 4.39.7, `upload-pages-artifact` 5.0.1, `create-issue-from-file` 6.1.0, `upload-artifact`
+  7.0.2 in every workflow, `rand` 0.10.5 in the native engine, and `pymdown-extensions` 14 allowed in `oscillatools`.
+- CI: Dependabot proposes one change per directory at a time, and a test requires one pinned commit per action in all
+  workflows, with its release named beside it.
 - Tests: 54 test files run repository scripts and modules in processes of their own instead of executing them inside
   the test process, 38 of them with a replaced `sys.argv`. CONTRIBUTING asks for real inputs in place of stand-ins.
 - Coverage: the focused lanes that start such processes record them through `tools/child_process.coveragerc`. Their

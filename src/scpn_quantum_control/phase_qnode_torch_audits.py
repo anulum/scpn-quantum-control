@@ -36,7 +36,10 @@ from .differentiable_tensor_materialization import (
     TensorMaterializationPrimitives,
     materialize_torch_host_values,
 )
-from .differentiable_torch_compile_specialisation import torch_static_integer_specialisation
+from .differentiable_torch_compile_specialisation import (
+    DYNAMIC_COMPILE_QUALIFIED_TORCH,
+    torch_static_integer_specialisation,
+)
 from .phase.qnode_circuit import (
     DenseHermitianObservable,
     PhaseQNodeCircuit,
@@ -63,9 +66,6 @@ from .phase_qnode_native_statevector import torch_statevector_value_and_state
 FloatArray: TypeAlias = NDArray[np.float64]
 Resolver: TypeAlias = Callable[[], Callable[..., Any]]
 """Zero-argument callable returning the operation to call at that moment."""
-
-DYNAMIC_COMPILE_QUALIFIED_TORCH: frozenset[tuple[int, int]] = frozenset({(2, 13), (2, 15)})
-"""PyTorch minor releases on which the dynamic compile audit was qualified."""
 
 
 @dataclass(frozen=True)
