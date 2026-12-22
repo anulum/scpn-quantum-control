@@ -33,6 +33,14 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 - Fixed: the local job service handles a stop signal from the moment it prints its address. Before, a signal sent right
   after that line ended it without closing its journal. Ctrl+C now lets it finish the answer it is sending, as SIGTERM
   did; before, it could cut the answer off and print a traceback.
+- Fixed: the local job service keeps working after its journal could not be written, for example while another process
+  held it. Before, its queue stopped until a client asked, and an attempt whose worker had just ended stayed `running`.
+- Fixed: the local job service ends an attempt as `failed`, with the system's reason, when its worker cannot be
+  started. Before, the same attempt was tried again without end and blocked the queue. It also stops a worker whose
+  start it cannot record; before, that worker ran on unseen.
+- Fixed: the local job service answers an event cursor or a body length that is no decimal number in the journal's range
+  with `invalid_request`. Before, `²` or a very long number gave `unexpected_error`, and an empty cursor replayed the
+  whole history.
 - Fixed: the probes of the error-mitigation and open-system products refuse expectation values, rates and times that are
   not finite before they start a child process. Before, the child failed on them and the message held its whole
   traceback.

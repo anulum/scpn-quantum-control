@@ -938,6 +938,14 @@ What the service guarantees:
 - **Transactional journal.** Attempts and events live in one SQLite file under
   `--root`; an attempt's terminal state and its event are written together, and
   neither changes afterwards.
+- **No lost end.** While another process holds the journal or its disk is full,
+  the service says so once on its error output and keeps how each stopped
+  worker ended. It records that as soon as the journal can be written again. A
+  worker whose start cannot be recorded is stopped, and its attempt stays
+  queued.
+- **A failed start ends one attempt only.** When the system refuses to start a
+  worker, that attempt ends as *failed* with the system's reason and the queue
+  goes on.
 
 The bounds (workers, queue, time, memory, threads, request, record and journal
 size) are explicit `LocalJobPolicy` values. The service is not exposed to other

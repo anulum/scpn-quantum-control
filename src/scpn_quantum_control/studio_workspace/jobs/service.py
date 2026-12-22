@@ -45,6 +45,7 @@ import os
 import re
 import secrets
 import signal
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -74,6 +75,9 @@ UNEXPECTED_ERROR: Final[str] = "the local job service could not complete the req
 """Fixed text returned for any unexpected server error."""
 
 _IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
+# Below 2**63, the largest integer that the journal can compare. ``str.isdigit`` also accepts
+# digits that ``int`` refuses.
+_COUNT = re.compile(r"[0-9]{1,18}")
 _WORKER_MODULE: Final[str] = "scpn_quantum_control.studio_workspace.jobs.worker"
 
 
@@ -255,6 +259,14 @@ def _executive_request(request: Mapping[str, Any]) -> ExecutiveRequest:
     )
 
 
+@dataclass
+class _Worker:
+    """A started worker and, once the service has stopped it, how its attempt ends."""
+
+    process: subprocess.Popen[bytes]
+    stopped: tuple[AttemptState, str] | None = None
+
+
 def _process_start(pid: int) -> str:
     """Return the kernel start time of a running process, or ``""`` when it has ended.
 
@@ -348,7 +360,7 @@ class LocalJobService:
         self.journal = JobJournal(root / "journal.sqlite3")
         self.owner = f"{os.getpid()}:{uuid.uuid4().hex}"
         self._lock = threading.RLock()
-        self._workers: dict[str, subprocess.Popen[bytes]] = {}
+        self._workers: dict[str, _Worker] = {}
         self._registry = build_local_registry()
         self.reconcile()
 
@@ -522,8 +534,7 @@ class LocalJobService:
         with self._lock:
             attempt = self._attempt(attempt_id)
             if not attempt.terminal:
-                worker = self._workers.pop(attempt.attempt_id, None)
-                if worker is None:
+                if attempt.attempt_id not in self._workers:
                     self.journal.finish(
                         attempt.attempt_id,
                         "cancelled",
@@ -531,22 +542,29 @@ class LocalJobService:
                         reason="cancelled by request",
                     )
                 else:
-                    self._terminate(worker)
-                    self._end_stopped(attempt.attempt_id, "cancelled", "cancelled by request")
+                    self._stop(attempt.attempt_id, "cancelled", "cancelled by request")
+                    self._record_end(attempt.attempt_id)
             return attempt_view(self.journal.attempt(attempt.attempt_id))
 
     # -- workers ----------------------------------------------------------
 
-    def _terminate(self, worker: subprocess.Popen[bytes]) -> None:
+    def _terminate(self, process: subprocess.Popen[bytes]) -> None:
         """Stop a worker's process group and reap the worker."""
-        _signal_group(worker.pid, signal.SIGTERM)
+        _signal_group(process.pid, signal.SIGTERM)
         try:
-            worker.wait(timeout=self.policy.cancel_grace_seconds)
+            process.wait(timeout=self.policy.cancel_grace_seconds)
         except subprocess.TimeoutExpired:
-            _signal_group(worker.pid, signal.SIGKILL)
-            worker.wait()
+            _signal_group(process.pid, signal.SIGKILL)
+            process.wait()
         # Any other member of the group is stopped too.
-        _signal_group(worker.pid, signal.SIGKILL)
+        _signal_group(process.pid, signal.SIGKILL)
+
+    def _stop(self, attempt_id: str, state: AttemptState, reason: str) -> None:
+        """Stop a worker that is not known to have ended and keep how its attempt ends."""
+        worker = self._workers[attempt_id]
+        if worker.process.returncode is None:
+            worker.stopped = (state, reason)
+            self._terminate(worker.process)
 
     def _cpu_seconds(self) -> int:
         """CPU-time limit of a worker: every core busy for the whole wall-clock limit.
@@ -557,14 +575,15 @@ class LocalJobService:
         """
         return int(self.policy.worker_seconds * (os.cpu_count() or 1)) + 1
 
-    def _start(self, attempt: Attempt) -> None:
-        """Start the worker of a queued attempt and record its process."""
+    def _spawn(self, attempt: Attempt) -> subprocess.Popen[bytes]:
+        """Start the worker process of a queued attempt in the attempt's own folder."""
         directory = self._attempts_dir / attempt.attempt_id
         directory.mkdir(exist_ok=True)
+        # A worker that was stopped because the journal could not name it may have left one.
+        (directory / RECORD_FILE).unlink(missing_ok=True)
         (directory / REQUEST_FILE).write_text(json.dumps(dict(attempt.request)), encoding="utf-8")
-        log = (directory / "worker.log").open("wb")
-        try:
-            worker = subprocess.Popen(
+        with (directory / "worker.log").open("wb") as log:
+            return subprocess.Popen(
                 [
                     sys.executable,
                     "-m",
@@ -581,18 +600,34 @@ class LocalJobService:
                 stderr=subprocess.STDOUT,
                 start_new_session=True,
             )
-        finally:
-            log.close()
+
+    def _start(self, attempt: Attempt) -> None:
+        """Start a queued attempt and record its process, or record why it cannot start."""
+        try:
+            process = self._spawn(attempt)
+        except OSError as exc:
+            self.journal.finish(
+                attempt.attempt_id,
+                "failed",
+                at=self._clock(),
+                reason=f"the worker could not be started: {exc.strerror}",
+            )
+            return
         now = self._clock()
-        self._workers[attempt.attempt_id] = worker
-        self.journal.start(
-            attempt.attempt_id,
-            owner=self.owner,
-            pid=worker.pid,
-            pid_start=_process_start(worker.pid),
-            deadline=now + self.policy.worker_seconds,
-            at=now,
-        )
+        try:
+            self.journal.start(
+                attempt.attempt_id,
+                owner=self.owner,
+                pid=process.pid,
+                pid_start=_process_start(process.pid),
+                deadline=now + self.policy.worker_seconds,
+                at=now,
+            )
+        except sqlite3.Error:
+            # The attempt is still queued, so the next round starts it again.
+            self._terminate(process)
+            raise
+        self._workers[attempt.attempt_id] = _Worker(process)
 
     def _read_record(self, attempt_id: str) -> dict[str, Any] | None:
         """Return a complete sealed record of an attempt, or ``None``."""
@@ -637,37 +672,51 @@ class LocalJobService:
                 result_digest=record["digest"],
             )
 
-    def _end_stopped(self, attempt_id: str, state: AttemptState, reason: str) -> None:
-        """Record why a stopped and reaped worker's attempt ended.
+    def _record_end(self, attempt_id: str) -> None:
+        """Record how the attempt of a reaped worker ended, then forget the worker.
 
         A worker can seal its record and exit just before it is stopped. A
         complete record is proof of how the attempt ended, so it decides;
         only without one does the stop's own state and reason apply.
+
+        The worker stays known until the journal holds the end. When the
+        journal cannot be written now, the next round records the same end.
         """
-        if self._read_record(attempt_id) is None:
+        worker = self._workers[attempt_id]
+        if worker.stopped is not None and self._read_record(attempt_id) is None:
+            state, reason = worker.stopped
             self.journal.finish(attempt_id, state, at=self._clock(), reason=reason)
         else:
-            self._settle(attempt_id, recovered=False)
+            self._settle(attempt_id, recovered=False, status=worker.process.returncode)
+        del self._workers[attempt_id]
 
     def pump(self) -> None:
-        """Settle finished and expired workers, then start queued attempts."""
+        """Settle finished and expired workers, then start queued attempts.
+
+        Raises
+        ------
+        sqlite3.Error
+            The journal cannot be written now. Nothing is lost: the next call
+            continues where this one stopped.
+
+        """
         with self._lock:
             now = self._clock()
             for attempt_id, worker in list(self._workers.items()):
-                attempt = self.journal.attempt(attempt_id)
-                status = worker.poll()
-                if status is not None:
-                    _signal_group(worker.pid, signal.SIGKILL)
-                    del self._workers[attempt_id]
-                    self._settle(attempt_id, recovered=False, status=status)
-                elif attempt.deadline is not None and now > attempt.deadline:
-                    del self._workers[attempt_id]
-                    self._terminate(worker)
-                    self._end_stopped(
+                process = worker.process
+                if process.returncode is None and process.poll() is not None:
+                    # Seen for the first time: other members of its group may still run.
+                    _signal_group(process.pid, signal.SIGKILL)
+                if process.returncode is None:
+                    deadline = self.journal.attempt(attempt_id).deadline
+                    if deadline is None or now <= deadline:
+                        continue
+                    self._stop(
                         attempt_id,
                         "expired",
                         f"the attempt exceeded {self.policy.worker_seconds} s",
                     )
+                self._record_end(attempt_id)
             for attempt in self.journal.attempts("queued"):
                 if len(self._workers) >= self.policy.max_workers:
                     break
@@ -689,13 +738,23 @@ class LocalJobService:
                 self._settle(attempt.attempt_id, recovered=True)
 
     def close(self) -> None:
-        """Stop every running worker, record it as interrupted and close the journal."""
+        """Stop every running worker, record it as interrupted and close the journal.
+
+        Raises
+        ------
+        sqlite3.Error
+            The journal cannot be written now. Every worker is stopped and the
+            journal is closed; the next instance records the interruption.
+
+        """
         with self._lock:
-            for attempt_id, worker in list(self._workers.items()):
-                self._terminate(worker)
-                del self._workers[attempt_id]
-                self._end_stopped(attempt_id, "interrupted", "the service was stopped")
-            self.journal.close()
+            for attempt_id in self._workers:
+                self._stop(attempt_id, "interrupted", "the service was stopped")
+            try:
+                for attempt_id in list(self._workers):
+                    self._record_end(attempt_id)
+            finally:
+                self.journal.close()
 
 
 # -- loopback HTTP transport ------------------------------------------------
@@ -779,7 +838,7 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _body(self) -> object:
         length = self.headers.get("Content-Length")
-        if length is None or not length.isdigit():
+        if length is None or _COUNT.fullmatch(length) is None:
             raise JobRefused("invalid_request", "a JSON body with Content-Length is required")
         if int(length) > self.server.service.policy.max_request_bytes:
             raise JobRefused("request_too_large", "the request body is too large")
@@ -805,8 +864,9 @@ class _Handler(BaseHTTPRequestHandler):
             elif method == "GET" and len(parts) == 3 and parts[:2] == ["v1", "jobs"]:
                 self._send(200, service.retrieve(parts[2]))
             elif method == "GET" and len(parts) == 4 and parts[3] == "events":
-                after = parse_qs(target.query).get("after", ["0"])[-1]
-                if not after.isdigit():
+                query = parse_qs(target.query, keep_blank_values=True)
+                after = query.get("after", ["0"])[-1]
+                if _COUNT.fullmatch(after) is None:
                     raise JobRefused("invalid_request", "after must be a non-negative integer")
                 self._send(200, {"events": service.events(parts[2], int(after))})
             elif method == "POST" and len(parts) == 4 and parts[3] == "cancel":
@@ -911,9 +971,22 @@ class LocalJobServer(ThreadingHTTPServer):
         return f"http://{LOOPBACK_HOST}:{self.server_address[1]}"
 
     def _pump_loop(self) -> None:
-        """Settle and start workers while no client is asking."""
+        """Settle and start workers while no client is asking.
+
+        Another process can hold the journal for longer than the database
+        waits, or the disk can be full for a while. The loop says so once and
+        goes on.
+        """
+        failing = False
         while not self._stop.wait(0.2):
-            self.service.pump()
+            try:
+                self.service.pump()
+            except sqlite3.Error as exc:
+                if not failing:
+                    print(f"the job journal cannot be written now: {exc}", file=sys.stderr)
+                failing = True
+            else:
+                failing = False
 
     def server_close(self) -> None:
         """Stop the pump thread and close the socket."""

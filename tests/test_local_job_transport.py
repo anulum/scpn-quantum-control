@@ -377,6 +377,163 @@ def test_queued_cancel_expiry_and_escalation(tmp_path: Path) -> None:
         service.close()
 
 
+@contextlib.contextmanager
+def _journal_held(service: LocalJobService) -> Iterator[None]:
+    """Hold the journal's write lock from another connection, as another process would."""
+    other = sqlite3.connect(service.journal.path, isolation_level=None)
+    try:
+        other.execute("BEGIN IMMEDIATE")
+        yield
+    finally:
+        other.close()
+
+
+def _children() -> set[int]:
+    """Return the processes that any thread of this process has started."""
+    return {
+        int(pid)
+        for listing in Path("/proc/self/task").glob("*/children")
+        for pid in listing.read_text(encoding="ascii").split()
+        if _alive(int(pid))
+    }
+
+
+def _admit(service: LocalJobService, key: str, parameters: dict[str, Any] = QUICK) -> str:
+    """Put an attempt into the queue without giving the service a chance to start it."""
+    request = admit_request(
+        _request(key, parameters), max_request_bytes=service.policy.max_request_bytes
+    )
+    attempt, _created = service.journal.admit(
+        attempt_id=f"job-{key}",
+        idempotency_key=key,
+        request_digest=key,
+        request=request,
+        plan={},
+        at=time.time(),
+        max_queued=8,
+    )
+    return attempt.attempt_id
+
+
+def test_a_worker_that_cannot_start_fails_its_attempt_and_not_the_queue(tmp_path: Path) -> None:
+    """The attempt ends with the system's reason, and the one behind it runs."""
+    service = LocalJobService(tmp_path / "jobs", LocalJobPolicy(max_workers=1))
+    try:
+        first, second = _admit(service, "first"), _admit(service, "second")
+        (service.root / "attempts" / first).write_text("in the way", encoding="utf-8")
+        service.pump()
+        failed = service.retrieve(first)
+        assert (failed["state"], failed["reason"]) == (
+            "failed",
+            "the worker could not be started: File exists",
+        )
+        assert [event["kind"] for event in service.events(first)] == ["admitted", "failed"]
+        _until(lambda: service.retrieve(second)["terminal"])
+        _assert_succeeded(service.retrieve(second))
+    finally:
+        service.close()
+
+
+def test_a_start_that_the_journal_cannot_record_leaves_no_second_worker(tmp_path: Path) -> None:
+    """The unrecorded worker is stopped, and nothing it left counts for the next one."""
+    service = LocalJobService(tmp_path / "jobs")
+    try:
+        attempt_id = _admit(service, "held", SLOW)
+        before = _children()
+        with _journal_held(service), pytest.raises(sqlite3.OperationalError, match="locked"):
+            service.pump()
+        assert _children() == before
+        assert service.journal.attempt(attempt_id).state == "queued"
+        # The stopped worker can have sealed its record just before the stop.
+        record = service.root / "attempts" / attempt_id / "record.json"
+        record.write_text('{"digest": "stale", "result": {"status": "succeeded"}}', "utf-8")
+        assert service.retrieve(attempt_id)["state"] == "running"
+        worker = _pid(service.root, attempt_id)
+        assert _children() - before == {worker}
+        os.kill(worker, signal.SIGKILL)
+        _until(lambda: service.retrieve(attempt_id)["terminal"])
+        view = service.retrieve(attempt_id)
+        assert (view["state"], view["result_digest"]) == ("failed", None)
+        assert "SIGKILL" in view["reason"]
+        assert [event["kind"] for event in service.events(attempt_id)] == [
+            "admitted",
+            "started",
+            "failed",
+        ]
+    finally:
+        service.close()
+
+
+@pytest.mark.parametrize("later", ["retrieve", "cancel"])
+@pytest.mark.parametrize("way", ["cancelled", "failed", "expired"])
+def test_an_end_that_the_journal_cannot_record_is_recorded_later(
+    tmp_path: Path, way: str, later: str
+) -> None:
+    """A stopped, a killed and an expired worker keep how they ended; a later cancel is too late."""
+    offset = 0.0
+    service = LocalJobService(tmp_path / "jobs", clock=lambda: time.time() + offset)
+    try:
+        attempt_id = service.submit(_request("slow", SLOW))["attempt_id"]
+        worker = _pid(service.root, attempt_id)
+        with _journal_held(service), pytest.raises(sqlite3.OperationalError, match="locked"):
+            if way == "cancelled":
+                service.cancel(attempt_id)
+            elif way == "failed":
+                os.kill(worker, signal.SIGKILL)
+                _until(lambda: not _alive(worker))
+                service.pump()
+            else:
+                offset = service.policy.worker_seconds + 1
+                service.pump()
+        assert not _alive(worker)
+        assert service.journal.attempt(attempt_id).state == "running"
+        view = getattr(service, later)(attempt_id)
+        assert (view["state"], view["reason"]) == {
+            "cancelled": ("cancelled", "cancelled by request"),
+            "failed": ("failed", "the worker stopped without a sealed record (SIGKILL)"),
+            "expired": ("expired", f"the attempt exceeded {service.policy.worker_seconds} s"),
+        }[way]
+        assert [event["kind"] for event in service.events(attempt_id)][-1] == way
+    finally:
+        service.close()
+
+
+def test_closing_with_a_held_journal_stops_the_workers_and_the_restart_records_it(
+    tmp_path: Path,
+) -> None:
+    """No worker outlives the service, and the next instance says that it was interrupted."""
+    first = LocalJobService(tmp_path / "jobs")
+    attempts = [first.submit(_request(key, SLOW))["attempt_id"] for key in ("one", "two")]
+    workers = [_pid(first.root, attempt_id) for attempt_id in attempts]
+    with _journal_held(first), pytest.raises(sqlite3.OperationalError, match="locked"):
+        first.close()
+    assert not any(_alive(worker) for worker in workers)
+    second = LocalJobService(tmp_path / "jobs")
+    try:
+        assert [second.retrieve(attempt_id)["state"] for attempt_id in attempts] == [
+            "interrupted",
+            "interrupted",
+        ]
+    finally:
+        second.close()
+
+
+def test_the_queue_moves_on_by_itself_after_the_journal_was_held(
+    server: LocalJobServer, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """The service reports each outage once and later finishes the work without a client."""
+    service = server.service
+    for key in ("first", "second"):
+        attempt_id = _admit(service, key)
+        with _journal_held(service):
+            _until(lambda: "cannot be written now" in capfd.readouterr().err)
+            # Longer than one more wait of the database for the lock.
+            time.sleep(6)
+            assert "cannot be written now" not in capfd.readouterr().err
+        _until(lambda attempt_id=attempt_id: service.journal.attempt(attempt_id).terminal)
+        _assert_succeeded(service.retrieve(attempt_id))
+
+
 def test_queue_and_journal_bounds_refuse_without_writing(tmp_path: Path) -> None:
     """A full queue or journal refuses new work; nothing is written."""
     policy = LocalJobPolicy(max_workers=1, max_queued=1)
@@ -641,6 +798,58 @@ def test_transport_refuses_malformed_bodies_and_routes(server: LocalJobServer) -
     response = connection.getresponse()
     assert "Content-Length" in json.loads(response.read())["message"]
     connection.close()
+
+
+@pytest.mark.parametrize(
+    "after",
+    [
+        pytest.param("-1", id="negative"),
+        pytest.param("", id="empty"),
+        pytest.param("x", id="letter"),
+        pytest.param("1.0", id="fraction"),
+        pytest.param("%C2%B2", id="superscript-two"),
+        pytest.param("%D9%A1", id="arabic-one"),
+        pytest.param("9" * 19, id="beyond-the-journal"),
+        pytest.param("1" * 5000, id="beyond-python-parsing"),
+    ],
+)
+def test_transport_refuses_a_cursor_that_is_no_journal_position(
+    server: LocalJobServer, after: str
+) -> None:
+    """Other digits than 0 to 9 and numbers beyond the journal's range are a client's mistake."""
+    attempt_id = server.service.submit(_request("cursor"))["attempt_id"]
+    status, body = _call(server, "GET", f"/v1/jobs/{attempt_id}/events?after={after}")
+    assert (status, body) == (
+        400,
+        {"error": "invalid_request", "message": "after must be a non-negative integer"},
+    )
+
+
+def test_transport_accepts_the_largest_cursor(server: LocalJobServer) -> None:
+    """A position far behind the last event gives no events."""
+    attempt_id = server.service.submit(_request("cursor"))["attempt_id"]
+    path = f"/v1/jobs/{attempt_id}/events?after={'9' * 18}"
+    assert _call(server, "GET", path) == (200, {"events": []})
+
+
+@pytest.mark.parametrize("length", ["-1", "+2", "\xb2", "0x2", "9" * 19])
+def test_transport_refuses_a_length_that_is_no_number_of_bytes(
+    server: LocalJobServer, length: str
+) -> None:
+    """The header is refused before anything of the body is read."""
+    connection = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
+    try:
+        connection.putrequest("POST", "/v1/jobs")
+        connection.putheader(TOKEN_HEADER, TOKEN)
+        connection.putheader("Content-Type", "application/json")
+        connection.putheader("Content-Length", length)
+        connection.endheaders()
+        response = connection.getresponse()
+        body = json.loads(response.read())
+    finally:
+        connection.close()
+    assert (response.status, body["error"]) == (400, "invalid_request")
+    assert "Content-Length" in body["message"]
 
 
 def test_transport_hides_unexpected_errors(server: LocalJobServer) -> None:
