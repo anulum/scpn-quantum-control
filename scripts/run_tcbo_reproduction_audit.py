@@ -21,7 +21,6 @@ import importlib
 import inspect
 import json
 import platform
-import subprocess
 import sys
 from collections.abc import Iterable
 from pathlib import Path
@@ -29,21 +28,11 @@ from typing import Any
 
 import numpy as np
 
+from scpn_quantum_control._source_checkout import source_commit
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CODEBASE = REPO_ROOT.parent / "SCPN-CODEBASE"
 DEFAULT_OUTPUT = REPO_ROOT / "docs" / "internal" / "tcbo_reproduction_audit_2026-04-30.json"
-
-
-def _git_commit() -> str:
-    try:
-        return subprocess.check_output(
-            ["git", "rev-parse", "HEAD"],
-            cwd=REPO_ROOT,
-            text=True,
-            stderr=subprocess.DEVNULL,
-        ).strip()
-    except (OSError, subprocess.CalledProcessError):
-        return "unknown"
 
 
 def _jsonable(value: Any) -> Any:
@@ -339,7 +328,7 @@ def build_audit_payload(
         "command": command or sys.argv,
         "provenance": {
             "repo_root": str(REPO_ROOT),
-            "git_commit": _git_commit(),
+            "git_commit": source_commit(Path(__file__)),
             "python": sys.version,
             "platform": platform.platform(),
             "machine": platform.machine(),

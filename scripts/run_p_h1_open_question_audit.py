@@ -19,30 +19,18 @@ import argparse
 import importlib
 import json
 import platform
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
+from scpn_quantum_control._source_checkout import source_commit
 from scpn_quantum_control.analysis.monte_carlo_xy import finite_size_scaling
 from scpn_quantum_control.analysis.p_h1_derivation import derive_p_h1
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT = REPO_ROOT / "docs" / "internal" / "p_h1_open_question_audit_2026-04-30.json"
-
-
-def _git_commit() -> str:
-    try:
-        return subprocess.check_output(
-            ["git", "rev-parse", "HEAD"],
-            cwd=REPO_ROOT,
-            text=True,
-            stderr=subprocess.DEVNULL,
-        ).strip()
-    except (OSError, subprocess.CalledProcessError):
-        return "unknown"
 
 
 def _rust_engine_status() -> dict[str, Any]:
@@ -125,7 +113,7 @@ def build_audit_payload(
         "command": command or sys.argv,
         "provenance": {
             "repo_root": str(REPO_ROOT),
-            "git_commit": _git_commit(),
+            "git_commit": source_commit(Path(__file__)),
             "python": sys.version,
             "platform": platform.platform(),
             "machine": platform.machine(),

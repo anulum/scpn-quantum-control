@@ -85,6 +85,7 @@
     "_constants",
     "_paths",
     "_rust_accel",
+    "_source_checkout",
     "accel",
     "backend_dispatch",
     "bridge",

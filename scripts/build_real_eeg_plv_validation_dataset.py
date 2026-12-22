@@ -13,7 +13,6 @@ import argparse
 import hashlib
 import json
 import platform
-import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -23,6 +22,8 @@ from urllib.parse import urlsplit
 import numpy as np
 import requests
 from scipy.signal import butter, hilbert, sosfiltfilt
+
+from scpn_quantum_control._source_checkout import source_commit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_RAW_DIR = REPO_ROOT / ".coordination" / "datasets" / "eegmmidb" / "S001"
@@ -43,18 +44,6 @@ RECORD_PRESETS = {
     "baseline-open-109": tuple(f"S{subject:03d}R01" for subject in EEGMMIDB_SUBJECTS),
     "baseline-closed-109": tuple(f"S{subject:03d}R02" for subject in EEGMMIDB_SUBJECTS),
 }
-
-
-def _git_commit() -> str:
-    try:
-        return subprocess.check_output(
-            ["git", "rev-parse", "HEAD"],
-            cwd=REPO_ROOT,
-            text=True,
-            stderr=subprocess.DEVNULL,
-        ).strip()
-    except (OSError, subprocess.CalledProcessError):
-        return "unknown"
 
 
 def sha256_file(path: Path) -> str:
@@ -301,7 +290,7 @@ def build_payload(
         "couplings": couplings,
         "provenance": {
             "repo_root": str(REPO_ROOT),
-            "git_commit": _git_commit(),
+            "git_commit": source_commit(Path(__file__)),
             "python": sys.version,
             "platform": platform.platform(),
             "command": command,
@@ -394,7 +383,7 @@ def build_cohort_payload(
         "per_record_edges": all_edges,
         "provenance": {
             "repo_root": str(REPO_ROOT),
-            "git_commit": _git_commit(),
+            "git_commit": source_commit(Path(__file__)),
             "python": sys.version,
             "platform": platform.platform(),
             "command": command,

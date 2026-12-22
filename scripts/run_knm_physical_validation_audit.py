@@ -28,6 +28,7 @@ from typing import Any, cast
 import numpy as np
 from numpy.typing import NDArray
 
+from scpn_quantum_control._source_checkout import source_commit
 from scpn_quantum_control.bridge.knm_hamiltonian import build_knm_paper27
 
 FloatArray = NDArray[np.float64]
@@ -75,10 +76,6 @@ CROSS_BOOSTS_1_INDEXED = {
     (1, 16): 0.05,
     (5, 7): 0.15,
 }
-
-
-def _git_commit() -> str:
-    return _repo_git_value(REPO_ROOT, ["rev-parse", "HEAD"], default="unknown")
 
 
 def _repo_git_value(repo: Path, args: list[str], *, default: str) -> str:
@@ -940,7 +937,7 @@ def build_audit_payload(
         "command": command or sys.argv,
         "provenance": {
             "repo_root": str(REPO_ROOT),
-            "git_commit": _git_commit(),
+            "git_commit": source_commit(Path(__file__)),
             "python": sys.version,
             "platform": platform.platform(),
             "machine": platform.machine(),

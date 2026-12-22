@@ -43,12 +43,10 @@ without a QPU row, no advantage is ever claimed on advisory timings.
 
 from __future__ import annotations
 
-import os
 import platform
-import shutil
-import subprocess  # nosec B404
 import sys
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from importlib import metadata
 from math import isfinite
@@ -64,6 +62,7 @@ from scpn_quantum_control.hardware.classical import (
     classical_exact_evolution,
 )
 
+from .._source_checkout import source_commit
 from .classical_baselines import (
     ClassicalBaselineRun,
     mps_tebd_baseline,
@@ -76,9 +75,6 @@ from .decisive_advantage_protocol import (
 )
 from .isolated_host_readiness import HostReadiness, capture_host_readiness
 from .mps_baseline import exact_memory, mps_memory
-
-#: Repository root, used to resolve the git commit stamped into every row.
-_REPO_ROOT = Path(__file__).resolve().parents[3]
 
 #: Tracked dependencies whose versions are stamped into the provenance record.
 _TRACKED_DEPENDENCIES: tuple[str, ...] = ("numpy", "scipy", "qiskit", "quimb", "qutip")
@@ -179,47 +175,23 @@ CLAIM_BOUNDARY = (
 )
 
 
-def _resolve_git_executable() -> str | None:
-    """Return the absolute git executable path when git is available."""
-    located = shutil.which("git")
-    if located is None:
-        return None
-    try:
-        resolved = Path(located).resolve(strict=True)
-    except (OSError, ValueError):
-        return None
-    if not resolved.is_file() or not os.access(resolved, os.X_OK):
-        return None
-    return str(resolved)
-
-
 def git_commit() -> str:
     """Return the current repository ``HEAD`` commit, or ``"unknown"``."""
-    git_executable = _resolve_git_executable()
-    if git_executable is None:
-        return "unknown"
-    try:
-        completed = subprocess.run(  # nosec B603
-            [git_executable, "-C", str(_REPO_ROOT), "rev-parse", "HEAD"],
-            capture_output=True,
-            check=True,
-            text=True,
-            shell=False,
-        )
-    except (OSError, subprocess.CalledProcessError):
-        return "unknown"
-    return completed.stdout.strip() or "unknown"
+    return source_commit(Path(__file__))
 
 
 def command_line() -> str:
-    """Return the invoking command line, or ``"python"`` when unavailable."""
-    if not sys.argv:
-        return "python"
-    return " ".join(sys.argv)
+    """Return the invoking command line, or ``"python"`` in an interactive session."""
+    return " ".join(sys.argv) or "python"
 
 
-def dependency_versions() -> dict[str, str]:
+def dependency_versions(packages: Sequence[str] = _TRACKED_DEPENDENCIES) -> dict[str, str]:
     """Return versions of the tracked runtime dependencies.
+
+    Parameters
+    ----------
+    packages
+        Distribution names to look up.
 
     Returns
     -------
@@ -230,7 +202,7 @@ def dependency_versions() -> dict[str, str]:
 
     """
     versions = {"python": sys.version.split()[0]}
-    for package in _TRACKED_DEPENDENCIES:
+    for package in packages:
         try:
             versions[package] = metadata.version(package)
         except metadata.PackageNotFoundError:

@@ -4,122 +4,47 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SCPN Quantum Control — Branch tests for the quantum-advantage provenance helpers
-"""Fallback tests for the quantum-advantage benchmark provenance helpers.
-
-Covers the git-commit failure fallback, the empty-argv command default and the
-absent-qiskit dependency-version fallback.
-"""
+# SCPN Quantum Control — Tests for the provenance a quantum-advantage result records
+"""The provenance defaults of a quantum-advantage result, read in processes of their own."""
 
 from __future__ import annotations
 
-import subprocess
-import sys
-from collections.abc import Sequence
+import json
+from importlib.metadata import version
 from pathlib import Path
-from typing import Any, NoReturn
 
-import pytest
+from _script_process import REPOSITORY, run_program, run_script
 
-from scpn_quantum_control.benchmarks.quantum_advantage import (
-    _default_command,
-    _default_dependency_versions,
-    _git_commit,
-    _resolve_git_executable,
-)
+from scpn_quantum_control._source_checkout import source_commit
 
+RECORD = """import json
 
-def test_git_commit_uses_resolved_absolute_executable(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The benchmark provenance git probe should launch an admitted executable."""
-    seen: list[Sequence[str]] = []
+from scpn_quantum_control.benchmarks.quantum_advantage import AdvantageResult
 
-    def fake_run(command: Sequence[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
-        seen.append(command)
-        return subprocess.CompletedProcess(
-            args=list(command),
-            returncode=0,
-            stdout="deadbeef\n",
-            stderr="",
-        )
-
-    monkeypatch.setattr(
-        "scpn_quantum_control.benchmarks.quantum_advantage.subprocess.run",
-        fake_run,
-    )
-
-    assert _git_commit() == "deadbeef"
-    assert seen
-    executable = Path(seen[0][0])
-    assert executable.is_absolute()
-    assert executable.name == "git"
+result = AdvantageResult(n_qubits=2, t_classical_ms=1.0, t_quantum_ms=2.0)
+print(json.dumps([result.command, result.git_commit, result.dependency]))
+"""
 
 
-def test_git_commit_falls_back_to_unknown(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A failing git invocation yields the 'unknown' commit marker."""
+def test_a_result_records_its_command_commit_and_dependencies(tmp_path: Path) -> None:
+    """A result made by a script names the script, this checkout and the installed versions."""
+    script = tmp_path / "record.py"
+    script.write_text(RECORD, encoding="utf-8")
+    done = run_script(script, "--size", "2")
 
-    def _raise(*_args: Any, **_kwargs: Any) -> NoReturn:
-        raise subprocess.CalledProcessError(1, "git")
-
-    monkeypatch.setattr("scpn_quantum_control.benchmarks.quantum_advantage.subprocess.run", _raise)
-    assert _git_commit() == "unknown"
-
-
-def test_git_commit_falls_back_when_git_is_missing(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A missing git executable yields the unknown commit marker."""
-    monkeypatch.setattr(
-        "scpn_quantum_control.benchmarks.quantum_advantage.shutil.which",
-        lambda _: None,
-    )
-
-    assert _git_commit() == "unknown"
+    assert done.returncode == 0, done.stderr
+    command, commit, dependencies = json.loads(done.stdout)
+    assert command == f"{script} --size 2"
+    module = REPOSITORY / "src/scpn_quantum_control/benchmarks/quantum_advantage.py"
+    assert commit == source_commit(module)
+    assert {name: dependencies[name] for name in ("numpy", "scipy", "qiskit")} == {
+        name: version(name) for name in ("numpy", "scipy", "qiskit")
+    }
 
 
-def test_git_resolution_rejects_unresolvable_path(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A broken git lookup result is rejected before subprocess launch."""
-    monkeypatch.setattr(
-        "scpn_quantum_control.benchmarks.quantum_advantage.shutil.which",
-        lambda _: "\0bad",
-    )
+def test_a_result_of_an_interactive_session_names_the_interpreter() -> None:
+    """An interactive session has no command line; the record must still not be empty."""
+    done = run_program(RECORD)
 
-    assert _resolve_git_executable() is None
-
-
-def test_git_resolution_rejects_non_executable_file(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """A non-executable git path is rejected before subprocess launch."""
-    fake_git = tmp_path / "git"
-    fake_git.write_text("#!/bin/sh\n", encoding="utf-8")
-    fake_git.chmod(0o600)
-    monkeypatch.setattr(
-        "scpn_quantum_control.benchmarks.quantum_advantage.shutil.which",
-        lambda _: str(fake_git),
-    )
-
-    assert _resolve_git_executable() is None
-
-
-def test_git_commit_falls_back_after_subprocess_error(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A subprocess error after admission yields the unknown commit marker."""
-
-    def _raise(*_args: Any, **_kwargs: Any) -> NoReturn:
-        raise OSError("cannot execute git")
-
-    monkeypatch.setattr("scpn_quantum_control.benchmarks.quantum_advantage.subprocess.run", _raise)
-
-    assert _git_commit() == "unknown"
-
-
-def test_default_command_for_empty_argv(monkeypatch: pytest.MonkeyPatch) -> None:
-    """With no argv the default command falls back to 'python'."""
-    monkeypatch.setattr(sys, "argv", [])
-    assert _default_command() == "python"
-
-
-def test_dependency_versions_without_qiskit(monkeypatch: pytest.MonkeyPatch) -> None:
-    """When qiskit cannot be imported its version is reported as not installed."""
-    monkeypatch.setitem(sys.modules, "qiskit", None)
-    versions = _default_dependency_versions()
-    assert versions["qiskit"] == "not installed"
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout)[0] == "python"

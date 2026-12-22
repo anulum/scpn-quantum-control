@@ -14,10 +14,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import subprocess
 from pathlib import Path
 from typing import Any
 
+from scpn_quantum_control._source_checkout import source_commit
 from scpn_quantum_control.benchmark_harness.synchronisation_runner import (
     CHAIN_N8_BENCHMARK_ID,
     RING_N4_BENCHMARK_ID,
@@ -56,15 +56,8 @@ _BENCHMARK_SUMMARIES = {
 
 
 def current_commit() -> str:
-    """Return the current Git commit or unknown when unavailable."""
-    completed = subprocess.run(
-        ["git", "rev-parse", "HEAD"],
-        cwd=REPO_ROOT,
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    return completed.stdout.strip() if completed.returncode == 0 else "unknown"
+    """Return the commit of this checkout, or ``unknown``."""
+    return source_commit(Path(__file__))
 
 
 def write_json(path: Path, payload: dict[str, Any]) -> str:

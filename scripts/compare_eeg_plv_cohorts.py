@@ -12,12 +12,13 @@ from __future__ import annotations
 import argparse
 import json
 import platform
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+from scpn_quantum_control._source_checkout import source_commit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OPEN = REPO_ROOT / "data" / "knm_physical_validation" / "measured_couplings.json"
@@ -28,18 +29,6 @@ DEFAULT_OUTPUT = (
     REPO_ROOT / "data" / "knm_physical_validation" / "baseline_open_closed_comparison.json"
 )
 SCHEMA_VERSION = "scpn-quantum-control.eeg-plv-cohort-comparison.v1"
-
-
-def _git_commit() -> str:
-    try:
-        return subprocess.check_output(
-            ["git", "rev-parse", "HEAD"],
-            cwd=REPO_ROOT,
-            text=True,
-            stderr=subprocess.DEVNULL,
-        ).strip()
-    except (OSError, subprocess.CalledProcessError):
-        return "unknown"
 
 
 def load_payload(path: Path) -> dict[str, Any]:
@@ -163,7 +152,7 @@ def compare_payloads(
         "edges": edge_rows,
         "provenance": {
             "repo_root": str(REPO_ROOT),
-            "git_commit": _git_commit(),
+            "git_commit": source_commit(Path(__file__)),
             "python": sys.version,
             "platform": platform.platform(),
             "command": command,

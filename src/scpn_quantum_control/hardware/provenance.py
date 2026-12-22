@@ -33,49 +33,33 @@ import importlib
 import importlib.metadata
 import os
 import platform
-import shutil
 import socket
-import subprocess  # nosec B404
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-_REPO_ROOT = Path(__file__).resolve().parents[3]
+from .._source_checkout import find_source_checkout
 
 __all__ = ["capture_provenance"]
 
 
-def _resolve_git_executable() -> str | None:
-    """Return the absolute git executable path when git is available."""
-    located = shutil.which("git")
-    if located is None:
-        return None
-    try:
-        resolved = Path(located).resolve(strict=True)
-    except (OSError, ValueError):
-        return None
-    if not resolved.is_file() or not os.access(resolved, os.X_OK):
-        return None
-    return str(resolved)
+def _git_facts() -> dict[str, str | bool | None]:
+    """Return the state of the checkout this module is tracked in, or that it is unknown."""
+    checkout = find_source_checkout(Path(__file__))
 
+    def read(*arguments: str) -> str | None:
+        return None if checkout is None else checkout.read(*arguments)
 
-def _git(*args: str) -> str:
-    git_executable = _resolve_git_executable()
-    if git_executable is None:
-        return "unknown"
-    try:
-        out = subprocess.run(  # nosec B603
-            [git_executable, "-C", str(_REPO_ROOT), *args],
-            capture_output=True,
-            text=True,
-            timeout=2.0,
-            check=True,
-            shell=False,
-        )
-        return out.stdout.strip()
-    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
-        return "unknown"
+    changes = read("status", "--porcelain")
+    described = None if checkout is None else checkout.describe()
+    return {
+        "commit": read("rev-parse", "HEAD") or "unknown",
+        "short": read("rev-parse", "--short", "HEAD") or "unknown",
+        "branch": read("rev-parse", "--abbrev-ref", "HEAD") or "unknown",
+        "describe": described or "unknown",
+        "dirty": None if changes is None else changes != "",
+    }
 
 
 def _pkg_version(name: str) -> str:
@@ -132,13 +116,7 @@ def capture_provenance() -> dict[str, Any]:
     """
     return {
         "captured_at_utc": datetime.now(UTC).isoformat(timespec="seconds"),
-        "git": {
-            "commit": _git("rev-parse", "HEAD"),
-            "short": _git("rev-parse", "--short", "HEAD"),
-            "branch": _git("rev-parse", "--abbrev-ref", "HEAD"),
-            "describe": _git("describe", "--tags", "--always", "--dirty"),
-            "dirty": _git("status", "--porcelain") != "",
-        },
+        "git": _git_facts(),
         "versions": {
             "scpn_quantum_control": _pkg_version("scpn-quantum-control"),
             "scpn_quantum_engine": _optional_engine_version(),

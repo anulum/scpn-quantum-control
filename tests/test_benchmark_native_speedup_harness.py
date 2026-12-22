@@ -71,7 +71,6 @@ def test_provenance_helpers_return_sane_values() -> None:
     assert isinstance(harness._cpu_model(), str)
     assert isinstance(harness._rust_release_profile(), dict)
     assert harness._peak_rss_mb() >= 0.0
-    assert isinstance(harness._git_commit(), str)
 
 
 def test_build_report_round_trips_through_the_gate() -> None:

@@ -25,6 +25,7 @@ import numpy as np
 from qiskit.quantum_info import Statevector
 from scipy.sparse.linalg import eigsh
 
+from scpn_quantum_control._source_checkout import source_commit
 from scpn_quantum_control.benchmarks.advantage_protocol import (
     default_s2_scaling_protocol,
     validate_scaling_rows,
@@ -62,27 +63,6 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _git_commit() -> str:
-    git_path = REPO_ROOT / ".git"
-    if git_path.is_file():
-        prefix = "gitdir: "
-        text = git_path.read_text(encoding="utf-8").strip()
-        if not text.startswith(prefix):
-            return "unknown"
-        git_path = (REPO_ROOT / text[len(prefix) :]).resolve()
-    head_path = git_path / "HEAD"
-    if not head_path.exists():
-        return "unknown"
-    head = head_path.read_text(encoding="utf-8").strip()
-    ref_prefix = "ref: "
-    if not head.startswith(ref_prefix):
-        return head
-    ref_path = git_path / head[len(ref_prefix) :]
-    if ref_path.exists():
-        return ref_path.read_text(encoding="utf-8").strip()
-    return "unknown"
-
-
 def _dependencies() -> dict[str, str]:
     return {
         "python": platform.python_version(),
@@ -103,7 +83,7 @@ def _base_row(n_qubits: int, baseline: str, status: str, notes: list[str]) -> di
         "command": "PYTHONDONTWRITEBYTECODE=1 python scripts/bench_s2_scaling_lite.py",
         "machine": platform.platform(),
         "dependencies": _dependencies(),
-        "git_commit": _git_commit(),
+        "git_commit": source_commit(Path(__file__)),
         "notes": notes,
     }
 

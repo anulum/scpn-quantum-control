@@ -14,10 +14,7 @@ Measures wall-clock time for classical (exact diag + matrix exp) vs quantum
 from __future__ import annotations
 
 import logging
-import os
 import platform
-import shutil
-import subprocess  # nosec B404
 import sys
 import time
 import warnings
@@ -26,68 +23,28 @@ from pathlib import Path
 
 import numpy as np
 from numpy.typing import NDArray
+from qiskit import __version__ as qiskit_version
 from scipy import __version__ as scipy_version
 from scipy.optimize import curve_fit
 
+from .._source_checkout import source_commit
 from ..bridge.knm_hamiltonian import OMEGA_N_16, build_knm_paper27, knm_to_hamiltonian
 from ..hardware.classical import classical_exact_diag, classical_exact_evolution
 
 log = logging.getLogger(__name__)
-REPO_ROOT = Path(__file__).resolve().parents[2]
-
-
-def _resolve_git_executable() -> str | None:
-    """Return the absolute git executable path when git is available."""
-    located = shutil.which("git")
-    if located is None:
-        return None
-    try:
-        resolved = Path(located).resolve(strict=True)
-    except (OSError, ValueError):
-        return None
-    if not resolved.is_file() or not os.access(resolved, os.X_OK):
-        return None
-    return str(resolved)
-
-
-def _git_commit() -> str:
-    git_executable = _resolve_git_executable()
-    if git_executable is None:
-        return "unknown"
-    try:
-        completed = subprocess.run(  # nosec B603
-            [git_executable, "-C", str(REPO_ROOT), "rev-parse", "HEAD"],
-            capture_output=True,
-            check=True,
-            text=True,
-            shell=False,
-        )
-        return completed.stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        return "unknown"
 
 
 def _default_command() -> str:
-    if not sys.argv:
-        return "python"
-    return " ".join(sys.argv)
+    return " ".join(sys.argv) or "python"
 
 
 def _default_dependency_versions() -> dict[str, str]:
-    deps = {
+    return {
         "python": sys.version.split()[0],
         "numpy": np.__version__,
         "scipy": scipy_version,
+        "qiskit": qiskit_version,
     }
-
-    try:
-        import qiskit
-
-        deps["qiskit"] = str(qiskit.__version__)
-    except Exception:
-        deps["qiskit"] = "not installed"
-
-    return deps
 
 
 MAX_CLASSICAL_QUBITS = 14  # 2^14 = 16384 state dim; beyond this expm is infeasible
@@ -106,7 +63,7 @@ class AdvantageResult:
     machine: str = field(default_factory=platform.platform)
     command: str = field(default_factory=_default_command)
     dependency: dict[str, str] = field(default_factory=_default_dependency_versions)
-    git_commit: str = field(default_factory=_git_commit)
+    git_commit: str = field(default_factory=lambda: source_commit(Path(__file__)))
 
 
 def classical_benchmark(n: int, t_max: float = 1.0, dt: float = 0.1) -> dict[str, float | None]:
@@ -226,7 +183,7 @@ def run_scaling_benchmark(
     machine = platform.platform()
     command = _default_command()
     dependency = _default_dependency_versions()
-    git_commit = _git_commit()
+    git_commit = source_commit(Path(__file__))
     for n in sizes:
         if n > 23:
             warnings.warn(

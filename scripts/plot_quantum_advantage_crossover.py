@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import json
 import platform
-import subprocess
 import sys
 from dataclasses import dataclass
 from importlib.metadata import PackageNotFoundError, version
@@ -25,21 +24,12 @@ from pathlib import Path
 
 import numpy as np
 
+from scpn_quantum_control._source_checkout import source_commit
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = REPO_ROOT / "results"
 PUBLICATION_DIR = REPO_ROOT / "figures" / "publication"
 DOCS_PUBLICATION_DIR = REPO_ROOT / "docs" / "figures" / "publication"
-
-
-def _git_commit() -> str:
-    try:
-        return subprocess.check_output(
-            ["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"],
-            text=True,
-            stderr=subprocess.DEVNULL,
-        ).strip()
-    except (OSError, subprocess.CalledProcessError):
-        return "unknown"
 
 
 def _dependency_versions() -> dict[str, str]:
@@ -63,7 +53,7 @@ def _table_row_provenance() -> dict[str, object]:
         "machine": platform.platform(),
         "command": "python scripts/plot_quantum_advantage_crossover.py",
         "dependency": _dependency_versions(),
-        "git_commit": _git_commit(),
+        "git_commit": source_commit(Path(__file__)),
     }
 
 

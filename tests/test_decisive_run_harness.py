@@ -17,16 +17,14 @@ decision size.
 
 from __future__ import annotations
 
-import shutil
-import subprocess
-import sys
-from importlib import metadata
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
+from _script_process import run_program, run_script
 
+from scpn_quantum_control._source_checkout import source_commit
 from scpn_quantum_control.benchmarks import decisive_run_harness as harness
 from scpn_quantum_control.benchmarks.advantage_protocol import (
     ScalingBaseline,
@@ -41,7 +39,6 @@ from scpn_quantum_control.benchmarks.decisive_advantage_protocol import (
 from scpn_quantum_control.benchmarks.decisive_run_harness import (
     DecisiveRunArtifact,
     DecisiveRunConfig,
-    command_line,
     dense_reference_row,
     dependency_versions,
     git_commit,
@@ -180,15 +177,18 @@ class TestDecisiveRunConfig:
 class TestProvenanceHelpers:
     """Exercise command, dependency, and repository provenance capture."""
 
-    def test_command_line_joins_argv(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Join the live argument vector into the recorded command."""
-        monkeypatch.setattr(sys, "argv", ["a", "b"])
-        assert command_line() == "a b"
-
-    def test_command_line_empty_argv(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Use the interpreter fallback for an empty argument vector."""
-        monkeypatch.setattr(sys, "argv", [])
-        assert command_line() == "python"
+    def test_command_line_names_the_program_that_runs(self, tmp_path: Path) -> None:
+        """Record the script and its arguments, and the interpreter in an interactive session."""
+        program = (
+            "from scpn_quantum_control.benchmarks.decisive_run_harness import command_line\n"
+            "print(command_line())\n"
+        )
+        script = tmp_path / "record.py"
+        script.write_text(program, encoding="utf-8")
+        started = run_script(script, "--seed", "7")
+        interactive = run_program(program)
+        assert started.stdout == f"{script} --seed 7\n", started.stderr
+        assert interactive.stdout == "python\n", interactive.stderr
 
     def test_dependency_versions_reports_python_and_numpy(self) -> None:
         """Record Python and the installed NumPy version."""
@@ -196,80 +196,15 @@ class TestProvenanceHelpers:
         assert versions["python"]
         assert versions["numpy"] == np.__version__
 
-    def test_dependency_versions_missing_package(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Represent an unavailable optional dependency explicitly."""
+    def test_dependency_versions_missing_package(self) -> None:
+        """Represent a distribution that is not installed explicitly."""
+        versions = dependency_versions(("numpy", "no-such-distribution"))
+        assert versions["numpy"] == np.__version__
+        assert versions["no-such-distribution"] == "not installed"
 
-        def _raise(_name: str) -> str:
-            raise metadata.PackageNotFoundError
-
-        monkeypatch.setattr(metadata, "version", _raise)
-        versions = dependency_versions()
-        assert versions["numpy"] == "not installed"
-
-    def test_resolve_git_executable_none_when_absent(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Return no Git executable when PATH resolution fails."""
-        monkeypatch.setattr(shutil, "which", lambda _name: None)
-        assert harness._resolve_git_executable() is None
-
-    def test_resolve_git_executable_none_when_unresolvable(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
-    ) -> None:
-        """Reject a resolved Git path that does not exist."""
-        monkeypatch.setattr(shutil, "which", lambda _name: str(tmp_path / "absent-git"))
-        assert harness._resolve_git_executable() is None
-
-    def test_resolve_git_executable_none_when_directory(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
-    ) -> None:
-        """Reject a directory presented as the Git executable."""
-        monkeypatch.setattr(shutil, "which", lambda _name: str(tmp_path))
-        assert harness._resolve_git_executable() is None
-
-    def test_resolve_git_executable_returns_executable(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Accept a resolved executable file."""
-        monkeypatch.setattr(shutil, "which", lambda _name: sys.executable)
-        resolved = harness._resolve_git_executable()
-        assert resolved is not None
-        assert Path(resolved).is_file()
-
-    def test_git_commit_unknown_without_git(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Return an explicit unknown commit when Git is unavailable."""
-        monkeypatch.setattr(harness, "_resolve_git_executable", lambda: None)
-        assert git_commit() == "unknown"
-
-    def test_git_commit_success(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Return the stripped commit emitted by Git."""
-        monkeypatch.setattr(harness, "_resolve_git_executable", lambda: "/usr/bin/git")
-
-        def _run(*_args: Any, **_kwargs: Any) -> subprocess.CompletedProcess[str]:
-            return subprocess.CompletedProcess(args=[], returncode=0, stdout="abc123\n", stderr="")
-
-        monkeypatch.setattr(subprocess, "run", _run)
-        assert git_commit() == "abc123"
-
-    def test_git_commit_empty_stdout(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Return unknown when Git emits no commit text."""
-        monkeypatch.setattr(harness, "_resolve_git_executable", lambda: "/usr/bin/git")
-
-        def _run(*_args: Any, **_kwargs: Any) -> subprocess.CompletedProcess[str]:
-            return subprocess.CompletedProcess(args=[], returncode=0, stdout="\n", stderr="")
-
-        monkeypatch.setattr(subprocess, "run", _run)
-        assert git_commit() == "unknown"
-
-    def test_git_commit_process_error(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Return unknown when the Git subprocess fails."""
-        monkeypatch.setattr(harness, "_resolve_git_executable", lambda: "/usr/bin/git")
-
-        def _run(*_args: Any, **_kwargs: Any) -> subprocess.CompletedProcess[str]:
-            raise subprocess.CalledProcessError(1, "git")
-
-        monkeypatch.setattr(subprocess, "run", _run)
-        assert git_commit() == "unknown"
+    def test_git_commit_names_the_checkout_of_the_harness(self) -> None:
+        """Record the commit of the checkout that holds the harness."""
+        assert git_commit() == source_commit(Path(harness.__file__))
 
 
 class TestNumericModels:

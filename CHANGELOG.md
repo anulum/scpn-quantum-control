@@ -10,6 +10,15 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   added lines that look like a diff header, and quoted passwords with a digit, and it ignores the user's diff settings.
 - Security: the same scan fails with status 2 when Git, a tracked file or the vault cannot be read. Before, it reported
   success. A missing vault still skips the scan with a warning. Each match names its file and line.
+- Fixed: result records name a Git commit only when the checkout tracks this software. A copy installed inside another
+  repository, for example in its virtual environment, recorded the commit of that repository; it now records `unknown`.
+- Fixed: the provenance queries no longer lock the Git index. A query stopped at its time limit left `index.lock`
+  behind, and the next commit in that checkout failed.
+- Changed: `capture_provenance()["git"]["dirty"]` is `None` when the state of the checkout is unknown. Before, it was
+  `True`.
+- Fixed: benchmark records of an interactive session name `python` as their command. Before, the command was empty and
+  the validation of the timing rows refused it.
+- Changed: `dependency_versions` of the decisive-run harness accepts the distribution names to look up.
 - Tests: 54 test files run repository scripts and modules in processes of their own instead of executing them inside
   the test process, 38 of them with a replaced `sys.argv`. CONTRIBUTING asks for real inputs in place of stand-ins.
 - Coverage: the focused lanes that start such processes record them through `tools/child_process.coveragerc`. Their

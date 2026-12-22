@@ -3159,6 +3159,9 @@ Records git commit + branch + dirty flag, Python / package /
 `SCPN_ANONYMOUS_HOSTNAME=1`, also available via
 `SCPNConfig.anonymous_hostname`), and UTC timestamp.
 
+The git fields describe the checkout that tracks this package. For an installed
+copy, or without Git, they are `"unknown"` and `dirty` is `None`.
+
 ## qec
 
 ### `biological_surface_code.BiologicalSurfaceCode`

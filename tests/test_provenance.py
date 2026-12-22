@@ -17,16 +17,19 @@ from __future__ import annotations
 import hashlib
 import importlib
 import json
+import os
 import socket
-import subprocess
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
 
 import pytest
+from _script_process import run_script
 
+from scpn_quantum_control._source_checkout import find_source_checkout, source_commit
+from scpn_quantum_control.hardware import provenance
 from scpn_quantum_control.hardware.provenance import capture_provenance
 
 
@@ -131,99 +134,34 @@ class TestHostnameAnonymisation:
 class TestGracefulFailure:
     """Fail-closed checks for optional provenance dependencies."""
 
-    def test_no_exception_when_git_absent(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Missing git should produce unknown git fields instead of raising."""
-        # Force a non-git directory by pointing the HEAD resolution at
-        # an unlikely-to-be-a-repo path via PATH manipulation: remove
-        # `git` from PATH so subprocess.run raises FileNotFoundError.
-        monkeypatch.setenv("PATH", "")
-        prov = capture_provenance()
-        git = prov["git"]
-        for key in ("commit", "short", "branch", "describe"):
-            assert git[key] == "unknown"
-        # dirty is a bool; with `git` missing the porcelain call returns
-        # "unknown" which != "" so dirty evaluates True. The contract
-        # is that the field is present, not that it reads False.
-        assert isinstance(git["dirty"], bool)
-
-    def test_git_command_uses_resolved_absolute_executable(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """The git probe should launch only an absolute admitted executable."""
-        prov_mod = importlib.import_module("scpn_quantum_control.hardware.provenance")
-        seen: list[Sequence[str]] = []
-
-        def fake_run(
-            command: Sequence[str],
-            **_: object,
-        ) -> subprocess.CompletedProcess[str]:
-            seen.append(command)
-            return subprocess.CompletedProcess(
-                args=list(command),
-                returncode=0,
-                stdout="abc123\n",
-                stderr="",
-            )
-
-        monkeypatch.setattr(
-            "scpn_quantum_control.hardware.provenance.subprocess.run",
-            fake_run,
+    def test_no_exception_when_git_absent(self, tmp_path: Path) -> None:
+        """Without Git every field of the checkout is unknown, the state of its files too."""
+        script = tmp_path / "capture.py"
+        script.write_text(
+            "import json\n"
+            "from scpn_quantum_control.hardware.provenance import capture_provenance\n"
+            "print(json.dumps(capture_provenance()['git']))\n",
+            encoding="utf-8",
         )
-        git_probe = cast(Callable[[str], str], prov_mod.__dict__["_git"])
+        done = run_script(script, env={**os.environ, "PATH": str(tmp_path)})
+        assert done.returncode == 0, done.stderr
+        assert json.loads(done.stdout) == {
+            "commit": "unknown",
+            "short": "unknown",
+            "branch": "unknown",
+            "describe": "unknown",
+            "dirty": None,
+        }
 
-        assert git_probe("rev-parse") == "abc123"
-        assert seen
-        executable = Path(seen[0][0])
-        assert executable.is_absolute()
-        assert executable.name == "git"
-
-    def test_git_resolution_rejects_unresolvable_path(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A broken git lookup result is rejected before subprocess launch."""
-        prov_mod = importlib.import_module("scpn_quantum_control.hardware.provenance")
-        resolve_git = cast(Callable[[], str | None], prov_mod.__dict__["_resolve_git_executable"])
-
-        monkeypatch.setattr(
-            "scpn_quantum_control.hardware.provenance.shutil.which",
-            lambda _: "\0bad",
-        )
-
-        assert resolve_git() is None
-
-    def test_git_resolution_rejects_non_executable_file(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-    ) -> None:
-        """A non-executable git path is rejected before subprocess launch."""
-        prov_mod = importlib.import_module("scpn_quantum_control.hardware.provenance")
-        resolve_git = cast(Callable[[], str | None], prov_mod.__dict__["_resolve_git_executable"])
-        fake_git = tmp_path / "git"
-        fake_git.write_text("#!/bin/sh\n", encoding="utf-8")
-        fake_git.chmod(0o600)
-
-        monkeypatch.setattr(
-            "scpn_quantum_control.hardware.provenance.shutil.which",
-            lambda _: str(fake_git),
-        )
-
-        assert resolve_git() is None
-
-    def test_git_probe_returns_unknown_after_subprocess_error(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A subprocess error after admission is recorded as unknown."""
-        prov_mod = importlib.import_module("scpn_quantum_control.hardware.provenance")
-        git_probe = cast(Callable[[str], str], prov_mod.__dict__["_git"])
-
-        def fail_run(command: Sequence[str], **_: object) -> subprocess.CompletedProcess[str]:
-            raise OSError(f"cannot execute {command[0]}")
-
-        monkeypatch.setattr(
-            "scpn_quantum_control.hardware.provenance.subprocess.run",
-            fail_run,
-        )
-
-        assert git_probe("rev-parse") == "unknown"
+    def test_the_facts_are_those_of_the_checkout_that_holds_the_module(self) -> None:
+        """Commit, short form and state of the files agree with Git itself."""
+        source = Path(provenance.__file__)
+        checkout = find_source_checkout(source)
+        git = capture_provenance()["git"]
+        assert checkout is not None
+        assert git["commit"] == source_commit(source) != "unknown"
+        assert git["commit"].startswith(git["short"])
+        assert git["dirty"] is (checkout.read("status", "--porcelain") != "")
 
     def test_anonymous_hostname_falls_back_when_config_import_breaks(
         self, monkeypatch: pytest.MonkeyPatch

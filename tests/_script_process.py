@@ -25,12 +25,17 @@ REPOSITORY = Path(__file__).resolve().parents[1]
 
 
 def _run(
-    command: list[str], timeout: float, cwd: Path, env: Mapping[str, str] | None = None
+    command: list[str],
+    timeout: float,
+    cwd: Path = REPOSITORY,
+    env: Mapping[str, str] | None = None,
+    program: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, *command],
         cwd=cwd,
         env=env,
+        input=program,
         capture_output=True,
         text=True,
         timeout=timeout,
@@ -92,3 +97,22 @@ def run_module(
 
     """
     return _run(["-m", module, *map(str, arguments)], timeout, cwd)
+
+
+def run_program(program: str, timeout: float = 300.0) -> subprocess.CompletedProcess[str]:
+    """Run ``program`` from the standard input, as an interactive session does, without arguments.
+
+    Parameters
+    ----------
+    program : str
+        The Python source text.
+    timeout : float
+        Seconds after which the process is stopped and the test fails.
+
+    Returns
+    -------
+    subprocess.CompletedProcess[str]
+        The exit status and both decoded output streams.
+
+    """
+    return _run([], timeout, program=program)

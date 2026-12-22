@@ -25,6 +25,7 @@ import numpy as np
 from scipy.sparse import csc_matrix
 from scipy.sparse.linalg import eigsh
 
+from scpn_quantum_control._source_checkout import source_commit
 from scpn_quantum_control.bridge.knm_hamiltonian import (
     OMEGA_N_16,
     build_knm_paper27,
@@ -64,21 +65,6 @@ class BenchmarkRow:
             "rust_ode_ms": self.rust_ode_ms,
             "notes": self.notes,
         }
-
-
-def _git_commit() -> str:
-    git_dir = REPO_ROOT / ".git"
-    head_path = git_dir / "HEAD"
-    if not head_path.is_file():
-        return "unknown"
-    try:
-        head = head_path.read_text(encoding="utf-8").strip()
-        if not head.startswith("ref: "):
-            return head
-        ref_path = git_dir / head.removeprefix("ref: ").strip()
-        return ref_path.read_text(encoding="utf-8").strip()
-    except OSError:
-        return "unknown"
 
 
 def _dependency_versions() -> dict[str, str]:
@@ -318,7 +304,7 @@ def main(argv: list[str] | None = None) -> int:
         "matrix": {
             "created_utc": datetime.now(UTC).isoformat(timespec="seconds"),
             "command": [Path(sys.argv[0]).name] + sys.argv[1:],
-            "git_commit": _git_commit(),
+            "git_commit": source_commit(Path(__file__)),
             "platform": platform.platform(),
             "machine": platform.machine(),
             "dependencies": _dependency_versions(),

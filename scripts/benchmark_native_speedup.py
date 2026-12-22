@@ -32,7 +32,6 @@ import importlib.util
 import json
 import os
 import platform
-import subprocess
 import time
 import tomllib
 from collections.abc import Callable
@@ -44,6 +43,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
+from scpn_quantum_control._source_checkout import source_commit
 from scpn_quantum_control.accel.rust_import import optional_rust_engine
 from scpn_quantum_control.bridge import build_knm_paper27
 from scpn_quantum_control.bridge.knm_hamiltonian import knm_to_hamiltonian
@@ -206,21 +206,6 @@ def _loadavg() -> list[float] | None:
         return None
 
 
-def _git_commit() -> str:
-    """Return the HEAD commit, or ``unknown`` outside a checkout."""
-    try:
-        result = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=REPO_ROOT,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        return result.stdout.strip() or "unknown"
-    except OSError:
-        return "unknown"
-
-
 def _rust_release_profile() -> dict[str, Any]:
     """Read the crate ``[profile.release]`` so flags are recorded, not guessed."""
     try:
@@ -281,7 +266,7 @@ def build_report(
             "engine": _engine_label(),
             "python": platform.python_version(),
             "platform": platform.platform(),
-            "commit": _git_commit(),
+            "commit": source_commit(Path(__file__)),
             "cpu_affinity": _affinity(),
             "loadavg_start": load_start,
             "loadavg_end": _loadavg(),

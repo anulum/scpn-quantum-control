@@ -12,13 +12,13 @@ from __future__ import annotations
 import argparse
 import json
 import platform
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
+from scpn_quantum_control._source_checkout import source_commit
 from scpn_quantum_control.applications.power_grid import (
     IEEE_5BUS_INERTIA,
     IEEE_5BUS_SUSCEPTANCE,
@@ -41,18 +41,6 @@ SUSCEPTANCE_HALF_WIDTH = 0.005
 VOLTAGE_HALF_WIDTH = 0.005
 INERTIA_HALF_WIDTH = 0.05
 REACTANCE_HALF_WIDTH = 0.000005
-
-
-def _git_commit() -> str:
-    try:
-        return subprocess.check_output(
-            ["git", "rev-parse", "HEAD"],
-            cwd=REPO_ROOT,
-            text=True,
-            stderr=subprocess.DEVNULL,
-        ).strip()
-    except (OSError, subprocess.CalledProcessError):
-        return "unknown"
 
 
 def _directed_coupling(
@@ -184,7 +172,7 @@ def build_payload(*, command: list[str]) -> dict[str, Any]:
         "couplings": couplings,
         "provenance": {
             "repo_root": str(REPO_ROOT),
-            "git_commit": _git_commit(),
+            "git_commit": source_commit(Path(__file__)),
             "python": sys.version,
             "platform": platform.platform(),
             "command": command,
@@ -290,7 +278,7 @@ def build_ieee14_payload(*, command: list[str]) -> dict[str, Any]:
         "couplings": couplings,
         "provenance": {
             "repo_root": str(REPO_ROOT),
-            "git_commit": _git_commit(),
+            "git_commit": source_commit(Path(__file__)),
             "python": sys.version,
             "platform": platform.platform(),
             "command": command,
