@@ -10,11 +10,10 @@
 from __future__ import annotations
 
 import json
-import runpy
-import sys
 from pathlib import Path
 
 import pytest
+from _script_process import run_script
 
 from scpn_quantum_control.atlas.coverage import (
     ARCHITECTURE_MAP_PATH,
@@ -440,20 +439,7 @@ def test_the_report_cli_writes_and_checks(tmp_path: Path) -> None:
     assert main(["--check", "--json-path", str(output)]) == 0
 
 
-def test_the_script_entry_point_checks_the_committed_report(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Running the tool as a script exits with the check status.
-
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Replaces the process arguments.
-
-    """
-    monkeypatch.setattr(sys, "argv", ["studio_atlas_capability_gaps.py", "--check"])
-    with pytest.raises(SystemExit) as stopped:
-        runpy.run_path(
-            str(REPO_ROOT / "tools/studio_atlas_capability_gaps.py"), run_name="__main__"
-        )
-    assert stopped.value.code == 0
+def test_the_script_entry_point_checks_the_committed_report() -> None:
+    """Running the tool as a script exits with the check status."""
+    result = run_script(Path("tools/studio_atlas_capability_gaps.py"), "--check")
+    assert result.returncode == 0, result.stderr

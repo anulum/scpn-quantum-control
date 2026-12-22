@@ -11,12 +11,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-import runpy
-import sys
 from pathlib import Path
 from typing import cast
 
 import pytest
+from _script_process import run_script
 
 import tools.studio_atlas_claim_comparison as comparison_tool
 from scpn_quantum_control.atlas.comparability import (
@@ -569,23 +568,10 @@ def test_the_comparison_cli_writes_and_checks(tmp_path: Path) -> None:
     assert main(["--check", "--json-path", str(output)]) == 0
 
 
-def test_the_script_entry_point_checks_the_committed_record(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Running the tool as a script exits with the check status.
-
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Replaces the process arguments.
-
-    """
-    monkeypatch.setattr(sys, "argv", ["studio_atlas_claim_comparison.py", "--check"])
-    with pytest.raises(SystemExit) as stopped:
-        runpy.run_path(
-            str(REPO_ROOT / "tools/studio_atlas_claim_comparison.py"), run_name="__main__"
-        )
-    assert stopped.value.code == 0
+def test_the_script_entry_point_checks_the_committed_record() -> None:
+    """Running the tool as a script exits with the check status."""
+    result = run_script(Path("tools/studio_atlas_claim_comparison.py"), "--check")
+    assert result.returncode == 0, result.stderr
 
 
 def test_a_refused_declaration_writes_nothing(

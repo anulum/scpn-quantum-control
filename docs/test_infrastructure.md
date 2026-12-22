@@ -54,6 +54,15 @@ on a fresh single-tenant runner. Each gate's contract test checks that the
 database lies in the private directory and that the workflow uses the same file
 name.
 
+A cohort that runs scripts or modules in processes of their own uses
+`tools/child_process.coveragerc` for its run. Each process then writes its own
+file beside the database, and the report combines them before it applies the
+threshold. Tests start such processes with `tests/_script_process.py`: a script
+gets real arguments, streams, import path and exit status, and nothing in the
+test process is replaced. `tests/test_child_process_recording.py` checks on a
+small real script that the lines only a child process executes count with this
+configuration and do not count without it.
+
 ## Advanced-witnesses quality gate
 
 The Krylov, OTOC, classical-shadow, and harmonic-order-parameter product has a
@@ -215,7 +224,7 @@ definition run the same two test owners with isolated branch data, then report
 only `qnode_affinity_benchmark.py` at an exact 100% threshold:
 
 ```bash
-python -m coverage run --rcfile=/dev/null \
+python -m coverage run --rcfile=tools/child_process.coveragerc \
   --data-file=.coverage.phase-qnode-affinity --branch \
   -m pytest -q tests/test_phase_qnode_affinity_benchmark.py \
   tests/test_run_phase_qnode_affinity_benchmark.py
@@ -247,7 +256,8 @@ quality_paths=(
 python -m mypy --strict --explicit-package-bases "${quality_paths[@]}"
 python -m ruff check --isolated --select D,D413 \
   --config 'lint.pydocstyle.convention = "numpy"' "${quality_paths[@]}"
-SCPN_PROGRAM_AD_REQUIRE_NATIVE=1 python -m coverage run --rcfile=/dev/null \
+SCPN_PROGRAM_AD_REQUIRE_NATIVE=1 python -m coverage run \
+  --rcfile=tools/child_process.coveragerc \
   --data-file=.coverage.studio-program-ad --branch \
   -m pytest -q tests/test_studio_program_ad_replay_artifact.py
 python -m coverage report --rcfile=/dev/null \

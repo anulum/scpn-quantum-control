@@ -10,13 +10,12 @@
 from __future__ import annotations
 
 import json
-import runpy
-import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _script_process import run_module
 
 from scpn_quantum_control.hardware.pulse_feasibility import DesignPulse
 from scpn_quantum_control.studio import pulse_instrument_artifact as artifact
@@ -206,21 +205,10 @@ def test_committed_data_is_current(payload: dict[str, Any]) -> None:
     assert artifact.differences(committed, payload) == []
 
 
-def test_module_runs_as_a_script(monkeypatch: pytest.MonkeyPatch) -> None:
-    """``python -m ... --check`` exits with the check's status.
-
-    Parameters
-    ----------
-    monkeypatch
-        Sets the process arguments.
-
-    """
-    monkeypatch.setattr(sys, "argv", ["pulse_instrument_artifact", "--check"])
-    with pytest.raises(SystemExit) as exited:
-        runpy.run_module(
-            "scpn_quantum_control.studio.pulse_instrument_artifact", run_name="__main__"
-        )
-    assert exited.value.code == 0
+def test_module_runs_as_a_script() -> None:
+    """``python -m ... --check`` exits with the check's status."""
+    result = run_module("scpn_quantum_control.studio.pulse_instrument_artifact", "--check")
+    assert result.returncode == 0, result.stderr
 
 
 def test_a_snapshot_observed_after_the_assessment_says_so(monkeypatch: pytest.MonkeyPatch) -> None:

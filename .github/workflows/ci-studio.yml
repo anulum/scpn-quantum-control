@@ -138,7 +138,7 @@ jobs:
           tools/p_h1_open_guard_quality_gates.py
           tests/test_p_h1_open_guard_quality_gate.py
       - run: >-
-          python -m coverage run --rcfile=/dev/null
+          python -m coverage run --rcfile=tools/child_process.coveragerc
           --data-file=/tmp/scpn-qc-p-h1-open-guard-quality.coverage --branch
           -m pytest -q
           tests/test_p_h1_open_guard.py
@@ -186,7 +186,7 @@ jobs:
           tools/studio_qec_readiness_bundle_quality_gates.py
           tests/test_studio_qec_readiness_bundle_quality_gate.py
       - run: >-
-          python -m coverage run --rcfile=/dev/null
+          python -m coverage run --rcfile=tools/child_process.coveragerc
           --data-file=/tmp/scpn-qc-studio-qec-readiness-bundle-quality.coverage --branch
           -m pytest -q tests/test_studio_qec_readiness_bundle.py
           tests/test_studio_qec_resource_instrument_artifact.py
@@ -306,7 +306,7 @@ jobs:
           tools/studio_readout_mitigation_bundle_quality_gates.py
           tests/test_studio_readout_mitigation_bundle_quality_gate.py
       - run: >-
-          python -m coverage run --rcfile=/dev/null
+          python -m coverage run --rcfile=tools/child_process.coveragerc
           --data-file=/tmp/scpn-qc-studio-readout-mitigation-bundle-quality.coverage --branch
           -m pytest -q tests/test_studio_readout_mitigation_bundle.py
           tests/test_studio_mitigation_instrument_artifact.py tests/test_studio_committed_data.py
@@ -359,7 +359,7 @@ jobs:
           tools/studio_scorecard_bundle_quality_gates.py
           tests/test_studio_scorecard_bundle_quality_gate.py
       - run: >-
-          python -m coverage run --rcfile=/dev/null
+          python -m coverage run --rcfile=tools/child_process.coveragerc
           --data-file=/tmp/scpn-qc-studio-scorecard-bundle-quality.coverage --branch
           -m pytest -q tests/test_studio_scorecard_bundle.py
       - run: >-
@@ -853,7 +853,7 @@ jobs:
         run: |
           python -m mypy --strict --explicit-package-bases tools/ci_workflow_inventory.py tools/studio_contract_ownership.py tools/studio_contract_quality_gates.py tests/test_workspace_cross_language_conformance.py tests/test_studio_contract_quality_gate.py tools/tests/test_studio_contract_conformance_runtime.py
           python -m ruff check --isolated --preview --select D,D413,D417,D420 --config 'lint.explicit-preview-rules = true' --config 'lint.pydocstyle.convention = "numpy"' tools/studio_contract_ownership.py tools/studio_contract_quality_gates.py tests/test_workspace_cross_language_conformance.py tests/test_studio_contract_quality_gate.py tools/tests/test_studio_contract_conformance_runtime.py
-          python -m coverage run --rcfile=/dev/null --branch --data-file="$RUNNER_TEMP/studio-contract.coverage" -m pytest -q tests/test_workspace_cross_language_conformance.py tests/test_studio_contract_quality_gate.py tools/tests/test_studio_contract_conformance_runtime.py tests/test_ci_workflow_inventory.py tests/test_ci_workflow_modularity.py
+          python -m coverage run --rcfile=tools/child_process.coveragerc --branch --data-file="$RUNNER_TEMP/studio-contract.coverage" -m pytest -q tests/test_workspace_cross_language_conformance.py tests/test_studio_contract_quality_gate.py tools/tests/test_studio_contract_conformance_runtime.py tests/test_ci_workflow_inventory.py tests/test_ci_workflow_modularity.py
           python -m coverage report --rcfile=/dev/null --data-file="$RUNNER_TEMP/studio-contract.coverage" --include='*/tools/ci_workflow_inventory.py,*/tools/studio_contract_ownership.py,*/tools/studio_contract_quality_gates.py' --precision=2 --show-missing --fail-under=100
       - name: Run all mandatory shared contract consumers
         id: shared-contract-conformance

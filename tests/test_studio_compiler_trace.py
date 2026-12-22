@@ -13,13 +13,13 @@ import copy
 import json
 import math
 import re
-import runpy
 from collections.abc import Callable
 from dataclasses import FrozenInstanceError, fields, replace
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _script_process import run_script
 from qiskit import QuantumCircuit, qasm2
 from qiskit.quantum_info import Pauli, Statevector
 
@@ -259,10 +259,9 @@ def test_real_cli_exports_trace_and_reproduction_script(
     assert trace["body"]["execution_status"] == "emitted_not_executed"
     assert trace["body"]["emitted_ir"]["execution_status"] == "textual_ir"
     assert list(tmp_path.iterdir()) == [tmp_path / "compile_native_trace.py"]
-    with pytest.raises(SystemExit) as outcome:
-        runpy.run_path(str(tmp_path / "compile_native_trace.py"), run_name="__main__")
-    assert outcome.value.code == 0
-    assert json.loads(capsys.readouterr().out) == trace
+    result = run_script(tmp_path / "compile_native_trace.py")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == trace
 
 
 @pytest.mark.parametrize(

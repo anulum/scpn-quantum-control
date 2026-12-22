@@ -11,12 +11,11 @@ from __future__ import annotations
 
 import copy
 import json
-import runpy
-import sys
 from pathlib import Path
 from typing import cast
 
 import pytest
+from _script_process import run_script
 
 from scpn_quantum_control.atlas import (
     AtlasSnapshot,
@@ -203,26 +202,11 @@ def test_snapshots_of_different_scopes_are_refused(
     assert "cannot compare a public snapshot with a private one" in capsys.readouterr().err
 
 
-def test_the_script_entry_point_runs_the_cli(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Running the tool as a script exits with the CLI status.
-
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Replaces the process arguments.
-    capsys : pytest.CaptureFixture[str]
-        Captured output.
-
-    """
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        ["studio_atlas_snapshot_diff.py", "--before", str(COMMITTED), "--after", str(COMMITTED)],
+def test_the_script_entry_point_runs_the_cli() -> None:
+    """Running the tool as a script prints the difference and exits with the CLI status."""
+    result = run_script(
+        Path("tools/studio_atlas_snapshot_diff.py"), "--before", COMMITTED, "--after", COMMITTED
     )
-    with pytest.raises(SystemExit) as stopped:
-        runpy.run_path(str(ROOT / "tools/studio_atlas_snapshot_diff.py"), run_name="__main__")
-    assert stopped.value.code == 0
-    record = json.loads(capsys.readouterr().out)
+    assert result.returncode == 0, result.stderr
+    record = json.loads(result.stdout)
     assert cast(Json, record["diff"])["nodes"] == []

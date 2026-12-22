@@ -10,13 +10,12 @@
 from __future__ import annotations
 
 import json
-import runpy
 import shutil
-import sys
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _script_process import run_module
 from scipy.stats import beta
 
 pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
@@ -172,11 +171,7 @@ def test_committed_data_is_current(payload: dict[str, Any]) -> None:
     assert artifact.differences(committed, payload) == []
 
 
-def test_module_runs_as_a_script(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_module_runs_as_a_script() -> None:
     """``python -m ... --check`` exits with the check's status."""
-    monkeypatch.setattr(sys, "argv", ["qec_resource_instrument_artifact", "--check"])
-    with pytest.raises(SystemExit) as exited:
-        runpy.run_module(
-            "scpn_quantum_control.studio.qec_resource_instrument_artifact", run_name="__main__"
-        )
-    assert exited.value.code == 0
+    result = run_module("scpn_quantum_control.studio.qec_resource_instrument_artifact", "--check")
+    assert result.returncode == 0, result.stderr

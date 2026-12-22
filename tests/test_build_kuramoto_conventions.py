@@ -13,7 +13,6 @@ import ast
 import hashlib
 import json
 import os
-import runpy
 import shutil
 import subprocess
 import sys
@@ -21,6 +20,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from _script_process import run_script
 
 from scpn_quantum_control import kuramoto_convention_matrix
 from scpn_quantum_control.studio_workspace.canonical import canonical_digest
@@ -234,21 +234,13 @@ def test_cli_refuses_incomplete_original_dispatch_inventory_without_output_loss(
 
 
 def test_cli_native_entrypoint_uses_the_same_production_generator(
-    convention_source_projection: Path, monkeypatch: pytest.MonkeyPatch
+    convention_source_projection: Path,
 ) -> None:
     """Executing the original script as a CLI generates the real qualified files."""
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            str(_REPO / "tools/build_kuramoto_conventions.py"),
-            "--repo",
-            str(convention_source_projection),
-        ],
+    result = run_script(
+        Path("tools/build_kuramoto_conventions.py"), "--repo", convention_source_projection
     )
-    with pytest.raises(SystemExit) as exit_info:
-        runpy.run_path(str(_REPO / "tools/build_kuramoto_conventions.py"), run_name="__main__")
-    assert exit_info.value.code == 0
+    assert result.returncode == 0, result.stderr
     assert producer.main(["--repo", str(convention_source_projection), "--check"]) == 0
 
 

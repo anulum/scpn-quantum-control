@@ -10,13 +10,12 @@
 from __future__ import annotations
 
 import json
-import runpy
-import sys
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
+from _script_process import run_module
 from numpy.typing import NDArray
 
 pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
@@ -239,17 +238,9 @@ def test_validation_tolerates_sub_tolerance_platform_drift() -> None:
     assert artifact.validate_xy_compile_recompute_artifact(payload)
 
 
-def test_module_entrypoint_prints_a_verified_payload(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_module_entrypoint_prints_a_verified_payload() -> None:
     """The real module entrypoint exits successfully with a verified payload."""
-    monkeypatch.delitem(sys.modules, artifact.__name__)
-    monkeypatch.setattr(sys, "argv", [str(Path(artifact.__file__).resolve())])
-
-    with pytest.raises(SystemExit) as exc_info:
-        runpy.run_module(artifact.__name__, run_name="__main__", alter_sys=True)
-
-    assert exc_info.value.code == 0
-    payload = json.loads(capsys.readouterr().out)
+    result = run_module(artifact.__name__)
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
     assert payload["artifact_id"] == artifact.XY_COMPILE_RECOMPUTE_ARTIFACT_ID

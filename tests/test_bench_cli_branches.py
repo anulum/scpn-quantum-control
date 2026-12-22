@@ -14,11 +14,11 @@ diff-summary clean and error paths and the console entry point.
 from __future__ import annotations
 
 import dataclasses
-import runpy
 import subprocess
 from typing import Any
 
 import pytest
+from _script_process import run_module
 
 from scpn_quantum_control import bench_cli as bench
 from scpn_quantum_control.bench_cli import (
@@ -103,19 +103,11 @@ def test_main_delegates_to_run(monkeypatch: pytest.MonkeyPatch) -> None:
     assert main() == 0
 
 
-def test_module_help_uses_descriptive_command_contract(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_module_help_uses_descriptive_command_contract() -> None:
     """The real module entry point exposes descriptive public help."""
-    assert bench.__file__ is not None
-    monkeypatch.setattr("sys.argv", ["scpn-bench", "--help"])
-
-    with pytest.raises(SystemExit) as exc_info:
-        runpy.run_path(bench.__file__, run_name="__main__")
-
-    assert exc_info.value.code == 0
-    help_text = " ".join(capsys.readouterr().out.split())
+    result = run_module(bench.__name__, "--help")
+    assert result.returncode == 0, result.stderr
+    help_text = " ".join(result.stdout.split())
     for description in (
         "Josephson K_nm magnitude-study artifacts",
         "ground-state optimizer convergence artifacts",

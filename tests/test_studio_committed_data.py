@@ -10,10 +10,10 @@
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 import pytest
+from _script_process import run_script
 
 from scpn_quantum_control.studio import committed_data
 
@@ -107,17 +107,21 @@ def test_cli_prints_writes_and_checks(tmp_path: Path, capsys: pytest.CaptureFixt
         run("--check", "--write")
 
 
-def test_cli_reads_the_process_arguments_by_default(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Without an argument vector the process arguments decide the mode."""
-    monkeypatch.setattr(sys, "argv", ["instrument", "--write"])
+def test_cli_reads_the_process_arguments_by_default(tmp_path: Path) -> None:
+    """Without an argument vector the arguments of the calling script's process decide the mode."""
     target = tmp_path / "data.json"
-    assert (
-        committed_data.run_committed_data_cli(
-            None, build=lambda: {"a": 1}, default_path=target, label="l", description=None
-        )
-        == 0
+    script = tmp_path / "instrument.py"
+    script.write_text(
+        "from pathlib import Path\n\n"
+        "from scpn_quantum_control.studio.committed_data import run_committed_data_cli\n\n"
+        "raise SystemExit(\n    run_committed_data_cli(\n"
+        f"        None, build=lambda: {{'a': 1}}, default_path=Path({str(target)!r}),\n"
+        "        label='l', description=None,\n    )\n)\n",
+        encoding="utf-8",
     )
+    written = run_script(script, "--write")
+    assert written.returncode == 0, written.stderr
     assert json.loads(target.read_text(encoding="utf-8")) == {"a": 1}
-    capsys.readouterr()
+    assert run_script(script, "--check").returncode == 0
+    target.write_text('{"a": 2}\n', encoding="utf-8")
+    assert run_script(script, "--check").returncode == 1

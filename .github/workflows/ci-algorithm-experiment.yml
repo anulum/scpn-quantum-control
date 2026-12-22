@@ -485,7 +485,7 @@ jobs:
       - name: Run coupling-invariant focused coverage
         run: >-
           python -m coverage run
-          --rcfile=/dev/null
+          --rcfile=tools/child_process.coveragerc
           --data-file=/tmp/scpn-qc-coupling-invariant-quality.coverage
           --branch
           -m pytest -q

@@ -12,13 +12,12 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import runpy
 import shutil
-import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
+from _script_process import run_script
 
 from tools import studio_attestation_instrument as instrument
 
@@ -152,17 +151,13 @@ def test_attestation_instrument_04_changed_source_is_refused(tmp_path: Path) -> 
         instrument.build_attestation_instrument_artifact(tmp_path)
 
 
-def test_committed_data_and_command_line_round_trip(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_committed_data_and_command_line_round_trip(tmp_path: Path) -> None:
     """Write, check and refuse changed data through the public command line.
 
     Parameters
     ----------
     tmp_path
         Owned scratch output.
-    monkeypatch
-        Supplies the real command's argument vector.
 
     """
     assert instrument.main(["--check"]) == 0
@@ -172,9 +167,5 @@ def test_committed_data_and_command_line_round_trip(
     payload["cases"][0]["python_verdict"]["status"] = "FORGED"
     target.write_text(json.dumps(payload), encoding="utf-8")
     assert instrument.main(["--check", "--json-path", str(target)]) == 1
-    monkeypatch.setattr(sys, "argv", ["attestation", "--check"])
-    with pytest.raises(SystemExit) as exit_status:
-        runpy.run_path(
-            str(instrument.ROOT / "tools/studio_attestation_instrument.py"), run_name="__main__"
-        )
-    assert exit_status.value.code == 0
+    result = run_script(Path("tools/studio_attestation_instrument.py"), "--check")
+    assert result.returncode == 0, result.stderr

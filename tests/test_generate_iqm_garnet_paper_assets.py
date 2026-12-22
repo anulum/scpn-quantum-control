@@ -13,12 +13,12 @@ import hashlib
 import importlib.util
 import json
 import math
-import runpy
 import sys
 from pathlib import Path
 from types import ModuleType
 
 import pytest
+from _script_process import run_script
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -123,13 +123,11 @@ def test_command_line_writes_to_the_requested_directory(
     assert all(Path(line).is_file() for line in printed)
 
 
-def test_script_entry_point_exits_with_the_command_status(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_script_entry_point_exits_with_the_command_status(tmp_path: Path) -> None:
     """Running the file as a script writes the figures and exits with status zero."""
     script = REPO_ROOT / "scripts" / "generate_iqm_garnet_paper_assets.py"
-    monkeypatch.setattr(sys, "argv", [str(script), "--output-dir", str(tmp_path)])
-    with pytest.raises(SystemExit) as raised:
-        runpy.run_path(str(script), run_name="__main__")
-    assert raised.value.code == 0
+    result = run_script(script, "--output-dir", tmp_path)
+    assert result.returncode == 0, result.stderr
+    printed = result.stdout.split()
+    assert len(printed) == 9 and all(Path(line).is_file() for line in printed)
     assert (tmp_path / "figure_sources.json").is_file()

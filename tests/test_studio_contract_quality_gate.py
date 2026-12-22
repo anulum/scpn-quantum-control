@@ -9,11 +9,11 @@
 
 from __future__ import annotations
 
-import runpy
 import subprocess
 from pathlib import Path
 
 import pytest
+from _script_process import run_script
 
 from tools import studio_contract_quality_gates as quality
 
@@ -111,9 +111,7 @@ def test_unavailable_runtime_and_timeout_fail_closed(
     assert ("timed out" if kind == "timeout" else "unavailable") in capsys.readouterr().err
 
 
-def test_module_entrypoint_checks_real_ownership(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_module_entrypoint_checks_real_ownership() -> None:
     """Execute the public module entrypoint against the actual checkout."""
-    monkeypatch.setattr("sys.argv", ["studio_contract_quality_gates"])
-    with pytest.raises(SystemExit) as caught:
-        runpy.run_path(str(Path(quality.__file__)), run_name="__main__")
-    assert caught.value.code == 0
+    result = run_script(Path(quality.__file__))
+    assert result.returncode == 0, result.stderr

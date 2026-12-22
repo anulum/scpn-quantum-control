@@ -11,13 +11,13 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import runpy
 import sys
 from argparse import Namespace
 from pathlib import Path
 from types import ModuleType
 
 import pytest
+from _script_process import run_script
 
 from scpn_quantum_control.analysis import (
     P_H1_OPEN_CLAIM_BOUNDARY,
@@ -173,21 +173,10 @@ def test_export_script_rejects_a_real_closed_claim_repository(
     assert "closed-claim pattern" in capsys.readouterr().out
 
 
-def test_export_script_module_entrypoint_runs_the_real_guard(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_export_script_module_entrypoint_runs_the_real_guard(tmp_path: Path) -> None:
     """Execute the public export script entrypoint and propagate success."""
     output = tmp_path / "p_h1_open_guard.json"
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [str(EXPORT_SCRIPT_PATH), "--output", str(output)],
-    )
-
-    with pytest.raises(SystemExit) as raised:
-        runpy.run_path(str(EXPORT_SCRIPT_PATH), run_name="__main__")
-
-    assert raised.value.code == 0
+    result = run_script(EXPORT_SCRIPT_PATH, "--output", output)
+    assert result.returncode == 0, result.stderr
     payload = json.loads(output.read_text(encoding="utf-8"))
     assert payload["passed"] is True

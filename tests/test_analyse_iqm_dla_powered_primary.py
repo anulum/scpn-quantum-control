@@ -11,11 +11,10 @@ from __future__ import annotations
 
 import json
 import math
-import runpy
-import sys
 from pathlib import Path
 
 import pytest
+from _script_process import run_script
 
 from scripts import analyse_iqm_dla_powered_primary as analysis
 
@@ -29,27 +28,18 @@ _COUNTS = tuple(
 _COMMITTED = _DATA / "iqm_dla_powered_primary_analysis_2026-07-21.json"
 
 
-def test_command_surface_reproduces_committed_primary_analysis(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_command_surface_reproduces_committed_primary_analysis(tmp_path: Path) -> None:
     """Reproduce every report field, allowing one ULP only for libm tail probabilities."""
     output = tmp_path / "analysis.json"
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [str(_SCRIPT), "--counts", *(str(path) for path in _COUNTS), "--out", str(output)],
-    )
+    result = run_script(_SCRIPT, "--counts", *_COUNTS, "--out", output)
 
-    with pytest.raises(SystemExit) as exc_info:
-        runpy.run_path(str(_SCRIPT), run_name="__main__")
-
-    assert exc_info.value.code == 0
+    assert result.returncode == 0, result.stderr
     committed = json.loads(_COMMITTED.read_text(encoding="utf-8"))
     for row in [committed["primary_pooled"], *committed["per_depth"].values()]:
         probability = row["one_sided_p"]
         row["one_sided_p"] = pytest.approx(probability, rel=0.0, abs=math.ulp(probability))
     assert json.loads(output.read_text(encoding="utf-8")) == committed
-    stdout = capsys.readouterr().out
+    stdout = result.stdout
     assert "PRIMARY REJECTS H0 (backend-universal direction): True" in stdout
     assert "d10:" in stdout
 

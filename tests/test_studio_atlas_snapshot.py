@@ -11,12 +11,12 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import runpy
 import sys
 from pathlib import Path
 from types import ModuleType
 
 import pytest
+from _script_process import run_script
 
 from scpn_quantum_control.atlas import atlas_snapshot_digest, parse_atlas_snapshot
 
@@ -100,11 +100,7 @@ def test_check_refuses_an_unreadable_pin(content: str, tmp_path: Path) -> None:
     assert _TOOL.main(["--check", "--json-path", str(tmp_path / "absent.json")]) == 2
 
 
-def test_the_script_entry_point_checks_the_committed_pin(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_script_entry_point_checks_the_committed_pin() -> None:
     """Running the file as a script checks the committed pin and exits with its status."""
-    monkeypatch.setattr(sys, "argv", ["studio_atlas_snapshot.py", "--check"])
-
-    with pytest.raises(SystemExit) as exited:
-        runpy.run_path(str(_ROOT / "tools/studio_atlas_snapshot.py"), run_name="__main__")
-
-    assert exited.value.code == 0
+    result = run_script(Path("tools/studio_atlas_snapshot.py"), "--check")
+    assert result.returncode == 0, result.stderr

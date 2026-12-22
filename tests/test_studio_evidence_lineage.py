@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import runpy
 import shutil
 import sys
 from collections.abc import Callable
@@ -20,6 +19,7 @@ from types import ModuleType
 from typing import Any, cast
 
 import pytest
+from _script_process import run_script
 
 from scpn_quantum_control.studio.evidence_lineage import (
     ABSENT_CERTIFICATION_REASON,
@@ -343,18 +343,7 @@ def test_the_committed_lineage_is_current() -> None:
     assert committed["schema"] == EVIDENCE_LINEAGE_SCHEMA
 
 
-def test_the_script_entry_point_checks_the_committed_lineage(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Running the tool as a script exits with the check status.
-
-    Parameters
-    ----------
-    monkeypatch
-        Replaces the process arguments.
-
-    """
-    monkeypatch.setattr(sys, "argv", ["studio_evidence_lineage.py", "--check"])
-    with pytest.raises(SystemExit) as stopped:
-        runpy.run_path(str(_ROOT / "tools/studio_evidence_lineage.py"), run_name="__main__")
-    assert stopped.value.code == 0
+def test_the_script_entry_point_checks_the_committed_lineage() -> None:
+    """Running the tool as a script exits with the check status."""
+    result = run_script(Path("tools/studio_evidence_lineage.py"), "--check")
+    assert result.returncode == 0, result.stderr

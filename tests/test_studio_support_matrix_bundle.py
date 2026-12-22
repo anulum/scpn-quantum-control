@@ -11,11 +11,10 @@ from __future__ import annotations
 
 import dataclasses
 import json
-import runpy
-import sys
 from pathlib import Path
 
 import pytest
+from _script_process import run_module
 
 pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
 
@@ -132,23 +131,12 @@ def test_main_emits_admitted_bundle_json(capsys: pytest.CaptureFixture[str]) -> 
     assert captured.err == ""
 
 
-def test_module_entrypoint_emits_admitted_bundle(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_module_entrypoint_emits_admitted_bundle() -> None:
     """Execute the real module entrypoint and propagate its successful exit."""
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        ["support_matrix_bundle", "--artifact-path", str(COMMITTED_ARTIFACT)],
-    )
-    with pytest.raises(SystemExit) as exc_info:
-        runpy.run_module(
-            "scpn_quantum_control.studio.support_matrix_bundle",
-            run_name="__main__",
-        )
-    assert exc_info.value.code == 0
-    assert json.loads(capsys.readouterr().out)["schema"] == ("studio.differentiation-evidence.v1")
+    module = "scpn_quantum_control.studio.support_matrix_bundle"
+    result = run_module(module, "--artifact-path", COMMITTED_ARTIFACT)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["schema"] == "studio.differentiation-evidence.v1"
 
 
 def test_main_fails_closed_on_missing_artifact(tmp_path: Path) -> None:

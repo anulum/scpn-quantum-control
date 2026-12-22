@@ -129,7 +129,7 @@ jobs:
           tools/studio_executive_benchmark_quality_gates.py
           tests/test_studio_executive_benchmark_quality_gate.py
       - run: >-
-          python -m coverage run --rcfile=/dev/null
+          python -m coverage run --rcfile=tools/child_process.coveragerc
           --data-file=/tmp/scpn-qc-studio-executive-benchmark-quality.coverage --branch
           -m pytest -q tests/test_studio_executive_benchmark.py
           tests/test_studio_benchmark_databank_bundle.py
@@ -714,7 +714,7 @@ jobs:
       - name: Run Phase-QNode affinity focused coverage
         run: >-
           python -m coverage run
-          --rcfile=/dev/null
+          --rcfile=tools/child_process.coveragerc
           --data-file=.coverage.phase-qnode-affinity
           --branch
           -m pytest -q
@@ -783,7 +783,7 @@ jobs:
       - name: Run Studio Program-AD focused coverage
         run: >-
           python -m coverage run
-          --rcfile=/dev/null
+          --rcfile=tools/child_process.coveragerc
           --data-file=.coverage.studio-program-ad
           --branch
           -m pytest -q

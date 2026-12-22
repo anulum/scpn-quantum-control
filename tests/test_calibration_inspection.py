@@ -11,11 +11,10 @@ from __future__ import annotations
 
 import hashlib
 import json
-import runpy
-import sys
 from pathlib import Path
 
 import pytest
+from _script_process import run_script
 
 import tools.studio_calibration_inspection as inspection_tool
 from scpn_quantum_control.studio.calibration_inspection import (
@@ -852,20 +851,7 @@ def test_the_inspection_cli_writes_checks_and_refuses_without_writing(
     assert output.read_bytes() == before
 
 
-def test_the_script_entry_point_checks_the_committed_record(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Running the tool as a script exits with the check status.
-
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Replaces the process arguments.
-
-    """
-    monkeypatch.setattr(sys, "argv", ["studio_calibration_inspection.py", "--check"])
-    with pytest.raises(SystemExit) as stopped:
-        runpy.run_path(
-            str(REPO_ROOT / "tools/studio_calibration_inspection.py"), run_name="__main__"
-        )
-    assert stopped.value.code == 0
+def test_the_script_entry_point_checks_the_committed_record() -> None:
+    """Running the tool as a script exits with the check status."""
+    result = run_script(Path("tools/studio_calibration_inspection.py"), "--check")
+    assert result.returncode == 0, result.stderr

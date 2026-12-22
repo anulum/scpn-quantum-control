@@ -12,11 +12,10 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
-import runpy
-import sys
 from pathlib import Path
 
 import pytest
+from _script_process import run_module
 
 pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
 
@@ -148,24 +147,12 @@ def test_main_reports_a_rejected_bundle(
     assert "forced rejection for the CLI branch" in captured.err
 
 
-def test_module_entrypoint_emits_an_admitted_bundle(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_module_entrypoint_emits_an_admitted_bundle() -> None:
     """Execute the public module entrypoint and propagate its zero exit code."""
-    module_name = "scpn_quantum_control.studio.scorecard_bundle"
-    imported_module = sys.modules.pop(module_name)
     artifact = REPO_ROOT / scorecard_bundle.DEFAULT_SCORECARD_ARTIFACT_PATH
-    monkeypatch.setattr(sys, "argv", [module_name, "--artifact-path", str(artifact)])
-    try:
-        with pytest.raises(SystemExit) as raised:
-            runpy.run_module(module_name, run_name="__main__")
-    finally:
-        sys.modules[module_name] = imported_module
-
-    assert raised.value.code == 0
-    wire = json.loads(capsys.readouterr().out)
-    assert wire["schema"] == "studio.differentiation-evidence.v1"
+    result = run_module(scorecard_bundle.__name__, "--artifact-path", artifact)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["schema"] == "studio.differentiation-evidence.v1"
 
 
 def test_release_profile_and_studio_preserve_the_same_falsification(tmp_path: Path) -> None:

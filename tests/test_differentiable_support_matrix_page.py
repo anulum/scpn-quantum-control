@@ -13,13 +13,13 @@ import copy
 import dataclasses
 import json
 import os
-import runpy
 import subprocess
 import sys
 from pathlib import Path
 from typing import cast
 
 import pytest
+from _script_process import run_script
 
 from scpn_quantum_control.phase import run_gradient_support_matrix_audit
 from scpn_quantum_control.program_ad_registry import (
@@ -508,13 +508,8 @@ def test_cli_fails_closed_on_invalid_manifest(
     assert "FAIL" in capsys.readouterr().err
 
 
-def test_script_entry_point_executes_the_real_check(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_script_entry_point_executes_the_real_check() -> None:
     """Direct script execution runs the same committed-page audit."""
-    monkeypatch.setattr(sys, "argv", [str(TOOL_PATH), "--check"])
+    result = run_script(TOOL_PATH, "--check")
 
-    with pytest.raises(SystemExit) as exc_info:
-        runpy.run_path(str(TOOL_PATH), run_name="__main__")
-
-    assert exc_info.value.code == 0
+    assert result.returncode == 0, result.stderr

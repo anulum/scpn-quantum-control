@@ -10,8 +10,6 @@
 from __future__ import annotations
 
 import json
-import runpy
-import sys
 from math import comb
 from pathlib import Path
 from typing import Any
@@ -19,6 +17,7 @@ from typing import Any
 import numpy as np
 import pytest
 import scipy.linalg
+from _script_process import run_module
 from numpy.typing import NDArray
 from qiskit import QuantumCircuit
 from qiskit.quantum_info import Statevector
@@ -247,7 +246,7 @@ def test_the_build_leaves_and_guards_the_global_random_state(
 
 
 def test_committed_data_and_command_line_round_trip(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """Write, check and refuse changed data through the public command line.
 
@@ -255,8 +254,6 @@ def test_committed_data_and_command_line_round_trip(
     ----------
     tmp_path
         Owned scratch output.
-    monkeypatch
-        Supplies the real command's argument vector.
 
     """
     assert artifact.main(["--check"]) == 0
@@ -266,9 +263,5 @@ def test_committed_data_and_command_line_round_trip(
     payload["templates"]["relabelling"]["permutation"] = [0, 1, 2, 3]
     target.write_text(json.dumps(payload), encoding="utf-8")
     assert artifact.main(["--check", "--json-path", str(target)]) == 1
-    monkeypatch.setattr(sys, "argv", ["topology", "--check"])
-    with pytest.raises(SystemExit) as exit_status:
-        runpy.run_module(
-            "scpn_quantum_control.studio.topology_instrument_artifact", run_name="__main__"
-        )
-    assert exit_status.value.code == 0
+    result = run_module(artifact.__name__, "--check")
+    assert result.returncode == 0, result.stderr

@@ -93,7 +93,7 @@ def build_coverage_gates(python: str) -> list[Gate]:
                 "-m",
                 "coverage",
                 "run",
-                f"--rcfile={devnull}",
+                "--rcfile=tools/child_process.coveragerc",
                 f"--data-file={TRANSFORM_SUPPORT_MATRIX_ARTIFACT_COVERAGE_DATA_FILE}",
                 "--branch",
                 "-m",

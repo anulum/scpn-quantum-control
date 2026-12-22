@@ -11,12 +11,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-import runpy
-import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
+from _script_process import run_script
 
 from tools import studio_benchmark_databank as databank
 
@@ -90,17 +89,13 @@ def test_benchmark_databank_02_refuses_a_changed_artefact(
         databank.build_benchmark_databank(tmp_path)
 
 
-def test_committed_data_and_command_line_round_trip(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_committed_data_and_command_line_round_trip(tmp_path: Path) -> None:
     """Write, check and refuse a changed pin through the public command line.
 
     Parameters
     ----------
     tmp_path
         Owned scratch output.
-    monkeypatch
-        Supplies the real command's argument vector.
 
     """
     assert databank.main(["--check"]) == 0
@@ -110,9 +105,5 @@ def test_committed_data_and_command_line_round_trip(
     payload["sources"]["local"]["sha256"] = "0" * 64
     target.write_text(json.dumps(payload), encoding="utf-8")
     assert databank.main(["--check", "--json-path", str(target)]) == 1
-    monkeypatch.setattr(sys, "argv", ["databank", "--check"])
-    with pytest.raises(SystemExit) as exit_status:
-        runpy.run_path(
-            str(databank.ROOT / "tools/studio_benchmark_databank.py"), run_name="__main__"
-        )
-    assert exit_status.value.code == 0
+    result = run_script(Path("tools/studio_benchmark_databank.py"), "--check")
+    assert result.returncode == 0, result.stderr

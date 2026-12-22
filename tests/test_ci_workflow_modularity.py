@@ -11,13 +11,13 @@ from __future__ import annotations
 
 import json
 import os
-import runpy
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 import yaml
+from _script_process import run_script
 
 from tools import audit_ci_workflow_modularity as modularity
 from tools import ci_workflow_inventory as inventory
@@ -704,7 +704,5 @@ def test_modularity_main_prints_failures(
 
 def test_modularity_script_entrypoint_exits_successfully() -> None:
     """Exercise the repository-root bootstrap and shell entrypoint together."""
-    with pytest.raises(SystemExit) as exit_info:
-        runpy.run_path(str(Path(modularity.__file__)), run_name="__main__")
-
-    assert exit_info.value.code == 0
+    result = run_script(Path(modularity.__file__))
+    assert result.returncode == 0, result.stderr

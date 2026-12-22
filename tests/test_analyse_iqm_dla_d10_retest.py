@@ -10,11 +10,10 @@
 from __future__ import annotations
 
 import json
-import runpy
-import sys
 from pathlib import Path
 
 import pytest
+from _script_process import run_script
 
 from scripts import analyse_iqm_dla_d10_retest as analysis
 
@@ -29,33 +28,18 @@ _PRIOR_COUNTS = tuple(
 _COMMITTED = _DATA / "iqm_dla_d10_retest_primary_analysis_2026-07-22.json"
 
 
-def test_command_surface_reproduces_committed_d10_retest(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_command_surface_reproduces_committed_d10_retest(tmp_path: Path) -> None:
     """The command reproduces the committed depth-ten retest exactly."""
     output = tmp_path / "analysis.json"
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            str(_SCRIPT),
-            "--counts",
-            str(_COUNTS),
-            "--prior-counts",
-            *(str(path) for path in _PRIOR_COUNTS),
-            "--out",
-            str(output),
-        ],
+    result = run_script(
+        _SCRIPT, "--counts", _COUNTS, "--prior-counts", *_PRIOR_COUNTS, "--out", output
     )
 
-    with pytest.raises(SystemExit) as exc_info:
-        runpy.run_path(str(_SCRIPT), run_name="__main__")
-
-    assert exc_info.value.code == 0
+    assert result.returncode == 0, result.stderr
     assert json.loads(output.read_text(encoding="utf-8")) == json.loads(
         _COMMITTED.read_text(encoding="utf-8")
     )
-    stdout = capsys.readouterr().out
+    stdout = result.stdout
     assert "negative_sign_replicates=False" in stdout
     assert "S2 cross-window: now +0.0133 vs prior -0.0237" in stdout
     assert "S3 total leakage: now 0.4544 vs prior 0.4694" in stdout

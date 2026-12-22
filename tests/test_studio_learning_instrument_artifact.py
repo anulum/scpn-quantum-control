@@ -10,13 +10,12 @@
 from __future__ import annotations
 
 import json
-import runpy
-import sys
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
+from _script_process import run_module
 from numpy.typing import NDArray
 
 from scpn_quantum_control.applications.app_plugins import (
@@ -367,7 +366,7 @@ def test_owners_that_accept_invalid_requests_are_refused(monkeypatch: pytest.Mon
 
 
 def test_committed_artefact_and_cli_round_trip(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """Write, check and refuse changed data through the public command line.
 
@@ -375,8 +374,6 @@ def test_committed_artefact_and_cli_round_trip(
     ----------
     tmp_path
         Owned scratch output.
-    monkeypatch
-        Supplies the real command's argument vector.
 
     """
     assert artifact.main(["--check"]) == 0
@@ -385,7 +382,5 @@ def test_committed_artefact_and_cli_round_trip(
     assert artifact.main(["--check", "--json-path", str(target)]) == 0
     target.write_text("{}", encoding="utf-8")
     assert artifact.main(["--check", "--json-path", str(target)]) == 1
-    monkeypatch.setattr(sys, "argv", ["learning_instrument_artifact", "--check"])
-    with pytest.raises(SystemExit) as stopped:
-        runpy.run_module(artifact.__name__, run_name="__main__")
-    assert stopped.value.code == 0
+    result = run_module(artifact.__name__, "--check")
+    assert result.returncode == 0, result.stderr

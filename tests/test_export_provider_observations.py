@@ -9,11 +9,11 @@
 
 import asyncio
 import json
-import runpy
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from _script_process import run_script
 from qiskit import QuantumCircuit
 
 from scpn_quantum_control.hardware.async_runner import AsyncHardwareRunner
@@ -23,7 +23,7 @@ from tools.export_provider_observations import main
 
 
 def test_cli_entry_exports_actual_native_job_and_preserves_existing_files(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The original file entry exports once, then refuses overwrite and unknown identities.
 
@@ -31,8 +31,6 @@ def test_cli_entry_exports_actual_native_job_and_preserves_existing_files(
     ----------
     tmp_path
         Owned real native Aer results, durable journal and export files.
-    monkeypatch
-        Set only the actual CLI argument vector; native execution is unchanged.
     capsys
         Capture original CLI diagnostics without replacing transport or result calls.
 
@@ -60,11 +58,8 @@ def test_cli_entry_exports_actual_native_job_and_preserves_existing_files(
     before = journal.snapshot(identity)
     output = tmp_path / "observation.json"
     args = ["--journal", str(journal_root), "--attempt-id", identity, "--output", str(output)]
-    script = Path(__file__).resolve().parents[1] / "tools/export_provider_observations.py"
-    monkeypatch.setattr("sys.argv", [str(script), *args])
-    with pytest.raises(SystemExit) as exited:
-        runpy.run_path(str(script), run_name="__main__")
-    assert exited.value.code == 0
+    result = run_script(Path("tools/export_provider_observations.py"), *args)
+    assert result.returncode == 0, result.stderr
     original = output.read_bytes()
     body = json.loads(original)["body"]
     assert body["provider_job_id"] == job_id

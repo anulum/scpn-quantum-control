@@ -9,12 +9,11 @@
 
 from __future__ import annotations
 
-import runpy
-import sys
 from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
+from _script_process import run_script
 
 from scpn_quantum_control.studio.workspace import read_json
 from tools.export_operator_policy_decisions import build_operator_policy_example, main
@@ -71,13 +70,9 @@ def test_unknown_example_refuses() -> None:
         build_operator_policy_example("future")
 
 
-def test_actual_cli_entry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_actual_cli_entry(tmp_path: Path) -> None:
     """The script entry invokes its native producer and writes one exact snapshot."""
     output = tmp_path / "from-command.json"
-    monkeypatch.setattr(
-        sys, "argv", ["export_operator_policy_decisions.py", "--output", str(output)]
-    )
-    with pytest.raises(SystemExit) as exit_value:
-        runpy.run_path("tools/export_operator_policy_decisions.py", run_name="__main__")
-    assert exit_value.value.code == 0
+    result = run_script(Path("tools/export_operator_policy_decisions.py"), "--output", output)
+    assert result.returncode == 0, result.stderr
     assert main(["--output", str(output), "--check"]) == 0

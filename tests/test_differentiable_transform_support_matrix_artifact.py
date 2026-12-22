@@ -11,11 +11,10 @@ from __future__ import annotations
 
 import dataclasses
 import json
-import runpy
-import sys
 from pathlib import Path
 
 import pytest
+from _script_process import run_module
 
 from scpn_quantum_control.differentiable_transform_algebra import (
     TransformAlgebraAudit,
@@ -242,25 +241,14 @@ def test_main_check_reports_payload_drift_with_current_markdown(
     assert "markdown rendering" not in captured.err
 
 
-def test_module_entry_point_returns_main_status(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_module_entry_point_returns_main_status() -> None:
     """Execute the package module entry point and propagate its status."""
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            MODULE_NAME,
-            "--check",
-            "--json-path",
-            str(COMMITTED_JSON),
-            "--markdown-path",
-            str(COMMITTED_MARKDOWN),
-        ],
+    result = run_module(
+        MODULE_NAME,
+        "--check",
+        "--json-path",
+        COMMITTED_JSON,
+        "--markdown-path",
+        COMMITTED_MARKDOWN,
     )
-    with (
-        pytest.warns(RuntimeWarning, match="found in sys.modules"),
-        pytest.raises(SystemExit) as raised,
-    ):
-        runpy.run_module(MODULE_NAME, run_name="__main__", alter_sys=True)
-    assert raised.value.code == 0
+    assert result.returncode == 0, result.stderr

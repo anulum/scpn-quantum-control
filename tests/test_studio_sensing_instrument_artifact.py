@@ -11,12 +11,11 @@ from __future__ import annotations
 
 import json
 import math
-import runpy
-import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
+from _script_process import run_module
 
 from scpn_quantum_control.sensing.domain_evidence import EntropyEvidence
 from scpn_quantum_control.studio import sensing_instrument_artifact as artifact
@@ -73,17 +72,13 @@ def test_invalid_public_provenance_refuses(metadata: dict[str, object]) -> None:
         artifact.project_entropy_metadata(metadata, None)
 
 
-def test_committed_metadata_and_public_cli_round_trip(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_committed_metadata_and_public_cli_round_trip(tmp_path: Path) -> None:
     """Write, check and refuse changed metadata through the public command line.
 
     Parameters
     ----------
     tmp_path
         Owned scratch output.
-    monkeypatch
-        Supplies the real command's argument vector.
 
     """
     assert artifact.main(["--check"]) == 0
@@ -92,7 +87,5 @@ def test_committed_metadata_and_public_cli_round_trip(
     assert artifact.main(["--check", "--json-path", str(target)]) == 0
     target.write_text("{}")
     assert artifact.main(["--check", "--json-path", str(target)]) == 1
-    monkeypatch.setattr(sys, "argv", ["sensing_instrument_artifact", "--check"])
-    with pytest.raises(SystemExit) as stopped:
-        runpy.run_module(artifact.__name__, run_name="__main__")
-    assert stopped.value.code == 0
+    result = run_module(artifact.__name__, "--check")
+    assert result.returncode == 0, result.stderr

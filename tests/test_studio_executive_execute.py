@@ -9,12 +9,11 @@
 
 from __future__ import annotations
 
-import runpy
-import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from _script_process import run_script
 
 if TYPE_CHECKING:
     from scpn_quantum_control.studio.executive import (
@@ -151,22 +150,17 @@ def test_generated_deploy_script_is_guarded_and_compiles() -> None:
 
 
 def test_generated_deploy_script_refuses_real_entrypoint_without_confirm(
-    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    tmp_path: Path,
 ) -> None:
     """Execute the generated script and refuse before any provider boundary."""
     record = run_action(_request(approved=True), registry=_registry())
     assert record.script is not None
     script_path = tmp_path / record.script.filename
     script_path.write_text(record.script.source, encoding="utf-8")
-    monkeypatch.setattr(sys, "argv", [str(script_path)])
+    completed = run_script(script_path)
 
-    with pytest.raises(SystemExit) as excinfo:
-        runpy.run_path(str(script_path), run_name="__main__")
-
-    assert excinfo.value.code == 2
-    assert capsys.readouterr().out.strip() == (
-        "refusing to submit a live QPU job without --confirm"
-    )
+    assert completed.returncode == 2
+    assert completed.stdout.strip() == ("refusing to submit a live QPU job without --confirm")
 
 
 def test_deployment_dossier_carries_optional_calibration_ref() -> None:

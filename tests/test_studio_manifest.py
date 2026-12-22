@@ -10,12 +10,11 @@
 from __future__ import annotations
 
 import json
-import runpy
-import sys
 from importlib.metadata import PackageNotFoundError
 from pathlib import Path
 
 import pytest
+from _script_process import run_module
 
 pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
 
@@ -242,19 +241,12 @@ def test_manifest_cli_emits_checks_and_rejects_drift(
     )
 
 
-def test_manifest_module_entrypoint_runs_public_check(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Execute the installed ``python -m`` entrypoint against a current manifest."""
-    monkeypatch.chdir(tmp_path)
-    federation.write_federation_document()
-    monkeypatch.setattr(sys, "argv", ["scpn_quantum_control.studio.federation", "--check"])
-
-    with pytest.raises(SystemExit) as exit_info:
-        runpy.run_module("scpn_quantum_control.studio.federation", run_name="__main__")
-
-    assert exit_info.value.code == 0
+def test_manifest_module_entrypoint_runs_public_check(tmp_path: Path) -> None:
+    """Write and check a manifest in another folder through ``python -m``."""
+    written = run_module(federation.__name__, cwd=tmp_path)
+    assert written.returncode == 0, written.stderr
+    result = run_module(federation.__name__, "--check", cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
 
 
 def test_manifest_passes_studio_conformance_gate() -> None:

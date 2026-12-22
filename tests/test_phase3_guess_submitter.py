@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
-import pytest
+from _script_process import run_script
 
 
 def _load_module() -> ModuleType:
@@ -58,9 +58,9 @@ def test_folded_circuit_depth_increases_with_noise_scale() -> None:
     assert depth6_even[1] < depth6_even[3] < depth6_even[5]
 
 
-def test_submit_requires_budget_confirmation(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Submission without budget confirmation exits with status 2."""
-    module = _load_module()
-    monkeypatch.setattr(sys, "argv", ["phase3_guess_dla_ibm.py", "--submit"])
+def test_submit_requires_budget_confirmation() -> None:
+    """Submission without budget confirmation exits with status 2 and names the missing flag."""
+    result = run_script(Path("scripts/phase3_guess_dla_ibm.py"), "--submit")
 
-    assert module.main() == 2
+    assert result.returncode == 2
+    assert "ERROR: --submit requires --confirm-budget" in result.stderr

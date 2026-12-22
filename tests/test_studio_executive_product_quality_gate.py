@@ -179,7 +179,7 @@ def test_operator_dossier_preserves_original_exact_native_and_browser_gates() ->
         if name.endswith("exact"):
             assert "--fail-under=100" in command
         if name.endswith("native-coverage"):
-            assert "--branch" in command and "--rcfile=/dev/null" in command
+            assert "--branch" in command and "--rcfile=tools/child_process.coveragerc" in command
     workflow = _studio_ci_execution_source()
     assert workflow.count("--scenario operator_review_dossiers") == 1
     assert "tools/tests/test_studio_operator_dossier_browser.py" in workflow
@@ -307,7 +307,7 @@ def test_provider_observation_has_one_exact_native_ui_and_browser_cohort() -> No
     run = gates["studio-provider-observation-native-coverage"]
     exact = gates["studio-provider-observation-native-exact"]
     assert all(path in run for path in tests)
-    assert "--branch" in run and "--rcfile=/dev/null" in run
+    assert "--branch" in run and "--rcfile=tools/child_process.coveragerc" in run
     assert "--fail-under=100" in exact
     for path in production:
         assert any(path.removeprefix("src/scpn_quantum_control/") in field for field in exact)

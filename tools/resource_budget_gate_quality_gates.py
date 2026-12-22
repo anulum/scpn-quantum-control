@@ -107,6 +107,7 @@ def build_coverage_gates(python: str) -> list[Gate]:
                 "coverage",
                 "combine",
                 f"--rcfile={RESOURCE_BUDGET_GATE_COVERAGE_CONFIG}",
+                f"--data-file={RESOURCE_BUDGET_GATE_COVERAGE_DATA_FILE}",
             ],
         ),
         (

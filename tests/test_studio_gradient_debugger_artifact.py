@@ -11,13 +11,12 @@ from __future__ import annotations
 
 import json
 import math
-import runpy
 import shutil
-import sys
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _script_process import run_module
 
 pytest.importorskip("scpn_quantum_engine", reason="Rust engine (pyo3) not installed")
 pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
@@ -142,16 +141,9 @@ def test_committed_units_are_current() -> None:
     assert artifact.differences(committed, fresh) == []
 
 
-def test_module_entry_point_runs_main(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_module_entry_point_runs_main(tmp_path: Path) -> None:
     """``python -m`` runs the same checker."""
     target = tmp_path / "units.json"
     artifact.main(["--write", "--json-path", str(target)])
-    monkeypatch.setattr(
-        sys, "argv", ["gradient_debugger_artifact", "--check", "--json-path", str(target)]
-    )
-    monkeypatch.delitem(sys.modules, "scpn_quantum_control.studio.gradient_debugger_artifact")
-    with pytest.raises(SystemExit) as exit_info:
-        runpy.run_module(
-            "scpn_quantum_control.studio.gradient_debugger_artifact", run_name="__main__"
-        )
-    assert exit_info.value.code == 0
+    result = run_module(artifact.__name__, "--check", "--json-path", target)
+    assert result.returncode == 0, result.stderr

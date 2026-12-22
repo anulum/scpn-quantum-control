@@ -9,13 +9,13 @@
 
 from __future__ import annotations
 
-import runpy
 import shlex
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from _script_process import run_script
 
 from tools import differentiable_api_quality_gates as gates
 
@@ -150,21 +150,10 @@ def test_static_gate_cli_refuses_an_unknown_check() -> None:
     assert exc.value.code == 2
 
 
-def test_static_gate_script_entrypoint_executes_the_documentation_check(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Exercise the same script bootstrap used by the hosted documentation step.
-
-    Parameters
-    ----------
-    monkeypatch
-        Restore process arguments after the actual script entrypoint.
-
-    """
-    monkeypatch.setattr(sys, "argv", [gates.__file__, "docstrings"])
-    with pytest.raises(SystemExit) as exc:
-        runpy.run_path(gates.__file__, run_name="__main__")
-    assert exc.value.code == 0
+def test_static_gate_script_entrypoint_executes_the_documentation_check() -> None:
+    """Exercise the same script bootstrap used by the hosted documentation step."""
+    result = run_script(Path(gates.__file__), "docstrings")
+    assert result.returncode == 0, result.stderr
 
 
 def test_all_numerical_core_owners_and_tests_are_enforced() -> None:

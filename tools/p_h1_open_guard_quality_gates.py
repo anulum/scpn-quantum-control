@@ -117,7 +117,7 @@ def build_coverage_gates(python: str) -> list[Gate]:
                 "-m",
                 "coverage",
                 "run",
-                f"--rcfile={devnull}",
+                "--rcfile=tools/child_process.coveragerc",
                 f"--data-file={P_H1_OPEN_GUARD_COVERAGE_DATA_FILE}",
                 "--branch",
                 "-m",

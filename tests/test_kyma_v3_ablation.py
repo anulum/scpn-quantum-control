@@ -11,12 +11,12 @@ from __future__ import annotations
 
 import json
 import runpy
-import sys
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
+from _script_process import run_script
 
 jax = pytest.importorskip("jax")
 
@@ -150,20 +150,14 @@ def test_v3_per_seed_reads_the_committed_artefact(tmp_path: Path) -> None:
     assert ablation["_v3_per_seed"](tmp_path / "missing.json") is None
 
 
-def test_runner_writes_the_artefact_and_exits_cleanly(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_runner_writes_the_artefact_and_exits_cleanly(tmp_path: Path) -> None:
     """The script run as __main__ writes the artefact with the reproduction check."""
     out = tmp_path / "result" / "ablation.json"
-    argv = [str(SCRIPT), "--commit", "abc123", "--out", str(out), "--seeds", "0"]
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [*argv, "--epochs", "1", "--variants", "full", "phasor", "--v3-artefact", "x.json"],
+    arguments = ["--commit", "abc123", "--out", str(out), "--seeds", "0", "--epochs", "1"]
+    completed = run_script(
+        SCRIPT, *arguments, "--variants", "full", "phasor", "--v3-artefact", "x.json"
     )
-    with pytest.raises(SystemExit) as stopped:
-        runpy.run_path(str(SCRIPT), run_name="__main__")
-    assert stopped.value.code == 0
+    assert completed.returncode == 0, completed.stderr
     artefact = json.loads(out.read_text(encoding="utf-8"))
     assert artefact["probe"] == "kyma_v3_dynamics_ablation"
     assert artefact["pre_registration"].endswith("kyma_v3_dynamics_ablation_prereg_2026-09-30.md")
@@ -172,5 +166,5 @@ def test_runner_writes_the_artefact_and_exits_cleanly(
     assert result["variants"] == ["full", "phasor"]
     assert result["param_count"] == {"full": 108, "phasor": 108}
     assert result["summary"]["reproduction_of_v3"] == {"checked": False}
-    printed = capsys.readouterr().out
+    printed = completed.stdout
     assert "full: held-out" in printed and "artefact ->" in printed

@@ -87,7 +87,7 @@ def build_coverage_gates(python: str) -> list[Gate]:
                 "-m",
                 "coverage",
                 "run",
-                f"--rcfile={devnull}",
+                "--rcfile=tools/child_process.coveragerc",
                 f"--data-file={GRADIENT_PLAN_EXPLANATION_ARTIFACT_COVERAGE_DATA_FILE}",
                 "--branch",
                 "-m",

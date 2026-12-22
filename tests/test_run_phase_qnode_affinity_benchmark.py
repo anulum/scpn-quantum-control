@@ -11,16 +11,13 @@ from __future__ import annotations
 
 import json
 import shlex
-import subprocess
-import sys
 from pathlib import Path
 from typing import TypedDict, cast
 
 import pytest
+from _script_process import run_script
 
-from tools.run_phase_qnode_affinity_benchmark import main
-
-ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = Path("tools/run_phase_qnode_affinity_benchmark.py")
 
 
 class Metadata(TypedDict):
@@ -40,7 +37,7 @@ class Evidence(TypedDict):
 
 @pytest.mark.parametrize("recorded", [False, True])
 def test_cli_writes_real_evidence_and_preserves_replay_command(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recorded: bool
+    tmp_path: Path, recorded: bool
 ) -> None:
     """Run the genuine benchmark and retain the requested outer command.
 
@@ -48,19 +45,17 @@ def test_cli_writes_real_evidence_and_preserves_replay_command(
     ----------
     tmp_path
         Evidence output directory.
-    monkeypatch
-        Scoped public CLI argument vector.
     recorded
         Whether the caller supplies an exact admitted outer replay command.
 
     """
     output = tmp_path / "directory with spaces" / "affinity.json"
     outer = "taskset -c 2 chrt -f 1 python tools/run_phase_qnode_affinity_benchmark.py"
-    arguments = ["benchmark", "--repetitions", "2", "--warmups", "1", "--output", str(output)]
+    arguments = ["--repetitions", "2", "--warmups", "1", "--output", str(output)]
     if recorded:
         arguments.extend(["--recorded-command", outer])
-    monkeypatch.setattr(sys, "argv", arguments)
-    main()
+    result = run_script(SCRIPT, *arguments)
+    assert result.returncode == 0, result.stderr
     payload = cast(Evidence, json.loads(output.read_text(encoding="utf-8")))
     assert payload["evidence_label"] == "functional_non_isolated"
     assert payload["production_benchmark"] is False
@@ -82,36 +77,20 @@ def test_cli_writes_real_evidence_and_preserves_replay_command(
         ]
 
 
-def test_strict_cli_writes_diagnostics_and_refuses_unreserved_execution(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_strict_cli_writes_diagnostics_and_refuses_unreserved_execution(tmp_path: Path) -> None:
     """Persist real diagnostic evidence before rejecting absent affinity isolation.
 
     Parameters
     ----------
     tmp_path
         Diagnostic evidence output directory.
-    monkeypatch
-        Scoped public CLI argument vector requiring actual isolation.
 
     """
     output = tmp_path / "diagnostic.json"
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "benchmark",
-            "--repetitions",
-            "1",
-            "--warmups",
-            "0",
-            "--require-isolated",
-            "--output",
-            str(output),
-        ],
-    )
-    with pytest.raises(SystemExit, match="isolated_affinity evidence was required"):
-        main()
+    arguments = ["--repetitions", "1", "--warmups", "0", "--require-isolated"]
+    result = run_script(SCRIPT, *arguments, "--output", output)
+    assert result.returncode == 1
+    assert "isolated_affinity evidence was required" in result.stderr
     payload = cast(Evidence, json.loads(output.read_text(encoding="utf-8")))
     assert payload["evidence_label"] == "functional_non_isolated"
     assert payload["production_benchmark"] is False
@@ -128,23 +107,8 @@ def test_script_entry_point_runs_with_the_real_package_initializers(tmp_path: Pa
 
     """
     output = tmp_path / "subprocess.json"
-    result = subprocess.run(
-        [
-            sys.executable,
-            str(ROOT / "tools/run_phase_qnode_affinity_benchmark.py"),
-            "--repetitions",
-            "1",
-            "--warmups",
-            "0",
-            "--output",
-            str(output),
-        ],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
+    arguments = ["--repetitions", "1", "--warmups", "0", "--output", str(output)]
+    result = run_script(SCRIPT, *arguments, timeout=60)
     assert result.returncode == 0, result.stdout + result.stderr
     payload = cast(Evidence, json.loads(output.read_text(encoding="utf-8")))
     assert payload["raw_timing_rows"]

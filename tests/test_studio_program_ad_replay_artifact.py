@@ -13,7 +13,6 @@ import hashlib
 import importlib
 import json
 import os
-import runpy
 import struct
 import subprocess
 import sys
@@ -481,50 +480,43 @@ def test_main_rejects_conflicting_modes() -> None:
     assert raised.value.code == 2
 
 
-def test_module_guard_executes_the_real_cli(
-    capsys: pytest.CaptureFixture[str],
+def _run_replay_module(
+    engine_path: Path | None, *arguments: str
+) -> subprocess.CompletedProcess[str]:
+    """Run the module in its own process with the selected replay engine importable."""
+    environment = os.environ.copy()
+    paths = [str(REPO_ROOT / "src"), str(REPO_ROOT / "oscillatools" / "src")]
+    if engine_path is not None:
+        paths.insert(0, str(engine_path))
+    if current := environment.get("PYTHONPATH"):
+        paths.append(current)
+    environment["PYTHONPATH"] = os.pathsep.join(paths)
+    return subprocess.run(  # noqa: S603
+        [sys.executable, "-m", artifact.__name__, *arguments],
+        cwd=engine_path or REPO_ROOT,
+        env=environment,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+
+
+def test_module_without_arguments_prints_the_replay_payload(
+    _subprocess_engine_path: Path | None,
 ) -> None:
-    """Executing the module as ``__main__`` traverses the real guard path."""
-    previous_argv = sys.argv[:]
-    loaded_module = sys.modules.pop(artifact.__name__)
-    sys.argv = [artifact.__name__]
-    try:
-        with pytest.raises(SystemExit) as raised:
-            runpy.run_module(artifact.__name__, run_name="__main__")
-    finally:
-        sys.argv = previous_argv
-        sys.modules[artifact.__name__] = loaded_module
-    assert raised.value.code == 0
-    assert json.loads(capsys.readouterr().out)["schema"] == artifact.PROGRAM_AD_REPLAY_SCHEMA
+    """A separate Python process prints the payload the selected engine reproduces."""
+    completed = _run_replay_module(_subprocess_engine_path)
+    assert completed.returncode == 0, completed.stderr
+    assert json.loads(completed.stdout)["schema"] == artifact.PROGRAM_AD_REPLAY_SCHEMA
 
 
 def test_python_module_cli_checks_the_committed_artifact_in_a_real_process(
     _subprocess_engine_path: Path | None,
 ) -> None:
     """A separate Python process verifies the selected replay-engine contract."""
-    environment = os.environ.copy()
-    paths = [str(REPO_ROOT / "src"), str(REPO_ROOT / "oscillatools" / "src")]
-    if _subprocess_engine_path is not None:
-        paths.insert(0, str(_subprocess_engine_path))
-    if current := environment.get("PYTHONPATH"):
-        paths.append(current)
-    environment["PYTHONPATH"] = os.pathsep.join(paths)
-    process_root = _subprocess_engine_path or REPO_ROOT
-    completed = subprocess.run(  # noqa: S603
-        [
-            sys.executable,
-            "-m",
-            artifact.__name__,
-            "--check",
-            "--json-path",
-            str(COMMITTED_JSON),
-        ],
-        cwd=process_root,
-        env=environment,
-        check=False,
-        capture_output=True,
-        text=True,
-        timeout=120,
+    completed = _run_replay_module(
+        _subprocess_engine_path, "--check", "--json-path", str(COMMITTED_JSON)
     )
     assert completed.returncode == 0, completed.stderr
     assert "current" in completed.stdout

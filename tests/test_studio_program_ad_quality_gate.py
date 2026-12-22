@@ -139,7 +139,7 @@ def test_default_preflight_has_exact_studio_program_ad_coverage() -> None:
     data_file = _preflight.STUDIO_PROGRAM_AD_COVERAGE_DATA_FILE
 
     assert run_cmd[:4] == [_preflight._PY, "-m", "coverage", "run"]
-    assert "--rcfile=/dev/null" in run_cmd
+    assert "--rcfile=tools/child_process.coveragerc" in run_cmd
     assert "--branch" in run_cmd
     assert run_cmd[-len(cohort) :] == cohort
     assert f"--data-file={data_file}" in run_cmd

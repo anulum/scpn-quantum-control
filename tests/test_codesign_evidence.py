@@ -11,12 +11,12 @@ from __future__ import annotations
 
 import json
 import os
-import runpy
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from _script_process import run_script
 
 from scpn_quantum_control.codesign.evidence import (
     EVIDENCE_CLASSIFICATION,
@@ -91,27 +91,15 @@ def test_evidence_main_accepts_explicit_arguments(tmp_path: Path) -> None:
     assert destination.exists()
 
 
-def test_repository_script_entrypoint_delegates_to_public_cli(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Exercise the checked-in script entry point under coverage."""
-    destination = tmp_path / "runpy-evidence.json"
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "scripts/run_codesign_loop_evidence.py",
-            "--output",
-            str(destination),
-            "--iterations",
-            "1",
-        ],
+def test_repository_script_entrypoint_delegates_to_public_cli(tmp_path: Path) -> None:
+    """The checked-in script writes the evidence from a process of its own."""
+    destination = tmp_path / "script-evidence.json"
+    result = run_script(
+        Path("scripts/run_codesign_loop_evidence.py"), "--output", destination, "--iterations", "1"
     )
-
-    with pytest.raises(SystemExit) as exit_info:
-        runpy.run_path("scripts/run_codesign_loop_evidence.py", run_name="__main__")
-    assert exit_info.value.code == 0
-    assert destination.exists()
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(destination.read_text(encoding="utf-8"))
+    assert validate_functional_evidence(payload) == ()
 
 
 def test_evidence_validator_fails_closed_on_drift() -> None:

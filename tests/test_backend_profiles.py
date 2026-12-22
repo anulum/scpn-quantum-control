@@ -10,13 +10,12 @@
 from __future__ import annotations
 
 import json
-import runpy
-import sys
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _script_process import run_script
 
 from scpn_quantum_control.hardware.hal import built_in_backend_profiles
 from scpn_quantum_control.hardware.provider_capability_discovery import (
@@ -323,7 +322,7 @@ def test_original_offline_export_cli_is_reproducible_and_checks_custody(
 
 
 def test_export_command_executes_the_original_public_main(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """The command entry point uses real process arguments and emits exact metadata.
 
@@ -331,15 +330,10 @@ def test_export_command_executes_the_original_public_main(
     ----------
     tmp_path
         Owned new export directory.
-    monkeypatch
-        Isolated process argv for the actual public script entry point.
 
     """
     output = tmp_path / "cli" / "profiles.json"
-    script = Path(__file__).resolve().parents[1] / "tools/export_backend_profiles.py"
-    with monkeypatch.context() as args:
-        args.setattr(sys, "argv", [str(script), "--observed-at", DAY, "--output", str(output)])
-        with pytest.raises(SystemExit) as result:
-            runpy.run_path(str(script), run_name="__main__")
-    assert result.value.code == 0
+    script = Path("tools/export_backend_profiles.py")
+    result = run_script(script, "--observed-at", DAY, "--output", output)
+    assert result.returncode == 0, result.stderr
     assert json.loads(output.read_text()) == build_backend_profiles(observed_at=DAY)

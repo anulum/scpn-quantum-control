@@ -9,12 +9,11 @@
 
 from __future__ import annotations
 
-import runpy
-import sys
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _script_process import run_script
 
 pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
 
@@ -93,12 +92,10 @@ def test_unknown_cases_and_invalid_dates_refuse(case: str, as_of: str) -> None:
         build_operator_review_example(case, as_of=as_of)
 
 
-def test_actual_export_cli_entry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_actual_export_cli_entry(tmp_path: Path) -> None:
     """The real command entry calls the native producer with an explicit source date."""
     output = tmp_path / "fresh.json"
     args = ["--output", str(output), "--as-of", "2026-12-01T12:00:00Z"]
-    monkeypatch.setattr(sys, "argv", ["export_operator_review_dossiers.py", *args])
-    with pytest.raises(SystemExit) as result:
-        runpy.run_path("tools/export_operator_review_dossiers.py", run_name="__main__")
-    assert result.value.code == 0
+    result = run_script(Path("tools/export_operator_review_dossiers.py"), *args)
+    assert result.returncode == 0, result.stderr
     assert main([*args, "--check"]) == 0

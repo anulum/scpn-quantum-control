@@ -11,26 +11,22 @@ from __future__ import annotations
 
 import json
 import runpy
-import sys
 from pathlib import Path
 
 import pytest
+from _script_process import run_script
 
 jax = pytest.importorskip("jax")
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "run_kyma_v3_probe.py"
 
 
-def test_runner_writes_the_artefact_and_exits_cleanly(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_runner_writes_the_artefact_and_exits_cleanly(tmp_path: Path) -> None:
     """Check that runner writes the artefact and exits cleanly."""
     out = tmp_path / "result" / "kyma_v3.json"
-    argv = [str(SCRIPT), "--nominal-power-w", "12.5", "--commit", "abc123", "--out", str(out)]
-    monkeypatch.setattr(sys, "argv", [*argv, "--seeds", "0", "--epochs", "1"])
-    with pytest.raises(SystemExit) as stopped:
-        runpy.run_path(str(SCRIPT), run_name="__main__")
-    assert stopped.value.code == 0
+    arguments = ["--nominal-power-w", "12.5", "--commit", "abc123", "--out", str(out)]
+    completed = run_script(SCRIPT, *arguments, "--seeds", "0", "--epochs", "1")
+    assert completed.returncode == 0, completed.stderr
     artefact = json.loads(out.read_text(encoding="utf-8"))
     assert artefact["probe"] == "kyma_v3_symbolic_composition"
     assert artefact["pre_registration"].endswith(
@@ -39,7 +35,7 @@ def test_runner_writes_the_artefact_and_exits_cleanly(
     assert artefact["source_commit"] == "abc123"
     assert artefact["result"]["energy_proxy"]["nominal_power_w"] == 12.5
     assert artefact["result"]["seeds"] == [0]
-    printed = capsys.readouterr().out
+    printed = completed.stdout
     assert "pass=" in printed and "artefact ->" in printed
 
 

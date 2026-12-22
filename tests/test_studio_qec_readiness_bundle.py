@@ -10,13 +10,11 @@
 from __future__ import annotations
 
 import json
-import runpy
-import subprocess
-import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from _script_process import run_module
 
 if TYPE_CHECKING:
     from scpn_quantum_control.differentiable_claim_ledger import REPO_ROOT
@@ -244,30 +242,9 @@ def test_main_returns_one_when_the_gate_rejects(
     assert "forced rejection" in captured.err
 
 
-def test_module_entrypoint_executes_real_bundle(
-    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Execute the real ``python -m`` code path under exact coverage."""
-    module_name = "scpn_quantum_control.studio.qec_readiness_bundle"
-    monkeypatch.setattr(sys, "argv", [module_name])
-    monkeypatch.delitem(sys.modules, module_name, raising=False)
-    with pytest.raises(SystemExit) as stopped:
-        runpy.run_module(module_name, run_name="__main__")
-    captured = capsys.readouterr()
-    assert stopped.value.code == 0
-    assert json.loads(captured.out)["schema"] == "studio.qec-readiness.v1"
-
-
 def test_installed_module_entrypoint_runs_in_subprocess() -> None:
     """Run the installed public module without mocks or provider access."""
-    completed = subprocess.run(
-        [sys.executable, "-m", "scpn_quantum_control.studio.qec_readiness_bundle"],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=30,
-    )
+    completed = run_module("scpn_quantum_control.studio.qec_readiness_bundle")
     assert completed.returncode == 0, completed.stderr
     payload = json.loads(completed.stdout)
     assert payload["schema"] == "studio.qec-readiness.v1"

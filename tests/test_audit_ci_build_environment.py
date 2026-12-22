@@ -10,13 +10,12 @@
 from __future__ import annotations
 
 import importlib.metadata
-import runpy
 import shlex
-import sys
 from pathlib import Path
 from types import ModuleType
 
 import pytest
+from _script_process import run_script
 
 from tools import audit_ci_build_environment as build_audit
 
@@ -145,15 +144,9 @@ def test_cli_and_script_entrypoint_report_a_complete_repository(
     assert build_audit.main(["--repo-root", str(tmp_path)]) == 0
     assert f"Hatchling {build_audit.HATCHLING_VERSION}" in capsys.readouterr().out
 
-    original_argv = sys.argv
     script = REPO_ROOT / "tools" / "audit_ci_build_environment.py"
-    try:
-        sys.argv = [str(script), "--repo-root", str(tmp_path)]
-        with pytest.raises(SystemExit) as exc_info:
-            runpy.run_path(str(script), run_name="__main__")
-    finally:
-        sys.argv = original_argv
-    assert exc_info.value.code == 0
+    result = run_script(script, "--repo-root", tmp_path)
+    assert result.returncode == 0, result.stderr
 
 
 def test_project_metadata_rejects_malformed_and_incomplete_contracts() -> None:

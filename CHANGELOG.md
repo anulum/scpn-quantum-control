@@ -4,6 +4,13 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Tests: 54 test files run repository scripts and modules in processes of their own instead of executing them inside
+  the test process, 38 of them with a replaced `sys.argv`. CONTRIBUTING asks for real inputs in place of stand-ins.
+- Coverage: the focused lanes that start such processes record them through `tools/child_process.coveragerc`. Their
+  thresholds stay at exactly 100 % of statements and branches.
+- Preflight: the local resource-budget and whole-program-frontend lanes combine the coverage database they wrote.
+  Before, the combine step looked in the shared temporary folder and stopped with "No data to combine".
+
 ## [1.4.1] - 2026-12-13
 
 A corrective release for one input-validation defect of 1.4.0.

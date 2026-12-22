@@ -123,6 +123,7 @@ def build_coverage_gates(python: str) -> list[Gate]:
                 "coverage",
                 "combine",
                 f"--rcfile={WHOLE_PROGRAM_FRONTEND_CONTRACTS_COVERAGE_CONFIG}",
+                f"--data-file={WHOLE_PROGRAM_FRONTEND_CONTRACTS_COVERAGE_DATA_FILE}",
             ],
         ),
         (

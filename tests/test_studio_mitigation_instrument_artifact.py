@@ -10,15 +10,14 @@
 from __future__ import annotations
 
 import json
-import runpy
 import shutil
-import sys
 from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
 import pytest
+from _script_process import run_module
 
 pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
 
@@ -289,18 +288,7 @@ def test_committed_data_is_current(payload: dict[str, Any]) -> None:
     assert artifact.differences(committed, payload) == []
 
 
-def test_module_runs_as_a_script(monkeypatch: pytest.MonkeyPatch) -> None:
-    """``python -m ... --check`` exits with the check's status.
-
-    Parameters
-    ----------
-    monkeypatch
-        Sets the process arguments.
-
-    """
-    monkeypatch.setattr(sys, "argv", ["mitigation_instrument_artifact", "--check"])
-    with pytest.raises(SystemExit) as exited:
-        runpy.run_module(
-            "scpn_quantum_control.studio.mitigation_instrument_artifact", run_name="__main__"
-        )
-    assert exited.value.code == 0
+def test_module_runs_as_a_script() -> None:
+    """``python -m ... --check`` exits with the check's status."""
+    result = run_module("scpn_quantum_control.studio.mitigation_instrument_artifact", "--check")
+    assert result.returncode == 0, result.stderr

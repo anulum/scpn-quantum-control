@@ -9,13 +9,12 @@
 
 from __future__ import annotations
 
-import runpy
-import sys
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from _script_process import run_script
 
 if TYPE_CHECKING:
     from scpn_quantum_control.studio.executive import (
@@ -123,20 +122,17 @@ def test_generated_compile_script_embeds_digest_and_compiles() -> None:
 
 
 def test_generated_compile_script_executes_real_entrypoint(
-    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    tmp_path: Path,
 ) -> None:
     """Run the generated script and verify its sealed digest through the public API."""
     record = run_action(_request(), registry=_registry())
     assert record.script is not None
     script_path = tmp_path / record.script.filename
     script_path.write_text(record.script.source, encoding="utf-8")
-    monkeypatch.setattr(sys, "argv", [str(script_path)])
+    completed = run_script(script_path)
 
-    with pytest.raises(SystemExit) as excinfo:
-        runpy.run_path(str(script_path), run_name="__main__")
-
-    assert excinfo.value.code == 0
-    assert capsys.readouterr().out.strip() == (
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.strip() == (
         f"input_sha256={record.result.outputs['input_sha256']} verified"
     )
 
@@ -237,7 +233,7 @@ def test_supported_program_source_emits_original_ir_without_execution() -> None:
 
 
 def test_source_reproduction_script_emits_only_original_source(
-    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    tmp_path: Path,
 ) -> None:
     """Execute the generated safe producer through its actual public import."""
     source = 'OPENQASM 2.0; include "qelib1.inc"; qreg q[1]; // inert quote """\nrz(-0.0) q[0];'
@@ -250,12 +246,10 @@ def test_source_reproduction_script_emits_only_original_source(
     assert record.script is not None
     script = tmp_path / record.script.filename
     script.write_text(record.script.source, encoding="utf-8")
-    monkeypatch.setattr(sys, "argv", [str(script)])
-    with pytest.raises(SystemExit) as exit_info:
-        runpy.run_path(str(script), run_name="__main__")
-    assert exit_info.value.code == 0
+    completed = run_script(script)
+    assert completed.returncode == 0, completed.stderr
     assert (
-        capsys.readouterr().out.strip()
+        completed.stdout.strip()
         == f"source_sha256={record.result.outputs['source_sha256']} emitted_not_executed"
     )
 
@@ -317,7 +311,7 @@ _TRACE_SOURCE = 'OPENQASM 2.0;\ninclude "qelib1.inc";\nqreg q[1];\nh q[0];\n'
 
 
 def test_compiler_trace_request_emits_native_pass_evidence_and_a_script(
-    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    tmp_path: Path,
 ) -> None:
     """A trace request qualifies the native pass, executes nothing and reproduces itself.
 
@@ -352,11 +346,9 @@ def test_compiler_trace_request_emits_native_pass_evidence_and_a_script(
     assert record.script is not None
     script = tmp_path / record.script.filename
     script.write_text(record.script.source, encoding="utf-8")
-    monkeypatch.setattr(sys, "argv", [str(script)])
-    with pytest.raises(SystemExit) as exit_info:
-        runpy.run_path(str(script), run_name="__main__")
-    assert exit_info.value.code == 0
-    assert f'"sha256":"{trace["sha256"]}"' in capsys.readouterr().out.replace(" ", "")
+    completed = run_script(script)
+    assert completed.returncode == 0, completed.stderr
+    assert f'"sha256":"{trace["sha256"]}"' in completed.stdout.replace(" ", "")
 
 
 def test_compiler_trace_defaults_to_the_second_optimisation_level() -> None:

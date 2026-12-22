@@ -210,8 +210,12 @@ python tools/preflight.py
 - Cover the happy path, at least one edge case, and the relevant failure path.
 - For numerical code, assert invariants such as Hermiticity, finite values,
   shape contracts, probability normalisation, or documented error bounds.
-- For hardware-facing code, use simulator or mocked provider boundaries by
-  default.
+- For hardware-facing code, use a simulator or the provider's own offline
+  backend by default.
+- Run the real code. Do not replace functions, streams, environments or
+  programs with stand-ins. Give the code a real input that reaches the case, and
+  run a script in its own process with `tests/_script_process.py`. Where a
+  replacement is the only way, state the reason in the test.
 
 The whole test tree has measured legacy typing debt. CI and local preflight
 therefore enforce an additive strict-mypy cohort instead of pretending all test

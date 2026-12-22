@@ -9,11 +9,10 @@
 
 from __future__ import annotations
 
-import runpy
-import sys
 from pathlib import Path
 
 import pytest
+from _script_process import run_script
 
 from tools import audit_workflow_job_timeouts as gate
 
@@ -90,19 +89,8 @@ def test_bounded_and_reusable_jobs_pass(tmp_path: Path) -> None:
     assert gate.job_timeout_findings("w.yml", None) == ["w.yml: jobs must be a mapping"]
 
 
-def test_repository_workflows_are_all_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every job in this repository's workflows declares a bounded timeout.
-
-    Parameters
-    ----------
-    monkeypatch
-        Supplies the real command's argument vector.
-
-    """
+def test_repository_workflows_are_all_bounded() -> None:
+    """Every job in this repository's workflows declares a bounded timeout."""
     assert gate.audit(gate.REPOSITORY_ROOT) == []
-    monkeypatch.setattr(sys, "argv", ["audit_workflow_job_timeouts.py"])
-    with pytest.raises(SystemExit) as exit_status:
-        runpy.run_path(
-            str(gate.REPOSITORY_ROOT / "tools/audit_workflow_job_timeouts.py"), run_name="__main__"
-        )
-    assert exit_status.value.code == 0
+    result = run_script(Path("tools/audit_workflow_job_timeouts.py"))
+    assert result.returncode == 0, result.stderr
