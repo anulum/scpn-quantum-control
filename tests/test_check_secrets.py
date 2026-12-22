@@ -5,418 +5,381 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — Tests for vault-pattern secret scanner
-"""Tests for the vault-pattern secret scanner."""
+"""The vault-pattern secret scanner, run as its hook runs it on real Git repositories."""
 
 from __future__ import annotations
 
-import importlib.util
+import os
 import subprocess
-import sys
+from collections.abc import Mapping
 from pathlib import Path
-from types import ModuleType
 
 import pytest
+from _script_process import REPOSITORY, run_script
+
+from tools.check_secrets import main
+
+SCRIPT = REPOSITORY / "tools" / "check_secrets.py"
+CANDIDATE = "CredentialCandidate123!"
+# The words are joined here so that this file holds no line the scanner itself reports.
+PASSWORD = "pass" + "word"
+SECRET = "se" + "cret"
 
 
-def _load_tool_module(module_name: str, filename: str) -> ModuleType:
-    module_path = Path(__file__).resolve().parents[1] / "tools" / filename
-    spec = importlib.util.spec_from_file_location(module_name, module_path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"Cannot load {module_name} from {module_path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[module_name] = module
-    spec.loader.exec_module(module)
-    return module
+def _environment(**changes: str) -> dict[str, str]:
+    """Return this process's environment without the repository a running Git hook names."""
+    kept = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    kept.pop("ANULUM_VAULT_PATH", None)
+    return kept | changes
 
 
-_check_secrets = _load_tool_module("check_secrets_for_tests", "check_secrets.py")
+def _git(repository: Path, *arguments: str) -> None:
+    subprocess.run(
+        ["git", *arguments], cwd=repository, env=_environment(), check=True, capture_output=True
+    )
 
 
-def _vault_with_candidate(tmp_path: Path, candidate: str = "CredentialCandidate123!") -> Path:
+@pytest.fixture
+def repository(tmp_path: Path) -> Path:
+    """Return a new Git repository with one committed file."""
+    root = tmp_path / "repository"
+    root.mkdir()
+    _git(root, "init", "--quiet")
+    _git(root, "config", "user.name", "Test Author")
+    _git(root, "config", "user.email", "author@example.invalid")
+    (root / "kept.txt").write_text(f"old value {CANDIDATE}\nsafe\n", encoding="utf-8")
+    _git(root, "add", "--all")
+    _git(root, "commit", "--quiet", "--message", "first")
+    return root
+
+
+@pytest.fixture
+def vault(tmp_path: Path) -> Path:
+    """Return a vault that holds one credential."""
+    path = tmp_path / "CREDENTIALS.md"
+    path.write_text(f"api credential: {CANDIDATE}\n", encoding="utf-8")
+    return path
+
+
+def _stage(repository: Path, name: str, text: str) -> None:
+    (repository / name).write_text(text, encoding="utf-8")
+    _git(repository, "add", "--all")
+
+
+def _scan(
+    folder: Path, vault: Path, *options: str, environment: Mapping[str, str] | None = None
+) -> tuple[int, str, str]:
+    env = _environment() if environment is None else environment
+    done = run_script(SCRIPT, "--vault", vault, *options, cwd=folder, env=env)
+    assert CANDIDATE not in done.stdout + done.stderr
+    return done.returncode, done.stdout, done.stderr
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        "{}",
+        "`{}`",
+        '"{}"',
+        "'{}'",
+        "**{}**",
+        "({})",
+        "<{}>",
+        "{},",
+        "|{}|",
+        "| service | `{}` |",
+        "service|{}|owner",
+        "key:{}",
+        "KEY={}",
+        "`login:{}`",
+    ],
+)
+def test_a_staged_credential_is_found_however_the_vault_writes_it(
+    repository: Path, tmp_path: Path, written: str
+) -> None:
+    """A leak repeats the value alone, without what the vault puts around it."""
     vault = tmp_path / "CREDENTIALS.md"
-    vault.write_text(f"api credential: {candidate}\n", encoding="utf-8")
-    return vault
+    vault.write_text(f"entry {written.format(CANDIDATE)} end\n", encoding="utf-8")
+    _stage(repository, "settings.py", f"value = '{CANDIDATE}'\n")
+
+    status, output, _ = _scan(repository, vault)
+
+    assert status == 1
+    assert "1 vault token match(es) in staged changes" in output
+    assert "keyword-password" not in output
+    assert "Cre***<" in output and "(settings.py:1)" in output
 
 
-def test_extract_vault_tokens_keeps_credential_shaped_values_and_ignores_docs(
-    tmp_path: Path,
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "https://github.com/anulum/scpn-quantum-control2",
+        "(https://example.test/page123XYZabc)",
+        "`scpn-quantum-control-2026`",
+        "plainalphabeticcredential",
+        "short1",
+        "aaa111aaa111aaa1",
+        "!!!!@@@@####$$$$",
+        "aaaabbbbcccc1111",
+        "1.4.1-rc1+build.20261222",
+    ],
+)
+def test_a_vault_entry_that_is_no_credential_matches_nothing(
+    repository: Path, tmp_path: Path, entry: str
 ) -> None:
-    """Vault extraction keeps credential-shaped values and ignores documentation text."""
+    """Links, names, words and regular strings of a vault may appear in the repository."""
     vault = tmp_path / "CREDENTIALS.md"
-    candidate = "CredentialCandidate123!"
-    vault.write_text(
-        "\n".join(
-            [
-                "https://github.com/anulum/scpn-quantum-control",
-                "plainalphabeticcredential",
-                f"api credential: {candidate}",
-            ]
-        ),
-        encoding="utf-8",
-    )
+    vault.write_text(f"{entry}\n{CANDIDATE}\n", encoding="utf-8")
+    _stage(repository, "notes.txt", f"see {entry}\n")
 
-    tokens = _check_secrets.extract_vault_tokens(vault)
-
-    assert candidate in tokens
-    assert "https://github.com/anulum/scpn-quantum-control" not in tokens
-    assert "plainalphabeticcredential" not in tokens
+    assert _scan(repository, vault) == (0, "", "")
+    assert _scan(repository, vault, "--show-count")[1].count("extracted 1 candidate") == 1
 
 
-def test_extract_vault_tokens_returns_empty_for_missing_vault(tmp_path: Path) -> None:
-    """A missing vault gives no tokens."""
-    assert _check_secrets.extract_vault_tokens(tmp_path / "missing.md") == set()
-
-
-def test_ignorable_token_boundaries() -> None:
-    """Short, URL-like and low-entropy tokens are ignorable."""
-    assert _check_secrets._shannon_entropy("") == 0.0
-    assert _check_secrets._is_ignorable("short")
-    assert _check_secrets._is_ignorable("https://example.test/abc123XYZ")
-    assert _check_secrets._is_ignorable("plainalphabeticcredential")
-    assert _check_secrets._is_ignorable("aaa111aaa111aaa1")
-    assert _check_secrets._is_ignorable("!!!!@@@@####$$$$")
-    assert _check_secrets._is_ignorable("aaaabbbbcccc1111")
-
-
-def test_scan_for_tokens_checks_only_added_diff_lines() -> None:
-    """Token scanning checks only added diff lines."""
-    candidate_value = "CredentialCandidate123!"
-    diff = "\n".join(
-        [
-            "diff --git a/file.py b/file.py",
-            f"-old_value = '{candidate_value}'",
-            "+++ b/file.py",
-            "+safe = 'placeholder'",
-        ]
-    )
-
-    assert _check_secrets.scan_for_tokens(diff, {candidate_value}) == []
-    assert _check_secrets.scan_for_tokens(
-        f"+new_value = '{candidate_value}'", {candidate_value}
-    ) == [(candidate_value, 1)]
-
-
-def test_scan_for_tokens_returns_empty_for_missing_inputs() -> None:
-    """Missing input gives no matches."""
-    assert _check_secrets.scan_for_tokens("", {"CredentialCandidate123!"}) == []
-    assert _check_secrets.scan_for_tokens("+x", set()) == []
-
-
-def test_resolve_git_executable_returns_none_when_missing(
-    monkeypatch: pytest.MonkeyPatch,
+def test_the_value_of_a_named_entry_may_be_no_credential_itself(
+    repository: Path, tmp_path: Path
 ) -> None:
-    """A missing PATH lookup is not admitted as git."""
-    monkeypatch.setattr(_check_secrets.shutil, "which", lambda _name: None)
+    """A vault that names a public repository does not make that name a credential."""
+    vault = tmp_path / "CREDENTIALS.md"
+    vault.write_text("repository:scpn-quantum-control-2026\n", encoding="utf-8")
+    _stage(repository, "notes.txt", "see scpn-quantum-control-2026\n")
 
-    assert _check_secrets._resolve_git_executable() is None
+    assert _scan(repository, vault) == (0, "", "")
 
 
-def test_resolve_git_executable_rejects_stale_path(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+def test_a_value_too_short_without_its_wrapping_is_matched_with_it(
+    repository: Path, tmp_path: Path
 ) -> None:
-    """A stale PATH lookup result is not admitted as git."""
-    missing = tmp_path / "missing-git"
-    monkeypatch.setattr(_check_secrets.shutil, "which", lambda _name: str(missing))
+    """Sixteen characters are the least a credential needs; its brackets may complete them."""
+    vault = tmp_path / "CREDENTIALS.md"
+    vault.write_text("(Abcdef123456789)\n", encoding="utf-8")
+    _stage(repository, "bare.txt", "Abcdef123456789\n")
+    assert _scan(repository, vault)[0] == 0
 
-    assert _check_secrets._resolve_git_executable() is None
+    _stage(repository, "wrapped.txt", "(Abcdef123456789)\n")
+    status, output, _ = _scan(repository, vault)
+    assert status == 1 and "(wrapped.txt:1)" in output
 
 
-def test_resolve_git_executable_rejects_non_executable_file(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+def test_only_added_text_counts_and_every_added_line_does(repository: Path, vault: Path) -> None:
+    """A removed line is no leak; added text is one even where it looks like a diff header."""
+    _stage(repository, "kept.txt", "safe\n")
+    assert _scan(repository, vault) == (0, "", "")
+
+    _stage(repository, "patch.txt", f"first\n++ b/{CANDIDATE}\nsafe\x0c{CANDIDATE}\n")
+    status, output, _ = _scan(repository, vault)
+    assert status == 1
+    assert "2 vault token match(es)" in output
+    assert "(patch.txt:2, patch.txt:3)" in output
+
+
+def test_a_change_inside_a_file_is_reported_at_its_own_line(repository: Path, vault: Path) -> None:
+    """The place is the line of the new file, for each of several files."""
+    lines = [f"line {number}" for number in range(40)]
+    _stage(repository, "long.txt", "\n".join(lines))
+    _git(repository, "commit", "--quiet", "--message", "long")
+    lines[29] = CANDIDATE
+    _stage(repository, "long.txt", "\n".join(lines))
+    _stage(repository, "súbor s medzerou.txt", f"\n{CANDIDATE}\n")
+
+    status, output, _ = _scan(repository, vault)
+
+    assert status == 1
+    assert "(long.txt:30, súbor s medzerou.txt:2)" in output
+
+
+@pytest.mark.parametrize(
+    "setting",
+    [
+        ("color.diff", "always"),
+        ("diff.external", "true"),
+        ("diff.noprefix", "true"),
+        ("diff.mnemonicPrefix", "true"),
+        ("core.quotePath", "true"),
+    ],
+)
+def test_the_diff_settings_of_the_user_hide_nothing(
+    repository: Path, vault: Path, setting: tuple[str, str]
 ) -> None:
-    """A non-executable file is not admitted as git."""
-    candidate = tmp_path / "git"
-    candidate.write_text("#!/bin/sh\n", encoding="utf-8")
-    candidate.chmod(0o644)
-    monkeypatch.setattr(_check_secrets.shutil, "which", lambda _name: str(candidate))
+    """The scanner reads the same diff whatever Git shows its user."""
+    _git(repository, "config", *setting)
+    _stage(repository, "kľúč.txt", f"{CANDIDATE}\n")
 
-    assert _check_secrets._resolve_git_executable() is None
+    status, output, _ = _scan(repository, vault)
 
-
-def test_resolve_git_executable_and_run_git_admit_current_git() -> None:
-    """The resolver returns an executable path that can run a harmless git command."""
-    git_executable = _check_secrets._resolve_git_executable()
-
-    assert git_executable is not None
-    result = _check_secrets._run_git(git_executable, "--version")
-    assert result.stdout.startswith("git version ")
+    assert status == 1 and "(kľúč.txt:1)" in output
 
 
-def test_get_staged_diff_falls_back_without_admitted_git(
-    monkeypatch: pytest.MonkeyPatch,
+def test_a_git_that_cannot_answer_fails_the_check(
+    repository: Path, vault: Path, tmp_path: Path
 ) -> None:
-    """Staged-diff scanning does not launch a partial git command."""
-    monkeypatch.setattr(_check_secrets, "_resolve_git_executable", lambda: None)
+    """No Git, a Git that does not start and a repository it cannot read report no success."""
+    _stage(repository, "settings.py", f"{CANDIDATE}\n")
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    broken = tmp_path / "broken"
+    broken.mkdir()
+    (broken / "git").write_text(f"#!{tmp_path}/no-interpreter\n", encoding="utf-8")
+    (broken / "git").chmod(0o755)
 
-    assert _check_secrets.get_staged_diff() == ""
+    for folder, search_path, reason in (
+        (repository, empty, "git is not on the search path"),
+        (repository, broken, "git does not start"),
+        (tmp_path, None, "git ended with status"),
+    ):
+        environment = _environment(GIT_CEILING_DIRECTORIES=str(tmp_path.parent))
+        if search_path is not None:
+            environment["PATH"] = str(search_path)
+        for options in ((), ("--all",)):
+            status, output, error = _scan(folder, vault, *options, environment=environment)
+            assert (status, output) == (2, ""), (reason, options)
+            assert f"nothing was checked: {reason}" in error
+
+    (repository / ".git" / "index").write_bytes(b"not an index")
+    for options in ((), ("--all",)):
+        status, output, error = _scan(repository, vault, *options)
+        assert (status, output) == (2, "")
+        assert "nothing was checked: git ended with status 128" in error
 
 
-def test_get_staged_diff_returns_git_stdout(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The staged diff is git's zero-context cached diff."""
-    monkeypatch.setattr(_check_secrets, "_resolve_git_executable", lambda: "/usr/bin/git")
+def test_the_whole_tree_is_read_from_any_folder(repository: Path, vault: Path) -> None:
+    """Every tracked text file counts, whatever its name and wherever the scan starts."""
+    inner = repository / "inner"
+    inner.mkdir()
+    (inner / "deep.txt").write_text(f"{CANDIDATE}\n", encoding="utf-8")
+    (repository / "kľúč.txt").write_text(f"\n\n{CANDIDATE}\n", encoding="utf-8")
+    (repository / "nowhere").symlink_to("missing")
+    (repository / "image.png").write_text(CANDIDATE, encoding="utf-8")
+    (repository / "plain.txt").write_text("nothing to see\n", encoding="utf-8")
+    (repository / "deleted.txt").write_text(CANDIDATE, encoding="utf-8")
+    _git(repository, "add", "--all")
+    (repository / "deleted.txt").unlink()
+    (repository / "untracked.txt").write_text(CANDIDATE, encoding="utf-8")
 
-    def fake_run_git(
-        _git_executable: str,
-        *args: str,
-    ) -> subprocess.CompletedProcess[str]:
-        assert args == ("diff", "--cached", "--unified=0")
-        return subprocess.CompletedProcess(args, 0, stdout="+secret = literal-value\n")
-
-    monkeypatch.setattr(_check_secrets, "_run_git", fake_run_git)
-
-    assert _check_secrets.get_staged_diff() == "+secret = literal-value\n"
+    for folder in (repository, inner):
+        status, output, _ = _scan(folder, vault, "--all")
+        assert status == 1
+        assert "3 vault token match(es) in working tree" in output
+        assert "(inner/deep.txt:1, kept.txt:1, kľúč.txt:3)" in output
 
 
-def test_get_staged_diff_returns_empty_when_git_disappears(
-    monkeypatch: pytest.MonkeyPatch,
+def test_a_tracked_file_that_cannot_be_read_fails_the_check(repository: Path, vault: Path) -> None:
+    """A file the scanner cannot read may hold anything, so the check does not pass."""
+    # The kernel lets nobody, not even the superuser, read this process memory from its start.
+    (repository / "memory").symlink_to("/proc/self/mem")
+    _git(repository, "add", "--all")
+
+    status, _, error = _scan(repository, vault, "--all")
+
+    assert status == 2
+    assert "nothing was checked: memory cannot be read: OSError" in error
+
+
+@pytest.mark.parametrize(
+    ("line", "shown"),
+    [
+        (f"{SECRET} = literal-value", f"{SECRET} = lit***<13ch>"),
+        (f"// {SECRET}: literal-value", f"{SECRET} = lit***<13ch>"),
+        (f"{SECRET.upper()} = literal-value", f"{SECRET.upper()} = lit***<13ch>"),
+        (f"{SECRET} = 123.abc", f"{SECRET} = 123***<7ch>"),
+        (f"{PASSWORD}: xyz-123", f"{PASSWORD} = xyz***<7ch>"),
+        (f'{PASSWORD} = "hunter2abc"', f"{PASSWORD} = hun***<10ch>"),
+        (f"{PASSWORD} = ;;ab-c;;", f"{PASSWORD} = <4ch>"),
+    ],
+)
+def test_a_literal_password_is_reported_without_a_vault_entry(
+    repository: Path, vault: Path, line: str, shown: str
 ) -> None:
-    """Without git the staged diff is empty."""
-    monkeypatch.setattr(_check_secrets, "_resolve_git_executable", lambda: "/usr/bin/git")
+    """A keyword followed by a literal value is a leak however short the value is."""
+    _stage(repository, "settings.txt", f"{line}\n")
 
-    def fake_run_git(_git_executable: str, *args: str) -> subprocess.CompletedProcess[str]:
-        raise FileNotFoundError
+    status, output, _ = _scan(repository, vault)
 
-    monkeypatch.setattr(_check_secrets, "_run_git", fake_run_git)
+    assert status == 1
+    assert "1 keyword-password match(es) in staged changes" in output
+    assert "vault token" not in output
+    assert f"  - {shown}  (settings.txt:1)\n" in output
 
-    assert _check_secrets.get_staged_diff() == ""
 
-
-def test_get_working_tree_content_falls_back_without_admitted_git(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize(
+    "line",
+    [
+        f"{PASSWORD} = '<password>'",
+        f"{PASSWORD} = 'changeme'",
+        "api_key = os.environ['API_KEY']",
+        "api_key = build_key()",
+        "api_key = settings['KEY-1']",
+        "token = fake_token-for-tests",
+        "token = args.token",
+        "access_key = cfg.access_key",
+        "passwd = $FTP_PASS",
+        f"{PASSWORD} = {PASSWORD}_value",
+        "token: float64",
+        f'{SECRET} = "pending"',
+    ],
+)
+def test_a_placeholder_or_a_reference_is_no_password(
+    repository: Path, vault: Path, line: str
 ) -> None:
-    """Full-tree scanning treats unavailable git as empty scanner input."""
-    monkeypatch.setattr(_check_secrets, "_resolve_git_executable", lambda: None)
+    """Placeholders, variables, calls and types name a credential without holding one."""
+    _stage(repository, "settings.txt", f"{line}\n")
 
-    assert _check_secrets.get_working_tree_content() == ""
+    assert _scan(repository, vault) == (0, "", "")
 
 
-def test_get_working_tree_content_reads_tracked_text_files(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+def test_a_repeated_leak_is_listed_once_with_its_first_places(
+    repository: Path, vault: Path
 ) -> None:
-    """The working-tree content is the tracked text files."""
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(_check_secrets, "_resolve_git_executable", lambda: "/usr/bin/git")
-    (tmp_path / "tracked.txt").write_text("plain text\n", encoding="utf-8")
-    (tmp_path / "image.png").write_bytes(b"\x89PNG")
-    (tmp_path / "unreadable.txt").write_text("hidden\n", encoding="utf-8")
-    (tmp_path / "directory").mkdir()
-    original_read_text = Path.read_text
+    """Both kinds of match appear in one report that names the remedy."""
+    _stage(repository, "many.txt", f"{CANDIDATE}\n" * 5 + f"{SECRET} = literal-value\n" * 3)
 
-    def fake_read_text(
-        self: Path,
-        encoding: str | None = None,
-        errors: str | None = None,
-    ) -> str:
-        if self.name == "unreadable.txt":
-            raise OSError("cannot read")
-        return original_read_text(self, encoding=encoding, errors=errors)
+    status, output, _ = _scan(repository, vault)
 
-    def fake_run_git(
-        _git_executable: str,
-        *args: str,
-    ) -> subprocess.CompletedProcess[str]:
-        assert args == ("ls-files",)
-        return subprocess.CompletedProcess(
-            args,
-            0,
-            stdout="tracked.txt\nimage.png\nmissing.txt\nunreadable.txt\ndirectory\n",
-        )
-
-    monkeypatch.setattr(Path, "read_text", fake_read_text)
-    monkeypatch.setattr(_check_secrets, "_run_git", fake_run_git)
-
-    assert _check_secrets.get_working_tree_content() == "plain text\n"
+    assert status == 1
+    assert "5 vault token match(es)" in output and "3 keyword-password match(es)" in output
+    assert output.count("  - ") == 2
+    assert "(many.txt:1, many.txt:2, many.txt:3 and 2 more)" in output
+    assert "(many.txt:6, many.txt:7, many.txt:8)" in output
+    assert "Remove the credentials" in output
 
 
-def test_get_working_tree_content_returns_empty_when_git_disappears(
-    monkeypatch: pytest.MonkeyPatch,
+def test_the_scan_is_skipped_only_without_a_vault(repository: Path, tmp_path: Path) -> None:
+    """A machine without a vault passes with a warning; a vault nobody can read does not."""
+    _stage(repository, "settings.py", f"{CANDIDATE}\n")
+    status, output, error = _scan(repository, tmp_path / "missing.md")
+    assert (status, output) == (0, "")
+    assert "vault not found or empty" in error
+
+    (tmp_path / "folder.md").mkdir()
+    (tmp_path / "latin.md").write_bytes(b"\xe9\xff\xfe")
+    for name, reason in (("folder.md", "IsADirectoryError"), ("latin.md", "UnicodeDecodeError")):
+        status, output, error = _scan(repository, tmp_path / name)
+        assert (status, output) == (2, "")
+        assert f"nothing was checked: the vault cannot be read: {reason}" in error
+
+
+def test_the_default_vault_is_the_named_one_or_the_one_in_the_home_folder(
+    repository: Path, vault: Path, tmp_path: Path
 ) -> None:
-    """Without git the working-tree content is empty."""
-    monkeypatch.setattr(_check_secrets, "_resolve_git_executable", lambda: "/usr/bin/git")
+    """Without options the hook finds the vault of the user who runs it."""
+    _stage(repository, "settings.py", f"{CANDIDATE}\n")
+    home = tmp_path / "home"
+    folder = home / ".config" / "scpn-quantum-control"
+    folder.mkdir(parents=True)
 
-    def fake_run_git(_git_executable: str, *args: str) -> subprocess.CompletedProcess[str]:
-        raise FileNotFoundError
+    def status(**changes: str) -> int:
+        env = _environment(HOME=str(home), **changes)
+        return run_script(SCRIPT, cwd=repository, env=env).returncode
 
-    monkeypatch.setattr(_check_secrets, "_run_git", fake_run_git)
-
-    assert _check_secrets.get_working_tree_content() == ""
-
-
-def test_scan_keyword_passwords_flags_literals_and_skips_placeholders() -> None:
-    """Keyword passwords with literals are flagged and placeholders skipped."""
-    key_password = "pass" + "word"
-    key_api = "api" + "_key"
-    key_token = "tok" + "en"
-    key_secret = "se" + "cret"
-    content = "\n".join(
-        [
-            f"+{key_password} = '<password>'",
-            f"+{key_api} = os.environ['API_KEY']",
-            f"+{key_token} = fake_token_for_tests",
-            f"+{key_secret} = literal-value",
-        ]
-    )
-
-    hits = _check_secrets.scan_keyword_passwords(content)
-
-    assert hits == [(key_secret, "literal-value", 4)]
+    assert status() == 0
+    assert status(ANULUM_VAULT_PATH=str(vault)) == 1
+    (folder / "credentials.md").write_bytes(vault.read_bytes())
+    assert status() == 1
 
 
-def test_scan_keyword_passwords_handles_empty_and_diff_metadata() -> None:
-    """Empty input and diff metadata are handled."""
-    key_secret = "se" + "cret"
-    content = "\n".join(
-        [
-            "diff --git a/file.py b/file.py",
-            f"-{key_secret} = removed-value",
-            "+++ b/file.py",
-            f"+// {key_secret} = literal-value",
-        ]
-    )
-
-    assert _check_secrets.scan_keyword_passwords("") == []
-    assert _check_secrets.scan_keyword_passwords(content) == [(key_secret, "literal-value", 4)]
-
-
-def test_scan_keyword_passwords_skips_variable_references_and_identifiers() -> None:
-    """Variable references and identifiers are skipped."""
-    content = "\n".join(
-        [
-            "+token = args.token",
-            "+password = password_value",
-            "+access_key = cfg.access_key",
-            "+passwd = $FTP_PASS",
-        ]
-    )
-
-    assert _check_secrets.scan_keyword_passwords(content) == []
-
-
-def test_scan_keyword_passwords_skips_calls_and_exact_markdown_states() -> None:
-    """Calls and exact Markdown states are skipped."""
-    key_secret = "se" + "cret"
-    content = "\n".join(
-        [
-            f"+{key_secret} = build_secret()",
-            f"+{key_secret} = config['SECRET']",
-            f"+{key_secret} = pending",
-        ]
-    )
-
-    assert _check_secrets.scan_keyword_passwords(content) == []
-
-
-def test_scan_keyword_passwords_keeps_non_identifier_dotted_literals() -> None:
-    """Dotted literals that are not identifiers are kept."""
-    key_secret = "se" + "cret"
-
-    assert _check_secrets.scan_keyword_passwords(f"+{key_secret} = 123.abc") == [
-        (key_secret, "123.abc", 1)
-    ]
-
-
-def test_redact_preserves_prefix_and_length_only() -> None:
-    """Redaction keeps only a prefix and the length."""
-    assert _check_secrets.redact("abcdef123456") == "abc***<12ch>"
-    assert _check_secrets.redact("abc") == "<3ch>"
-
-
-def test_main_skips_missing_vault(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+def test_the_command_also_takes_its_arguments_from_a_caller(
+    vault: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Without a vault the command passes and says why."""
-    monkeypatch.setattr(sys, "argv", ["check_secrets.py", "--vault", str(tmp_path / "missing.md")])
-
-    assert _check_secrets.main() == 0
-    assert "vault not found or empty" in capsys.readouterr().err
-
-
-def test_main_show_count(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """The command reports the candidate count."""
-    vault = _vault_with_candidate(tmp_path)
-    monkeypatch.setattr(sys, "argv", ["check_secrets.py", "--vault", str(vault), "--show-count"])
-
-    assert _check_secrets.main() == 0
-    assert "extracted 1 candidate tokens" in capsys.readouterr().out
-
-
-def test_main_returns_zero_when_selected_scope_is_empty(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """An empty scope passes."""
-    vault = _vault_with_candidate(tmp_path)
-    monkeypatch.setattr(sys, "argv", ["check_secrets.py", "--vault", str(vault), "--all"])
-    monkeypatch.setattr(_check_secrets, "get_working_tree_content", lambda: "")
-
-    assert _check_secrets.main() == 0
-
-
-def test_main_returns_zero_when_no_hits(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """No matches pass."""
-    vault = _vault_with_candidate(tmp_path)
-    monkeypatch.setattr(sys, "argv", ["check_secrets.py", "--vault", str(vault)])
-    monkeypatch.setattr(_check_secrets, "get_staged_diff", lambda: "+safe = 'placeholder'\n")
-
-    assert _check_secrets.main() == 0
-
-
-def test_main_reports_vault_and_keyword_hits(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Vault and keyword matches fail with their counts."""
-    candidate = "CredentialCandidate123!"
-    vault = _vault_with_candidate(tmp_path, candidate)
-    key_secret = "se" + "cret"
-    monkeypatch.setattr(sys, "argv", ["check_secrets.py", "--vault", str(vault), "--all"])
-    monkeypatch.setattr(
-        _check_secrets,
-        "get_working_tree_content",
-        lambda: "\n".join(
-            [
-                f"first = '{candidate}'",
-                f"second = '{candidate}'",
-                f"{key_secret} = literal-value",
-                f"{key_secret} = literal-value",
-            ]
-        ),
-    )
-
-    assert _check_secrets.main() == 1
-    out = capsys.readouterr().out
-    assert "2 vault token match(es) in working tree" in out
-    assert "2 keyword-password match(es) in working tree" in out
-    assert "CredentialCandidate123!" not in out
-
-
-def test_main_reports_vault_hits_without_keyword_hits(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Vault matches alone fail with their count."""
-    candidate = "CredentialCandidate123!"
-    vault = _vault_with_candidate(tmp_path, candidate)
-    monkeypatch.setattr(sys, "argv", ["check_secrets.py", "--vault", str(vault)])
-    monkeypatch.setattr(_check_secrets, "get_staged_diff", lambda: f"+value = '{candidate}'\n")
-
-    assert _check_secrets.main() == 1
-    out = capsys.readouterr().out
-    assert "1 vault token match(es) in staged changes" in out
-    assert "keyword-password" not in out
-
-
-def test_main_reports_keyword_hits_without_vault_hits(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Keyword matches alone fail with their count."""
-    vault = _vault_with_candidate(tmp_path)
-    key_secret = "se" + "cret"
-    monkeypatch.setattr(sys, "argv", ["check_secrets.py", "--vault", str(vault)])
-    monkeypatch.setattr(
-        _check_secrets, "get_staged_diff", lambda: f"+{key_secret} = literal-value\n"
-    )
-
-    assert _check_secrets.main() == 1
-    out = capsys.readouterr().out
-    assert "1 keyword-password match(es) in staged changes" in out
-    assert "vault token" not in out
+    """Another tool can call the command with its own arguments."""
+    assert main(["--vault", str(vault), "--show-count"]) == 0
+    assert capsys.readouterr().out == ("[check-secrets] extracted 1 candidate tokens from vault\n")

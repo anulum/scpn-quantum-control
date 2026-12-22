@@ -4,6 +4,12 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Security: the local credential scan (`tools/check_secrets.py`) finds a vault credential however the vault writes it:
+  in backticks, quotes, brackets, bold, a table or as `name:value`. Before, it kept that punctuation in the search
+  term and missed the leaked value. It also reads its default vault below the home folder, files with non-ASCII names,
+  added lines that look like a diff header, and quoted passwords with a digit, and it ignores the user's diff settings.
+- Security: the same scan fails with status 2 when Git, a tracked file or the vault cannot be read. Before, it reported
+  success. A missing vault still skips the scan with a warning. Each match names its file and line.
 - Tests: 54 test files run repository scripts and modules in processes of their own instead of executing them inside
   the test process, 38 of them with a replaced `sys.argv`. CONTRIBUTING asks for real inputs in place of stand-ins.
 - Coverage: the focused lanes that start such processes record them through `tools/child_process.coveragerc`. Their

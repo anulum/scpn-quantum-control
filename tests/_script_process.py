@@ -18,17 +18,19 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 
 
 def _run(
-    command: list[str], timeout: float, cwd: Path = REPOSITORY
+    command: list[str], timeout: float, cwd: Path, env: Mapping[str, str] | None = None
 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, *command],
         cwd=cwd,
+        env=env,
         capture_output=True,
         text=True,
         timeout=timeout,
@@ -37,9 +39,13 @@ def _run(
 
 
 def run_script(
-    script: Path, *arguments: str | Path, timeout: float = 300.0
+    script: Path,
+    *arguments: str | Path,
+    timeout: float = 300.0,
+    cwd: Path = REPOSITORY,
+    env: Mapping[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    """Run ``script`` with ``arguments`` from the repository root and wait for it.
+    """Run ``script`` with ``arguments`` and wait for it.
 
     Parameters
     ----------
@@ -49,6 +55,10 @@ def run_script(
         The command-line arguments after the script's own name.
     timeout : float
         Seconds after which the process is stopped and the test fails.
+    cwd : pathlib.Path
+        Folder the process starts in; the repository root unless given.
+    env : mapping of str to str, optional
+        The complete environment of the process; this process's own unless given.
 
     Returns
     -------
@@ -56,7 +66,7 @@ def run_script(
         The exit status and both decoded output streams.
 
     """
-    return _run([str(script), *map(str, arguments)], timeout)
+    return _run([str(script), *map(str, arguments)], timeout, cwd, env)
 
 
 def run_module(

@@ -10,21 +10,28 @@
 
 Complements gitleaks (which catches generic high-entropy strings and
 standardised token formats) by checking for distinctive substrings that
-appear in the ANULUM credentials vault. This catches short passwords
-like FTP credentials that do not match any generic regex pattern.
+appear in the ANULUM credentials vault, and for `password: value` lines
+whose value is too short or too regular for a generic pattern.
 
 How it works:
   1. Reads the vault file at `ANULUM_VAULT_PATH`, or the generic
      per-user config fallback when the environment variable is unset.
   2. Extracts distinctive credential-shaped tokens from the vault via
-     a conservative regex (8+ chars, mixed case or digits or symbols).
+     a conservative regex (16+ characters with letters and digits). The
+     Markdown, quotes and `name:` around a value are not part of it.
   3. Filters out short common words and obvious non-secrets.
-  4. Checks all staged files (via `git diff --cached`) against the
-     extracted list; any match is a fail.
+  4. Checks every line the staged changes add (`git diff --cached`)
+     against the extracted list; any match is a fail.
 
 This hook is OPTIONAL on machines without vault access — if the vault
 is not found, the hook exits 0 with a warning. On the author's dev
-machine where the vault exists, the hook is strict.
+machine where the vault exists, the hook is strict: when Git or a file
+cannot be read, nothing was checked, and the hook fails.
+
+Exit status: 0 no match, 1 at least one match, 2 the scan could not run.
+
+Limit: files Git treats as binary are not read. gitleaks and review
+cover them.
 
 Usage (pre-commit):
   Add this as a local hook in .pre-commit-config.yaml:
@@ -48,6 +55,7 @@ import re
 import shutil
 import subprocess  # nosec B404
 import sys
+from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 
 DEFAULT_VAULT = Path(
@@ -55,7 +63,15 @@ DEFAULT_VAULT = Path(
         "ANULUM_VAULT_PATH",
         "~/.config/scpn-quantum-control/credentials.md",
     )
-)
+).expanduser()
+
+# One scanned line: where it stands ("path:line") and its text.
+Line = tuple[str, str]
+
+
+class ScanUnavailableError(RuntimeError):
+    """The content to check could not be read, so no result may be reported."""
+
 
 # Conservative extraction: match substrings that look like secrets.
 # - 16+ non-whitespace characters (below this, too many false positives)
@@ -97,14 +113,15 @@ _IGNORE_PATTERNS = [
 ]
 _IGNORE_RE = [re.compile(p) for p in _IGNORE_PATTERNS]
 
+# Punctuation a vault puts around a value: Markdown, quotes, brackets, list separators.
+_WRAPPING = "`\"'()[]{}<>*,;:|."
+
 
 def _shannon_entropy(s: str) -> float:
     """Shannon entropy in bits per character."""
     from collections import Counter
     from math import log2
 
-    if not s:
-        return 0.0
     counts = Counter(s)
     total = len(s)
     return -sum((c / total) * log2(c / total) for c in counts.values())
@@ -138,120 +155,161 @@ def _is_ignorable(token: str) -> bool:
     return _shannon_entropy(token) < 3.5
 
 
+def _credential_forms(entry: str) -> set[str]:
+    """Return the credentials one run of vault characters holds, without their wrapping.
+
+    A leak repeats the value, not the backticks, table bars or ``name:`` the vault writes
+    around it. A form that contains another one is dropped: its lines match the shorter form.
+    """
+    forms: set[str] = set()
+    for cell in entry.split("|"):
+        bare = cell.strip(_WRAPPING)
+        if any(pattern.search(bare) for pattern in _IGNORE_RE):
+            continue
+        forms |= {cell, bare, re.split("[:=]", bare, maxsplit=1)[-1].strip(_WRAPPING)}
+    kept = {form for form in forms if not _is_ignorable(form)}
+    return {form for form in kept if not any(other != form and other in form for other in kept)}
+
+
 def extract_vault_tokens(vault_path: Path) -> set[str]:
     """Extract distinctive credential-shaped tokens from the vault."""
-    if not vault_path.exists():
+    try:
+        text = vault_path.read_text(encoding="utf-8")
+    except FileNotFoundError:
         return set()
-    with open(vault_path, encoding="utf-8") as f:
-        text = f.read()
-    candidates = set(_TOKEN_RE.findall(text))
-    tokens = {t for t in candidates if not _is_ignorable(t)}
+    except (OSError, UnicodeError) as error:
+        raise ScanUnavailableError(f"the vault cannot be read: {type(error).__name__}") from error
+    tokens: set[str] = set()
+    for entry in _TOKEN_RE.findall(text):
+        tokens |= _credential_forms(entry)
     return tokens
 
 
-def _resolve_git_executable() -> str | None:
-    """Return an absolute executable path for git when available."""
+def _git(*arguments: str) -> bytes:
+    """Return the output of one git command, or raise when git did not complete it."""
     located = shutil.which("git")
     if located is None:
-        return None
+        raise ScanUnavailableError("git is not on the search path")
     try:
-        resolved = Path(located).resolve(strict=True)
-    except (OSError, ValueError):
-        return None
-    if not resolved.is_file() or not os.access(resolved, os.X_OK):
-        return None
-    return str(resolved)
+        result = subprocess.run(  # nosec B603
+            [str(Path(located).resolve()), *arguments], capture_output=True, check=False
+        )
+    except OSError as error:
+        raise ScanUnavailableError(f"git does not start: {type(error).__name__}") from error
+    if result.returncode != 0:
+        raise ScanUnavailableError(f"git ended with status {result.returncode}")
+    return result.stdout
 
 
-def _run_git(git_executable: str, *args: str) -> subprocess.CompletedProcess[str]:
-    """Run an admitted git command without shell expansion."""
-    return subprocess.run(  # nosec B603
-        [git_executable, *args],
-        capture_output=True,
-        text=True,
-        check=False,
-        shell=False,
+def added_lines(diff: str) -> list[Line]:
+    """Return every line a unified diff adds.
+
+    Parameters
+    ----------
+    diff : str
+        Output of ``git diff`` with the prefixes ``a/`` and ``b/``.
+
+    Returns
+    -------
+    list of tuple
+        The place (``path:line`` in the new file) and the text of each added line. Only a
+        header can name a file, so added text that looks like a header still counts as text.
+
+    """
+    lines: list[Line] = []
+    path = ""
+    number = 0
+    header = True
+    for line in diff.split("\n"):
+        hunk = re.match(r"@@ -\S+ \+(\d+)", line)
+        if line.startswith("diff --git "):
+            header = True
+        elif hunk:
+            header = False
+            number = int(hunk[1])
+        elif header and line.startswith("+++ "):
+            path = line.removeprefix("+++ ").removeprefix("b/").rstrip("\t")
+        elif not header and line.startswith("+"):
+            lines.append((f"{path}:{number}", line[1:]))
+            number += 1
+    return lines
+
+
+def staged_lines() -> list[Line]:
+    """Return the lines the staged changes add, whatever the user's diff settings are."""
+    diff = _git(
+        "-c",
+        "core.quotePath=false",
+        "diff",
+        "--cached",
+        "--unified=0",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--src-prefix=a/",
+        "--dst-prefix=b/",
     )
+    return added_lines(diff.decode("utf-8", errors="replace"))
 
 
-def get_staged_diff() -> str:
-    """Return the cached diff of staged changes."""
-    git_executable = _resolve_git_executable()
-    if git_executable is None:
-        return ""
-    try:
-        result = _run_git(git_executable, "diff", "--cached", "--unified=0")
-    except FileNotFoundError:
-        return ""
-    return result.stdout or ""
+# Tracked formats that hold no text to scan.
+_BINARY_SUFFIXES = frozenset(
+    {
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".pdf",
+        ".zip",
+        ".tar",
+        ".gz",
+        ".bin",
+        ".so",
+        ".pyc",
+        ".wheel",
+        ".whl",
+    }
+)
 
 
-def get_working_tree_content() -> str:
-    """Return the concatenated content of all tracked files."""
-    git_executable = _resolve_git_executable()
-    if git_executable is None:
-        return ""
-    try:
-        result = _run_git(git_executable, "ls-files")
-    except FileNotFoundError:
-        return ""
-    out = []
-    for path_str in result.stdout.splitlines():
-        path = Path(path_str)
-        if not path.is_file():
-            continue
-        # Only scan text-like files
-        if path.suffix in {
-            ".png",
-            ".jpg",
-            ".jpeg",
-            ".gif",
-            ".pdf",
-            ".zip",
-            ".tar",
-            ".gz",
-            ".bin",
-            ".so",
-            ".pyc",
-            ".wheel",
-            ".whl",
-        }:
+def working_tree_lines(tokens: Iterable[str]) -> Iterator[Line]:
+    """Yield the lines of the tracked text files that can hold a match, from any folder.
+
+    A file without any of the tokens and any credential keyword is left out as a whole.
+    """
+    root = Path(os.fsdecode(_git("rev-parse", "--show-toplevel").removesuffix(b"\n")))
+    for raw in _git("-C", str(root), "ls-files", "-z").split(b"\0"):
+        name = os.fsdecode(raw)
+        path = root / name
+        # A deleted file, a submodule and a link to nowhere have no content here.
+        if not path.is_file() or path.suffix in _BINARY_SUFFIXES:
             continue
         try:
-            out.append(path.read_text(encoding="utf-8", errors="replace"))
-        except OSError:
-            continue
-    return "\n".join(out)
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError as error:
+            raise ScanUnavailableError(f"{name} cannot be read: {type(error).__name__}") from error
+        if _names_a_credential(text) or scan_for_tokens(text, tokens):
+            for number, line in enumerate(text.split("\n"), start=1):
+                yield f"{name}:{number}", line
 
 
-def scan_for_tokens(content: str, tokens: set[str]) -> list[tuple[str, int]]:
-    """Return list of (token, line_number) for each token found in content."""
-    if not tokens or not content:
-        return []
-    hits: list[tuple[str, int]] = []
-    lines = content.splitlines()
-    for lineno, line in enumerate(lines, start=1):
-        # Only scan added lines in diffs (+ prefix) — but accept any line in
-        # full-tree scans.
-        if content.startswith("diff --git") and not line.startswith("+"):
-            continue
-        if line.startswith("+++"):
-            continue
-        for token in tokens:
-            if token in line:
-                hits.append((token, lineno))
-    return hits
+def scan_for_tokens(line: str, tokens: Iterable[str]) -> list[str]:
+    """Return the vault tokens that occur in ``line``."""
+    return [token for token in tokens if token in line]
 
 
-# Keyword-based detection: catch short-password leaks like
-# `password: xyz123` even when the value is below the entropy threshold.
+# Keyword-based detection: catch a short literal after `password:` and similar names
+# even when the value is below the entropy threshold.
 _KEYWORD_RE = re.compile(
     r"(?i)\b(password|passwd|pwd|secret|api[_-]?key|token|access[_-]?key)\b"
     r"\s*[:=]\s*"
-    r"[\"'`]?"
+    r"(?P<quote>[\"'`]?)"
     r"(?P<value>[^\s\"'`]{6,})"
     r"[\"'`]?"
 )
+# Every keyword above holds one of these, so text without them needs no pattern search.
+_KEYWORD_STEMS = ("passw", "pwd", "secret", "api", "token", "access")
+
 # Accept these placeholder values silently (they are not real secrets).
 _PLACEHOLDER_VALUES = {
     "none",
@@ -303,53 +361,49 @@ _PLACEHOLDER_SUBSTRINGS = (
 )
 
 
-def scan_keyword_passwords(content: str) -> list[tuple[str, str, int]]:
-    """Detect `password: VALUE` patterns with non-placeholder VALUE.
+def _names_a_credential(text: str) -> bool:
+    """Return whether ``text`` holds a part of a credential keyword in any letter case."""
+    lowered = text.lower()
+    return any(stem in lowered for stem in _KEYWORD_STEMS)
 
-    Returns list of (keyword, value, line_number).
+
+def scan_keyword_passwords(line: str) -> list[tuple[str, str]]:
+    """Return each ``password: VALUE`` in ``line`` whose VALUE is not a placeholder.
+
+    Returns the keyword and the value.
     """
-    if not content:
-        return []
-    hits: list[tuple[str, str, int]] = []
-    is_diff = content.startswith("diff --git")
-    for lineno, line in enumerate(content.splitlines(), start=1):
-        if is_diff and not line.startswith("+"):
+    hits: list[tuple[str, str]] = []
+    if not _names_a_credential(line):
+        return hits
+    for match in _KEYWORD_RE.finditer(line):
+        value = match.group("value").strip("`'\";,.")
+        keyword = match.group(1)
+        value_lower = value.lower()
+        if value_lower in _PLACEHOLDER_VALUES:
             continue
-        if line.startswith("+++"):
+        if any(sub in value for sub in _PLACEHOLDER_SUBSTRINGS):
             continue
-        # Skip lines that are obviously comments about passwords (docs)
-        lstrip = line.lstrip("+ \t#-*")
-        if lstrip.startswith(("//", "#", "*", "---", "===")):
-            # Still check — docs can leak passwords too
-            pass
-        for match in _KEYWORD_RE.finditer(line):
-            value = match.group("value").strip("`'\";,.")
-            keyword = match.group(1)
-            value_lower = value.lower()
-            if value_lower in _PLACEHOLDER_VALUES:
+        # Skip obvious env var / shell variable references
+        if value.startswith(("$", "${", "%{", "os.environ", "env[", "env.")):
+            continue
+        # Skip function calls / path lookups (contain parens/brackets)
+        if "(" in value or "[" in value:
+            continue
+        # Skip code-pattern values that are clearly variable references
+        # (Python attribute access: args.token, self.token, kwargs.token,
+        #  api_key (a variable), request.token, cfg.token, etc.)
+        if "." in value and not value.startswith("/"):
+            # Treat "foo.bar" as a variable reference unless it looks
+            # like a file extension (e.g. "abc.pem" is suspicious)
+            head, _, tail = value.partition(".")
+            if head.isidentifier() and tail.replace("_", "").replace(".", "").isalnum():
                 continue
-            if any(sub in value for sub in _PLACEHOLDER_SUBSTRINGS):
-                continue
-            # Skip obvious env var / shell variable references
-            if value.startswith(("$", "${", "%{", "os.environ", "env[", "env.")):
-                continue
-            # Skip function calls / path lookups (contain parens/brackets)
-            if "(" in value or "[" in value:
-                continue
-            # Skip code-pattern values that are clearly variable references
-            # (Python attribute access: args.token, self.token, kwargs.token,
-            #  api_key (a variable), request.token, cfg.token, etc.)
-            if "." in value and not value.startswith("/"):
-                # Treat "foo.bar" as a variable reference unless it looks
-                # like a file extension (e.g. "abc.pem" is suspicious)
-                head, _, tail = value.partition(".")
-                if head.isidentifier() and tail.replace("_", "").replace(".", "").isalnum():
-                    continue
-            # Skip Python keyword arguments where value is an identifier
-            # (e.g. `token=api_key`, `password=pwd`)
-            if value.isidentifier():
-                continue
-            hits.append((keyword, value, lineno))
+        # Skip Python keyword arguments where value is an identifier
+        # (e.g. `token=api_key`, `password=pwd`). In quotes it is a literal, and with a
+        # digit in it a likely password.
+        if value.isidentifier() and not (match.group("quote") and re.search(r"\d", value)):
+            continue
+        hits.append((keyword, value))
     return hits
 
 
@@ -360,8 +414,56 @@ def redact(token: str) -> str:
     return f"{token[:3]}***<{len(token)}ch>"
 
 
-def main() -> int:
-    """Run the vault-pattern scanner against the repository tree."""
+def _report(found: list[tuple[str, str]], kind: str, scope: str) -> None:
+    """Print the redacted matches of one kind, each value once with the places it stands in."""
+    print(f"[check-secrets] FAIL — {len(found)} {kind} match(es) in {scope}:")
+    places: dict[str, list[str]] = {}
+    for shown, where in found:
+        places.setdefault(shown, []).append(where)
+    for shown, where_all in sorted(places.items()):
+        more = f" and {len(where_all) - 3} more" if len(where_all) > 3 else ""
+        print(f"  - {shown}  ({', '.join(where_all[:3])}{more})")
+
+
+def _scan(lines: Iterable[Line], tokens: set[str], scope: str) -> int:
+    """Check every line, print what was found and return the exit status."""
+    vault_hits: list[tuple[str, str]] = []
+    keyword_hits: list[tuple[str, str]] = []
+    for where, text in lines:
+        vault_hits += [(redact(token), where) for token in scan_for_tokens(text, tokens)]
+        keyword_hits += [
+            (f"{keyword} = {redact(value)}", where)
+            for keyword, value in scan_keyword_passwords(text)
+        ]
+    if vault_hits:
+        _report(vault_hits, "vault token", scope)
+    if keyword_hits:
+        _report(keyword_hits, "keyword-password", scope)
+    if not vault_hits and not keyword_hits:
+        return 0
+    print(
+        "\n[check-secrets] Remove the credentials (and any derived strings) "
+        "before committing.\n"
+        "[check-secrets] Use environment variables or read from the vault "
+        "at runtime instead."
+    )
+    return 1
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the vault-pattern scanner against the repository tree.
+
+    Parameters
+    ----------
+    argv : sequence of str, optional
+        Command-line arguments without the program name; the process arguments unless given.
+
+    Returns
+    -------
+    int
+        0 without a match, 1 with at least one, 2 when the scan could not run.
+
+    """
     parser = argparse.ArgumentParser(description="Vault-pattern secret scanner")
     parser.add_argument(
         "--vault",
@@ -378,68 +480,28 @@ def main() -> int:
         action="store_true",
         help="Only print how many patterns were extracted from the vault",
     )
-    args = parser.parse_args()
-
+    args = parser.parse_args(argv)
     vault_path = Path(args.vault)
-    tokens = extract_vault_tokens(vault_path)
-
-    if not tokens:
-        print(
-            f"[check-secrets] vault not found or empty: {vault_path}\n"
-            "[check-secrets] skipping vault-pattern scan (generic scan still "
-            "handled by gitleaks). Set ANULUM_VAULT_PATH to enable.",
-            file=sys.stderr,
-        )
-        return 0
-
-    if args.show_count:
-        print(f"[check-secrets] extracted {len(tokens)} candidate tokens from vault")
-        return 0
-
-    if args.all:
-        content = get_working_tree_content()
-        scope = "working tree"
-    else:
-        content = get_staged_diff()
-        scope = "staged changes"
-
-    if not content:
-        return 0
-
-    vault_hits = scan_for_tokens(content, tokens)
-    keyword_hits = scan_keyword_passwords(content)
-
-    if not vault_hits and not keyword_hits:
-        return 0
-
-    rc = 0
-    if vault_hits:
-        rc = 1
-        print(f"[check-secrets] FAIL — {len(vault_hits)} vault token match(es) in {scope}:")
-        unique_tokens = {h[0] for h in vault_hits}
-        for token in sorted(unique_tokens):
-            occurrences = sum(1 for h in vault_hits if h[0] == token)
-            print(f"  - {redact(token)} ({occurrences}x)")
-
-    if keyword_hits:
-        rc = 1
-        print(f"[check-secrets] FAIL — {len(keyword_hits)} keyword-password match(es) in {scope}:")
-        seen = set()
-        for kw, value, lineno in keyword_hits:
-            key = (kw, value)
-            if key in seen:
-                continue
-            seen.add(key)
-            print(f"  - {kw} = {redact(value)}  (line {lineno})")
-
-    print(
-        "\n[check-secrets] Remove the credentials (and any derived strings) "
-        "before committing.\n"
-        "[check-secrets] Use environment variables or read from the vault "
-        "at runtime instead."
-    )
-    return rc
+    try:
+        tokens = extract_vault_tokens(vault_path)
+        if not tokens:
+            print(
+                f"[check-secrets] vault not found or empty: {vault_path}\n"
+                "[check-secrets] skipping vault-pattern scan (generic scan still "
+                "handled by gitleaks). Set ANULUM_VAULT_PATH to enable.",
+                file=sys.stderr,
+            )
+            return 0
+        if args.show_count:
+            print(f"[check-secrets] extracted {len(tokens)} candidate tokens from vault")
+            return 0
+        if args.all:
+            return _scan(working_tree_lines(tokens), tokens, "working tree")
+        return _scan(staged_lines(), tokens, "staged changes")
+    except ScanUnavailableError as error:
+        print(f"[check-secrets] ERROR — nothing was checked: {error}", file=sys.stderr)
+        return 2
 
 
-if __name__ == "__main__":  # pragma: no cover
+if __name__ == "__main__":
     sys.exit(main())
