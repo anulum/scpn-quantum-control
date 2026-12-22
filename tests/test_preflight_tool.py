@@ -11,13 +11,13 @@ from __future__ import annotations
 
 import importlib.util
 import os
-import subprocess
 import sys
 from pathlib import Path
 from shutil import which
 from types import ModuleType
 
 import pytest
+from _script_process import run_script
 
 from scpn_quantum_control.ci_workflow_ownership import read_ci_job_blocks
 from tools.ci_workflow_inventory import read_ci_workflow_source, workflow_path_for_job
@@ -734,81 +734,50 @@ def test_preflight_coverage_gate_collects_branches_with_local_smoke_threshold() 
     assert "--cov-fail-under=70" in _preflight._PYTEST_COV
 
 
-def test_gate_environment_prepends_local_source_roots(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_gate_environment_prepends_local_source_roots() -> None:
     """Gate subprocesses must resolve local package source trees."""
-    monkeypatch.setenv("PYTHONPATH", f"/external{os.pathsep}/external")
+    env = _preflight._gate_environment({"PYTHONPATH": f"/external{os.pathsep}/external"})
 
-    env = _preflight._gate_environment()
-
-    entries = env["PYTHONPATH"].split(os.pathsep)
-    assert entries[:2] == [
+    assert env["PYTHONPATH"].split(os.pathsep) == [
         str(_preflight.ROOT / "src"),
         str(_preflight.ROOT / "oscillatools" / "src"),
+        "/external",
     ]
-    assert entries.count("/external") == 1
 
 
-def test_gate_environment_leaves_pythonpath_absent_without_entries(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
+def test_gate_environment_leaves_pythonpath_absent_without_entries(tmp_path: Path) -> None:
     """Gate environments should not invent an empty PYTHONPATH entry."""
-    monkeypatch.delenv("PYTHONPATH", raising=False)
-    monkeypatch.setattr(_preflight, "_RUNTIME_SOURCE_ROOTS", (tmp_path / "missing",))
+    env = _preflight._gate_environment({"HOME": "/home"}, [tmp_path / "missing"])
 
-    env = _preflight._gate_environment()
-
-    assert "PYTHONPATH" not in env
+    assert env == {"HOME": "/home"}
 
 
-def test_run_gate_reports_pass(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """Passing gates should print a compact pass summary."""
-    observed: dict[str, object] = {}
+def test_run_gate_reports_pass(capsys: pytest.CaptureFixture[str]) -> None:
+    """A gate runs in the repository, imports the local sources and prints one line."""
+    program = (
+        "import os, sys, scpn_quantum_control as package; "
+        f"sys.exit(os.getcwd() != {str(_preflight.ROOT)!r} "
+        f"or not package.__file__.startswith({str(_preflight.ROOT / 'src')!r}))"
+    )
 
-    def fake_run(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
-        observed["cmd"] = cmd
-        observed["env"] = kwargs.get("env")
-        observed["shell"] = kwargs.get("shell")
-        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
-
-    monkeypatch.setattr(_preflight.subprocess, "run", fake_run)
-
-    assert _preflight.run_gate("unit", [sys.executable, "-c", "pass"]) is True
-    assert "PASS  unit" in capsys.readouterr().out
-    assert observed["cmd"] == [sys.executable, "-c", "pass"]
-    assert isinstance(observed["env"], dict)
-    assert observed["shell"] is False
-
-
-def test_run_gate_reports_failure_tail(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """Failing gates should print only the tail of captured output."""
-
-    def fake_run(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
-        return subprocess.CompletedProcess(
-            cmd,
-            2,
-            stdout="\n".join(f"out-{idx}" for idx in range(12)),
-            stderr="\n".join(f"err-{idx}" for idx in range(12)),
-        )
-
-    monkeypatch.setattr(_preflight.subprocess, "run", fake_run)
-
-    assert _preflight.run_gate("unit", [sys.executable, "-c", "fail"]) is False
+    assert _preflight.run_gate("unit", [sys.executable, "-c", program]) is True
     output = capsys.readouterr().out
-    assert "FAIL  unit" in output
-    assert "out-2" in output
-    assert "out-11" in output
-    assert "err-2" in output
-    assert "err-11" in output
-    assert "        out-1\n" not in output
+    assert output.startswith("  PASS  unit (")
+    assert output.count("\n") == 1
+
+
+def test_run_gate_reports_failure_tail(capsys: pytest.CaptureFixture[str]) -> None:
+    """Failing gates should print only the tail of both captured streams."""
+    program = (
+        "import sys\n"
+        "for i in range(12): print(f'out-{i}'); print(f'err-{i}', file=sys.stderr)\n"
+        "sys.exit(2)"
+    )
+
+    assert _preflight.run_gate("unit", [sys.executable, "-c", program]) is False
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0].startswith("  FAIL  unit (")
+    assert lines[1:] == [f"        {s}-{i}" for s in ("out", "err") for i in range(2, 12)]
 
 
 def test_run_gate_rejects_empty_gate_commands(capsys: pytest.CaptureFixture[str]) -> None:
@@ -833,18 +802,12 @@ def test_run_gate_rejects_missing_gate_executables(
     assert "gate executable is not resolvable" in output
 
 
+@pytest.mark.parametrize("path", ["/bin/sh\0", f"/{'x' * 300}"])
 def test_run_gate_rejects_unstatable_gate_executables(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    path: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Filesystem errors during executable admission should fail the gate."""
-
-    def raising_exists(_path: Path) -> bool:
-        raise OSError("stat failed")
-
-    monkeypatch.setattr(_preflight.Path, "exists", raising_exists)
-
-    assert _preflight.run_gate("unit", [sys.executable]) is False
+    """A path the file system refuses to look up fails the gate."""
+    assert _preflight.run_gate("unit", [path]) is False
 
     output = capsys.readouterr().out
     assert "FAIL  unit" in output
@@ -888,84 +851,31 @@ def test_run_gate_rejects_non_executable_gate_files(
     assert "gate executable is not executable" in output
 
 
-def test_run_gate_reports_failure_without_output(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_run_gate_reports_failure_without_output(capsys: pytest.CaptureFixture[str]) -> None:
     """Failing gates without captured output should still report the gate name."""
-
-    def fake_run(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
-        return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="")
-
-    monkeypatch.setattr(_preflight.subprocess, "run", fake_run)
-
-    assert _preflight.run_gate("unit", [sys.executable, "-c", "fail"]) is False
+    assert _preflight.run_gate("unit", [sys.executable, "-c", "raise SystemExit(1)"]) is False
     output = capsys.readouterr().out
-    assert "FAIL  unit" in output
+    assert output.startswith("  FAIL  unit (")
+    assert output.count("\n") == 1
 
 
-def test_main_skips_tests_with_no_tests_flag(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def _names(gates: list[tuple[str, list[str]]]) -> list[str]:
+    """Return the names of gates in their order."""
+    return [name for name, _command in gates]
+
+
+def test_without_tests_only_static_gates_and_the_security_scan_run() -> None:
     """The no-tests option should run static gates and bandit only."""
-    calls: list[str] = []
-    monkeypatch.setattr(_preflight, "STATIC_GATES", [("lint", ["lint"])])
-    monkeypatch.setattr(_preflight, "BANDIT_GATE", ("bandit", ["bandit"]))
-    monkeypatch.setattr(sys, "argv", ["preflight.py", "--no-tests"])
-
-    def fake_run_gate(name: str, cmd: list[str]) -> bool:
-        calls.append(name)
-        return True
-
-    monkeypatch.setattr(_preflight, "run_gate", fake_run_gate)
-
-    assert _preflight.main() == 0
-    assert calls == ["lint", "bandit"]
-    assert "ALL CLEAR" in capsys.readouterr().out
+    assert _preflight.selected_gates(skip_tests=True) == [
+        *_preflight.STATIC_GATES,
+        _preflight.BANDIT_GATE,
+    ]
 
 
-@pytest.mark.parametrize("flag", ["--help", "-h"])
-def test_main_prints_help_without_running_gates(
-    flag: str,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """Help requests should return immediately without executing gates."""
-    calls: list[str] = []
-    monkeypatch.setattr(sys, "argv", ["preflight.py", flag])
-
-    def fake_run_gate(name: str, cmd: list[str]) -> bool:
-        calls.append(name)
-        return False
-
-    monkeypatch.setattr(_preflight, "run_gate", fake_run_gate)
-
-    assert _preflight.main() == 0
-    output = capsys.readouterr().out
-    assert "Usage:" in output
-    assert "python tools/preflight.py --no-tests" in output
-    assert calls == []
-
-
-def test_main_uses_plain_pytest_when_coverage_is_disabled(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_without_coverage_the_plain_pytest_gate_runs() -> None:
     """The no-coverage option should keep pytest but drop coverage flags."""
-    calls: list[str] = []
-    monkeypatch.setattr(_preflight, "STATIC_GATES", [("lint", ["lint"])])
-    monkeypatch.setattr(_preflight, "BANDIT_GATE", ("bandit", ["bandit"]))
-    monkeypatch.setattr(sys, "argv", ["preflight.py", "--no-coverage"])
-
-    def fake_run_gate(name: str, cmd: list[str]) -> bool:
-        calls.append(name)
-        return True
-
-    monkeypatch.setattr(_preflight, "run_gate", fake_run_gate)
-
-    assert _preflight.main() == 0
-    assert calls == [
-        "lint",
+    assert _names(_preflight.selected_gates(no_coverage=True)) == [
+        *_names(_preflight.STATIC_GATES),
         "studio Program-AD Rust kernel tests",
         "studio Program-AD WASM release build",
         "studio Program-AD browser strict typecheck",
@@ -975,23 +885,10 @@ def test_main_uses_plain_pytest_when_coverage_is_disabled(
     ]
 
 
-def test_main_uses_coverage_pytest_by_default(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_the_default_selection_has_every_exact_coverage_gate() -> None:
     """Default preflight should use the coverage-enforced pytest gate."""
-    calls: list[str] = []
-    monkeypatch.setattr(_preflight, "STATIC_GATES", [("lint", ["lint"])])
-    monkeypatch.setattr(_preflight, "BANDIT_GATE", ("bandit", ["bandit"]))
-    monkeypatch.setattr(sys, "argv", ["preflight.py"])
-
-    def fake_run_gate(name: str, cmd: list[str]) -> bool:
-        calls.append(name)
-        return True
-
-    monkeypatch.setattr(_preflight, "run_gate", fake_run_gate)
-    assert _preflight.main() == 0
-    assert calls == [
-        "lint",
+    assert _names(_preflight.selected_gates()) == [
+        *_names(_preflight.STATIC_GATES),
         "studio Program-AD Rust kernel tests",
         "studio Program-AD WASM release build",
         "studio Program-AD browser strict typecheck",
@@ -1389,22 +1286,107 @@ def test_main_uses_coverage_pytest_by_default(
     ]
 
 
-def test_main_stops_on_first_failed_gate(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+def test_equal_checker_runs_are_merged_and_nothing_is_lost() -> None:
+    """One process checks what its gates checked: each file with exactly the same options."""
+
+    def checks(gates: list[tuple[str, list[str]]]) -> set[tuple[tuple[str, ...], str]]:
+        pairs = set()
+        for _name, command in gates:
+            paths = [part for part in command[3:] if os.path.exists(_preflight.ROOT / part)]
+            options = tuple(part for part in command if part not in paths)
+            pairs |= {(options, path) for path in paths or [""]}
+        return pairs
+
+    gates = _preflight.selected_gates()
+    merged = _preflight.merged_gates(gates)
+
+    assert checks(merged) == checks(gates)
+    assert len(merged) < len(gates) - 380
+    guards = [gate for gate in gates if "scpn_quantum_engine/__init__.py" in gate[1]]
+    assert guards and all(gate in merged for gate in guards)
+    others = [gate for gate in gates if gate[1][1:3] not in _preflight._FILE_CHECKERS]
+    assert [gate for gate in merged if gate[1][1:3] not in _preflight._FILE_CHECKERS] == others
+
+
+def test_merged_gates_keep_order_options_and_single_runs() -> None:
+    """A group stands at its first member; other options and runs without files stay apart."""
+    mypy, ruff = ["/python", "-m", "mypy"], ["/python", "-m", "ruff", "check"]
+    whole = ("whole", mypy)
+    single = ("single", [*ruff, "src"])
+
+    assert _preflight.merged_gates(
+        [
+            ("first", [*mypy, "--strict", "src", "tools"]),
+            whole,
+            single,
+            ("second", [*mypy, "--strict", "tools", "tests"]),
+            ("other", ["/python", "tools"]),
+        ]
+    ) == [
+        ("mypy: first and 1 more, 3 paths", [*mypy, "--strict", "src", "tools", "tests"]),
+        whole,
+        single,
+        ("other", ["/python", "tools"]),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("assessed", "verdict"),
+    [
+        (False, "ALL CLEAR: selected checks passed; exact runtime coverage not assessed ("),
+        (True, "ALL SELECTED CHECKS PASSED ("),
+    ],
+)
+def test_passing_gates_give_the_verdict_of_their_mode(
+    assessed: bool, verdict: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The verdict says whether exact coverage was part of the run."""
+    gates = [(name, [sys.executable, "-c", "pass"]) for name in ("lint", "bandit")]
+
+    assert _preflight.run_gates(gates, coverage_assessed=assessed) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "preflight: 2 gates in 2 runs"
+    assert [line.split(" (")[0] for line in lines[2:4]] == ["  PASS  lint", "  PASS  bandit"]
+    assert lines[-1].startswith(verdict)
+
+
+def test_the_run_stops_at_the_first_failed_gate(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The preflight runner should stop after the first failed gate."""
-    calls: list[str] = []
-    monkeypatch.setattr(_preflight, "STATIC_GATES", [("lint", ["lint"]), ("type", ["type"])])
-    monkeypatch.setattr(_preflight, "BANDIT_GATE", ("bandit", ["bandit"]))
-    monkeypatch.setattr(sys, "argv", ["preflight.py", "--no-tests"])
+    later = tmp_path / "later"
+    gates = [
+        ("lint", [sys.executable, "-c", "raise SystemExit(1)"]),
+        ("type", [sys.executable, "-c", f"open({str(later)!r}, 'w')"]),
+    ]
 
-    def fake_run_gate(name: str, cmd: list[str]) -> bool:
-        calls.append(name)
-        return name != "lint"
+    assert _preflight.run_gates(gates, coverage_assessed=True) == 1
+    assert "BLOCKED: lint (" in capsys.readouterr().out
+    assert not later.exists()
 
-    monkeypatch.setattr(_preflight, "run_gate", fake_run_gate)
 
-    assert _preflight.main() == 1
-    assert calls == ["lint"]
-    assert "BLOCKED: lint" in capsys.readouterr().out
+@pytest.mark.parametrize("flag", ["--help", "-h"])
+def test_main_prints_help_without_running_gates(
+    flag: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Help requests should return immediately without executing gates."""
+    assert _preflight.main([flag]) == 0
+    output = capsys.readouterr().out
+    assert "Usage:" in output
+    assert "python tools/preflight.py --no-tests" in output
+    assert "preflight: " not in output
+
+
+def test_the_command_selects_and_runs_the_gates() -> None:
+    """The command starts the static gates and ends with the first one that cannot work."""
+    result = run_script(
+        _preflight.ROOT / "tools" / "preflight.py",
+        "--no-tests",
+        env={**os.environ, "RUFF_CACHE_DIR": f"{sys.executable}/cache"},
+    )
+
+    assert result.returncode == 1, result.stdout
+    static = len(_preflight.STATIC_GATES) + 1
+    assert result.stdout.startswith(f"preflight: {static} gates in ")
+    assert "  PASS  CI build environment (" in result.stdout
+    assert "BLOCKED: ruff check (" in result.stdout

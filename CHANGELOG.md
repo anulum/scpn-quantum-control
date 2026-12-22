@@ -43,6 +43,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   thresholds stay at exactly 100 % of statements and branches.
 - Preflight: the local resource-budget and whole-program-frontend lanes combine the coverage database they wrote.
   Before, the combine step looked in the shared temporary folder and stopped with "No data to combine".
+- Preflight: gates that run mypy or Ruff with the same options run as one process over all their files, which turns the
+  459 static gates into 51 runs. Every file is still checked with exactly the options of its gate.
 
 ## [1.4.1] - 2026-12-13
 

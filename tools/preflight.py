@@ -23,6 +23,11 @@ named production modules. ``--no-tests`` and ``--no-coverage`` skip those
 executable coverage gates while retaining their static typing/docstring
 ratchets.
 
+Gates that run mypy or Ruff with the same options run as one process over all
+their files. Both check every named file on its own, so the result is the same,
+but each import is analysed once instead of once per gate. Only the gate of the
+engine's source-tree guard stays apart.
+
 Usage:
   python tools/preflight.py                # all gates (default)
   python tools/preflight.py --no-tests     # skip pytest entirely (quick lint pass)
@@ -34,9 +39,10 @@ from __future__ import annotations
 import subprocess  # nosec B404
 import sys
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from importlib import import_module
 from os import X_OK, access, devnull, environ, pathsep
+from os.path import exists
 from pathlib import Path
 from shutil import which
 from typing import TYPE_CHECKING
@@ -776,11 +782,16 @@ else:
     _xy_compiler_quality_gates = import_module("tools.xy_compiler_quality_gates")
 
 ROOT = Path(__file__).resolve().parent.parent
+Gate = tuple[str, list[str]]
 _PY = sys.executable
 _CARGO = which("cargo") or "cargo"
 _PNPM = which("pnpm") or "pnpm"
 _RUNTIME_SOURCE_ROOTS = (ROOT / "src", ROOT / "oscillatools" / "src")
 _HELP_FLAGS = frozenset({"-h", "--help"})
+_FILE_CHECKERS = (["-m", "mypy"], ["-m", "ruff"])
+# This source-tree guard has the name of the compiled engine. In a run with other files
+# it would replace the engine's type stub, so a gate that checks it runs alone.
+_ENGINE_GUARD = "scpn_quantum_engine/__init__.py"
 
 STUDIO_PROGRAM_AD_QUALITY_RATCHET = _program_ad_quality_gates.STUDIO_PROGRAM_AD_QUALITY_RATCHET
 STUDIO_PROGRAM_AD_COVERAGE_COHORT = _program_ad_quality_gates.STUDIO_PROGRAM_AD_COVERAGE_COHORT
@@ -2295,11 +2306,7 @@ def _admit_gate_command(cmd: list[str]) -> list[str]:
     executable = Path(cmd[0])
     if not executable.is_absolute():
         raise ValueError(f"gate executable is not absolute: {cmd[0]}")
-    try:
-        exists = executable.exists()
-    except (OSError, ValueError) as exc:
-        raise ValueError(f"gate executable is not resolvable: {cmd[0]}") from exc
-    if not exists:
+    if not exists(executable):
         raise ValueError(f"gate executable is not resolvable: {cmd[0]}")
     if not executable.is_file():
         raise ValueError(f"gate executable is not a file: {executable}")
@@ -2320,18 +2327,21 @@ def _deduplicated_path_entries(entries: Iterable[str]) -> list[str]:
     return deduplicated
 
 
-def _gate_environment() -> dict[str, str]:
-    """Return the subprocess environment for preflight gates.
+def _gate_environment(
+    environment: Mapping[str, str] = environ, source_roots: Iterable[Path] = _RUNTIME_SOURCE_ROOTS
+) -> dict[str, str]:
+    """Return the environment of the gates with the local source trees importable.
 
-    Tool scripts execute from ``tools/`` but import the repository packages.
-    Prepending the source roots keeps local runtime checks aligned with the
-    package layout and the explicit mypy path used for the install-free
+    Gates resolve the repository packages before any other entry, including the
     ``oscillatools`` sibling source tree.
     """
-    env = dict(environ)
-    source_roots = [str(path) for path in _RUNTIME_SOURCE_ROOTS if path.is_dir()]
-    existing_pythonpath = env.get("PYTHONPATH", "")
-    entries = _deduplicated_path_entries([*source_roots, *existing_pythonpath.split(pathsep)])
+    env = dict(environment)
+    entries = _deduplicated_path_entries(
+        [
+            *(str(path) for path in source_roots if path.is_dir()),
+            *env.get("PYTHONPATH", "").split(pathsep),
+        ]
+    )
     if entries:
         env["PYTHONPATH"] = pathsep.join(entries)
     return env
@@ -2374,17 +2384,23 @@ def _wants_help(args: Iterable[str]) -> bool:
     return any(arg in _HELP_FLAGS for arg in args)
 
 
-def main() -> int:
-    """Run the configured preflight gate suite."""
-    args = sys.argv[1:]
-    if _wants_help(args):
-        print((__doc__ or "").strip())
-        return 0
+def selected_gates(*, skip_tests: bool = False, no_coverage: bool = False) -> list[Gate]:
+    """Return the gates of one mode in their order.
 
-    skip_tests = "--no-tests" in args
-    no_coverage = "--no-coverage" in args
+    Parameters
+    ----------
+    skip_tests
+        Keep the static gates and the security scan only.
+    no_coverage
+        Run the tests without the exact coverage gates.
 
-    gates: list[tuple[str, list[str]]] = list(STATIC_GATES)
+    Returns
+    -------
+    list of Gate
+        Names and commands.
+
+    """
+    gates: list[Gate] = list(STATIC_GATES)
 
     if not skip_tests:
         gates.extend(STUDIO_PROGRAM_AD_RUNTIME_GATES)
@@ -2587,30 +2603,109 @@ def main() -> int:
             gates.append(("pytest + coverage", _PYTEST_COV))
 
     gates.append(BANDIT_GATE)
+    return gates
 
-    print(f"preflight: {len(gates)} gates")
+
+def merged_gates(gates: Iterable[Gate]) -> list[Gate]:
+    """Merge the gates that run one checker with the same options over different files.
+
+    Parameters
+    ----------
+    gates
+        Names and commands in their order.
+
+    Returns
+    -------
+    list of Gate
+        Every gate that is not such a run, unchanged, and one gate for each group, at
+        the place of its first member and with all of its files.
+
+    """
+    merged: list[Gate] = []
+    groups: dict[tuple[str, ...], list[Gate]] = {}
+    for name, cmd in gates:
+        options = len(cmd)
+        while options > 1 and exists(ROOT / cmd[options - 1]):
+            options -= 1
+        paths = cmd[options:]
+        if cmd[1:3] not in _FILE_CHECKERS or not paths or _ENGINE_GUARD in paths:
+            merged.append((name, cmd))
+            continue
+        group = groups.setdefault(tuple(cmd[:options]), [])
+        group.append((name, paths))
+        if len(group) == 1:
+            merged.append((name, cmd[:options]))
+    for index, (name, cmd) in enumerate(merged):
+        members = groups.get(tuple(cmd))
+        if members is None:
+            continue
+        files = _deduplicated_path_entries(path for _, paths in members for path in paths)
+        if len(members) > 1:
+            name = f"{cmd[2]}: {name} and {len(members) - 1} more, {len(files)} paths"
+        merged[index] = (name, [*cmd, *files])
+    return merged
+
+
+def run_gates(gates: Sequence[Gate], *, coverage_assessed: bool) -> int:
+    """Run gates in their order until one fails and print the verdict.
+
+    Parameters
+    ----------
+    gates
+        Names and commands.
+    coverage_assessed
+        Whether the gates include the exact coverage gates, which the verdict states.
+
+    Returns
+    -------
+    int
+        Zero when every gate passed, one otherwise.
+
+    """
+    runs = merged_gates(gates)
+    print(f"preflight: {len(gates)} gates in {len(runs)} runs")
     print()
 
     t_start = time.monotonic()
-    failed: list[str] = []
-
-    for name, cmd in gates:
-        if not run_gate(name, cmd):
-            failed.append(name)
-            break
-
+    failed = next((name for name, cmd in runs if not run_gate(name, cmd)), None)
     elapsed = time.monotonic() - t_start
     print()
-    if failed:
-        print(f"BLOCKED: {', '.join(failed)} ({elapsed:.1f}s)")
+    if failed is not None:
+        print(f"BLOCKED: {failed} ({elapsed:.1f}s)")
         return 1
-    if skip_tests or no_coverage:
+    if not coverage_assessed:
         print(
             f"ALL CLEAR: selected checks passed; exact runtime coverage not assessed ({elapsed:.1f}s)"
         )
     else:
         print(f"ALL SELECTED CHECKS PASSED ({elapsed:.1f}s)")
     return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the gates the command line selects.
+
+    Parameters
+    ----------
+    argv
+        Command-line arguments; those of the process unless given.
+
+    Returns
+    -------
+    int
+        Zero when every gate passed or help was asked for, one otherwise.
+
+    """
+    args = sys.argv[1:] if argv is None else argv
+    if _wants_help(args):
+        print((__doc__ or "").strip())
+        return 0
+    skip_tests = "--no-tests" in args
+    no_coverage = "--no-coverage" in args
+    return run_gates(
+        selected_gates(skip_tests=skip_tests, no_coverage=no_coverage),
+        coverage_assessed=not (skip_tests or no_coverage),
+    )
 
 
 if __name__ == "__main__":  # pragma: no cover
