@@ -43,6 +43,7 @@ jobs:
           tests/test_jax_nqs.py
           tests/test_variational_baseline_qualification.py
           tests/test_variational_quantum_baselines.py
+          tests/test_jax_accel_contracts.py
           tools/nqs_ansatz_quality_gates.py
           tests/test_nqs_ansatz_quality_gate.py
       - run: >-
@@ -59,6 +60,7 @@ jobs:
           tests/test_jax_nqs.py
           tests/test_variational_baseline_qualification.py
           tests/test_variational_quantum_baselines.py
+          tests/test_jax_accel_contracts.py
           tools/nqs_ansatz_quality_gates.py
           tests/test_nqs_ansatz_quality_gate.py
       - name: Install real CPU JAX coverage runtime
@@ -70,7 +72,8 @@ jobs:
           --data-file=${{ runner.temp }}/scpn-qc-nqs-ansatz-quality.coverage --branch
           -m pytest -q tests/test_nqs_ansatz.py tests/test_jax_nqs_baseline_product.py
           tests/test_jax_nqs.py tests/test_variational_baseline_qualification.py
-          tests/test_variational_quantum_baselines.py tests/test_nqs_ansatz_quality_gate.py
+          tests/test_variational_quantum_baselines.py tests/test_jax_accel_contracts.py
+          tests/test_nqs_ansatz_quality_gate.py
       - name: Execute complete NQS qualification example
         run: >-
           python -m coverage run --rcfile=/dev/null --append --branch

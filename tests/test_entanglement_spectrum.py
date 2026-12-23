@@ -189,7 +189,7 @@ class TestEntropyVsCouplingScan:
 class TestCentralChargeUnits:
     """The fit uses natural logarithms; entropies in bits are converted first."""
 
-    SIZES = np.array([1.0, 2.0, 3.0, 4.0])
+    SIZES: NDArray[np.float64] = np.array([1.0, 2.0, 3.0, 4.0])
     N_TOTAL = 10
 
     def _exact_curve_nats(self) -> NDArray[np.float64]:

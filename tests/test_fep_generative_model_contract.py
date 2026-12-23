@@ -23,14 +23,16 @@ analytic form rather than instead of it.
 
 from __future__ import annotations
 
-import importlib
+import sys
 from collections.abc import Callable
+from types import FrameType
 from typing import Any
 
 import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+import scpn_quantum_engine as engine
 from scpn_quantum_control.fep import free_energy_gradient as package_gradient
 from scpn_quantum_control.fep.variational_free_energy import (
     PRECISION_RIDGE,
@@ -254,7 +256,7 @@ class TestAffineModels:
         sigma = np.eye(3)
         x = np.array([0.1, 0.0, -0.3])
         K = np.eye(3) * 1.5
-        matrix = np.array([[1.0, 2.0, 0.0], [0.0, 1.0, 3.0], [4.0, 0.0, 1.0]])
+        matrix: NDArray[np.float64] = np.array([[1.0, 2.0, 0.0], [0.0, 1.0, 3.0], [4.0, 0.0, 1.0]])
 
         def model(values: NDArray[np.float64]) -> NDArray[np.float64]:
             return matrix @ values
@@ -338,7 +340,7 @@ class TestRectangularModels:
         x = np.zeros(3)
         K = np.eye(2)
         sensory = np.diag([1.0, 2.0, 0.5])
-        matrix = np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+        matrix: NDArray[np.float64] = np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
 
         def model(values: NDArray[np.float64]) -> NDArray[np.float64]:
             return matrix @ values
@@ -615,85 +617,90 @@ class TestIdentityModelUnchanged:
         assert implicit == pytest.approx(explicit, abs=1e-12)
 
 
+def _engine_calls(action: Callable[[], object]) -> list[str]:
+    """Return the functions of the native engine that ``action`` calls.
+
+    Parameters
+    ----------
+    action
+        Call to observe; the interpreter reports each compiled function it enters.
+
+    Returns
+    -------
+    list[str]
+        Names of the engine functions in the order of their calls.
+
+    """
+    native = {id(value) for value in vars(engine).values() if callable(value)}
+    names: list[str] = []
+
+    def observe(_frame: FrameType, event: str, function: Any) -> None:
+        """Keep the name of an engine function."""
+        if event == "c_call" and id(function) in native:
+            names.append(function.__name__)
+
+    previous = sys.getprofile()
+    sys.setprofile(observe)
+    try:
+        action()
+    finally:
+        sys.setprofile(previous)
+    return names
+
+
 class TestRustDispatch:
     """Identity dispatch to the native engine, with the same admitted domain."""
 
-    def test_native_engine_receives_the_validated_identity_call(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """The engine is reached only after the arguments are validated."""
-        # The package attribute of this name is the function, not the module.
-        module = importlib.import_module("scpn_quantum_control.fep.variational_free_energy")
+    def test_native_engine_receives_the_validated_identity_call(self) -> None:
+        """Integers and an asymmetric prior reach the engine as the Python tier reads them.
 
-        seen: dict[str, Any] = {}
+        The engine itself takes only floating-point arrays, so the call shows the conversion.
+        """
+        mu = np.array([1, -2])
+        x = np.array([3, 1])
+        prior = np.array([[2.0, 0.6], [0.2, 1.5]])
+        sensory = np.array([[1.5, 0.3], [0.1, 0.8]])
+        gradients: list[NDArray[np.float64]] = []
 
-        def fake_gradient(
-            mu: NDArray[np.float64],
-            x_observed: NDArray[np.float64],
-            k_precision: NDArray[np.float64],
-            sensory_precision: NDArray[np.float64],
-            ridge: float,
-        ) -> NDArray[np.float64]:
-            seen.update(
-                mu=mu,
-                x_observed=x_observed,
-                k_precision=k_precision,
-                sensory_precision=sensory_precision,
-                ridge=ridge,
-            )
-            return np.array([7.0, 8.0])
-
-        monkeypatch.setattr(module, "_HAS_RUST", True)
-        monkeypatch.setattr(module, "_grad_rust", fake_gradient, raising=False)
-
-        gradient = module.free_energy_gradient(
-            np.array([0.2, -0.1]), np.eye(2), np.array([0.5, 0.25]), np.eye(2)
+        calls = _engine_calls(
+            lambda: gradients.append(free_energy_gradient(mu, np.eye(2), x, prior, sensory))
         )
 
-        assert gradient == pytest.approx(np.array([7.0, 8.0]))
-        assert seen["ridge"] == PRECISION_RIDGE
-        assert seen["sensory_precision"] == pytest.approx(np.eye(2))
-        assert seen["mu"].dtype == np.float64
+        assert calls == ["free_energy_gradient_rust"]
+        regularised = (prior + prior.T) / 2.0 + PRECISION_RIDGE * np.eye(2)
+        expected = regularised @ mu - (sensory + sensory.T) / 2.0 @ (x - mu)
+        assert gradients[0] == pytest.approx(expected, abs=1e-12)
+        assert gradients[0].dtype == np.float64
 
-    def test_native_engine_is_not_reached_by_a_custom_model(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_native_engine_is_not_reached_by_a_custom_model(self) -> None:
         """The engine implements the identity model only."""
-        # The package attribute of this name is the function, not the module.
-        module = importlib.import_module("scpn_quantum_control.fep.variational_free_energy")
+        gradients: list[NDArray[np.float64]] = []
 
-        def fail(*args: Any, **kwargs: Any) -> NDArray[np.float64]:
-            raise AssertionError("the identity engine must not receive a custom model")
-
-        monkeypatch.setattr(module, "_HAS_RUST", True)
-        monkeypatch.setattr(module, "_grad_rust", fail, raising=False)
-
-        gradient = module.free_energy_gradient(
-            np.array([0.4]),
-            np.eye(1),
-            np.zeros(1),
-            np.eye(1),
-            generative_fn=lambda values: 2.0 * values,
-            generative_jac=lambda values: 2.0 * np.eye(values.size),
+        calls = _engine_calls(
+            lambda: gradients.append(
+                free_energy_gradient(
+                    np.array([0.4]),
+                    np.eye(1),
+                    np.zeros(1),
+                    np.eye(1),
+                    generative_fn=lambda values: 2.0 * values,
+                    generative_jac=lambda values: 2.0 * np.eye(values.size),
+                )
+            )
         )
 
-        assert gradient == pytest.approx(np.array([2.0]), abs=1e-9)
+        assert calls == []
+        assert gradients[0] == pytest.approx(np.array([2.0]), abs=1e-9)
 
-    def test_native_engine_is_not_reached_by_an_invalid_call(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_native_engine_is_not_reached_by_an_invalid_call(self) -> None:
         """Validation precedes dispatch, so both tiers see one domain."""
-        # The package attribute of this name is the function, not the module.
-        module = importlib.import_module("scpn_quantum_control.fep.variational_free_energy")
 
-        def fail(*args: Any, **kwargs: Any) -> NDArray[np.float64]:
-            raise AssertionError("the engine must not receive an unvalidated call")
+        def invalid() -> None:
+            """Ask for a gradient at an observation that is not finite."""
+            with pytest.raises(ValueError, match="x_observed must be finite"):
+                free_energy_gradient(np.zeros(2), np.eye(2), np.array([np.nan, 0.0]), np.eye(2))
 
-        monkeypatch.setattr(module, "_HAS_RUST", True)
-        monkeypatch.setattr(module, "_grad_rust", fail, raising=False)
-
-        with pytest.raises(ValueError, match="x_observed must be finite"):
-            module.free_energy_gradient(np.zeros(2), np.eye(2), np.array([np.nan, 0.0]), np.eye(2))
+        assert _engine_calls(invalid) == []
 
 
 class TestFreeEnergySharesTheContract:

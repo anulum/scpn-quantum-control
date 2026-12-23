@@ -67,7 +67,7 @@ def test_optimizer_convergence_markdown_omits_empty_boundary_section(
     payload: dict[str, Any],
 ) -> None:
     """Render a valid payload without optional hard-gap boundary rows."""
-    without_boundaries = payload | {"boundary_rows": []}
+    without_boundaries: dict[str, Any] = payload | {"boundary_rows": []}
 
     markdown = render_ground_state_optimizer_convergence_markdown(without_boundaries)
 

@@ -4,280 +4,215 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SCPN Quantum Control — JAX accelerator contract tests
-"""Contract tests for JAX availability, device metadata, Hamiltonian construction, and dense-budget guards."""
+# SCPN Quantum Control — dense JAX scans against the reference and without JAX
+"""Compare the dense JAX scans with the reference Hamiltonian and check them without JAX.
+
+The numerical cases need an installed JAX; the hosted job of the JAX variational baselines runs
+them. JAX computes in 32-bit precision unless its user asks for more, which sets their tolerance.
+The cases without JAX run in a Python environment that does not have the package.
+"""
 
 from __future__ import annotations
 
+import json
+import sys
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
+from _reduced_environment import python_without, repository_environment
+from _script_process import run_script
 from numpy.typing import NDArray
 
-from scpn_quantum_control.bridge.knm_hamiltonian import OMEGA_N_16, build_knm_paper27
+from scpn_quantum_control.analysis.entanglement_entropy import entanglement_at_coupling
+from scpn_quantum_control.bridge.knm_hamiltonian import (
+    OMEGA_N_16,
+    build_knm_paper27,
+    knm_to_dense_matrix,
+)
 from scpn_quantum_control.dense_budget import DenseAllocationError
-from scpn_quantum_control.hardware import jax_accel as jax_mod
+from scpn_quantum_control.hardware.jax_accel import (
+    eigensolve_batch_jax,
+    entanglement_scan_jax,
+    is_jax_available,
+    is_jax_gpu_available,
+    jax_device_name,
+)
+
+SINGLE_PRECISION = 1e-5
+"""Admitted difference for energies of order ten in 32-bit arithmetic."""
+
+COUPLINGS = np.array([0.1, 0.5, 1.0, 2.0])
+
+WITHOUT_JAX = """
+import json, sys
+import numpy as np
+from scpn_quantum_control.analysis.entanglement_entropy import entanglement_vs_coupling
+from scpn_quantum_control.bridge.knm_hamiltonian import OMEGA_N_16, build_knm_paper27
+from scpn_quantum_control.hardware import jax_accel
+
+topology = build_knm_paper27(L=3)
+topology /= topology.max()
+couplings = np.array([0.1, 0.5, 1.0, 2.0])
+refusals = []
+for scan in (jax_accel.eigensolve_batch_jax, jax_accel.entanglement_scan_jax):
+    try:
+        scan(topology, OMEGA_N_16[:3], couplings)
+    except RuntimeError as error:
+        refusals.append(str(error))
+print(json.dumps({
+    "available": jax_accel.is_jax_available(),
+    "gpu": jax_accel.is_jax_gpu_available(),
+    "device": jax_accel.jax_device_name(),
+    "refusals": refusals,
+    "entropy": entanglement_vs_coupling(OMEGA_N_16[:3], topology, couplings).entropy.tolist(),
+}))
+"""
 
 
-class _FakeJnp:
-    """Minimal jax.numpy mock backed by real numpy."""
+def _network(oscillators: int) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Return the scaled reference couplings and the frequencies of the first oscillators.
 
-    def zeros(self, shape: int | tuple[int, ...]) -> _FakeJnpArray:
-        return _FakeJnpArray(np.zeros(shape))
+    Parameters
+    ----------
+    oscillators
+        Number of oscillators.
 
-    def array(self, x: Any) -> _FakeJnpArray:
-        return _FakeJnpArray(np.asarray(x))
+    Returns
+    -------
+    tuple[NDArray[np.float64], NDArray[np.float64]]
+        Coupling matrix with the largest entry one, and natural frequencies.
 
-    class linalg:
-        @staticmethod
-        def eigvalsh(H: Any) -> NDArray[np.float64]:
-            return np.linalg.eigvalsh(H)
-
-        @staticmethod
-        def eigh(H: Any) -> Any:
-            return np.linalg.eigh(H)
-
-        @staticmethod
-        def svd(M: Any, compute_uv: bool = True) -> Any:
-            if compute_uv:
-                return np.linalg.svd(M)
-            return np.linalg.svd(M, compute_uv=False)
-
-    def where(self, cond: Any, x: Any, y: Any) -> Any:
-        return np.where(cond, x, y)
-
-    def sum(self, x: Any, **kw: Any) -> Any:
-        return np.sum(x, **kw)
-
-    def log2(self, x: Any) -> Any:
-        return np.log2(x)
-
-    def sort(self, x: Any) -> NDArray[Any]:
-        return np.sort(x)
+    """
+    topology = build_knm_paper27(L=oscillators)
+    return topology / topology.max(), np.asarray(OMEGA_N_16[:oscillators], np.float64)
 
 
-class _FakeJnpArray(np.ndarray):
-    """Array that supports .at[].set() and .at[].add() for JAX-style mutation."""
-
-    def __new__(cls, arr: Any) -> _FakeJnpArray:
-        return np.asarray(arr).view(cls)
-
-    @property
-    def at(self) -> _AtHelper:
-        return _AtHelper(self)
+def test_detection_reports_the_installed_runtime() -> None:
+    """Availability, accelerator and device name are those that JAX itself reports."""
+    jax = pytest.importorskip("jax")
+    devices = jax.devices()
+    assert is_jax_available() is True
+    assert is_jax_gpu_available() is any(device.platform == "gpu" for device in devices)
+    assert jax_device_name() == str(devices[0])
 
 
-class _AtHelper:
-    def __init__(self, arr: _FakeJnpArray) -> None:
-        self._arr = arr
+@pytest.mark.parametrize("oscillators", [2, 3, 4])
+def test_batched_eigenvalues_are_those_of_the_reference_hamiltonian(oscillators: int) -> None:
+    """Every coupling gives the spectrum of the reference matrix, its gap and its lowest energy.
 
-    def __getitem__(self, idx: Any) -> _AtIdx:
-        return _AtIdx(self._arr, idx)
+    Parameters
+    ----------
+    oscillators
+        Number of oscillators.
 
-
-class _AtIdx:
-    def __init__(self, arr: _FakeJnpArray, idx: Any) -> None:
-        self._arr = arr
-        self._idx = idx
-
-    def set(self, val: Any) -> _FakeJnpArray:
-        out = self._arr.copy().view(_FakeJnpArray)
-        out[self._idx] = val
-        return out
-
-    def add(self, val: Any) -> _FakeJnpArray:
-        out = self._arr.copy().view(_FakeJnpArray)
-        out[self._idx] += val
-        return out
-
-
-@pytest.fixture()
-def mock_jax(monkeypatch: pytest.MonkeyPatch) -> _FakeJnp:
-    """Patch jax_accel to think JAX is available with a numpy-backed mock."""
-    fake_jnp = _FakeJnp()
-
-    monkeypatch.setattr(jax_mod, "_JAX_AVAILABLE", True)
-    monkeypatch.setattr(jax_mod, "_JAX_GPU", True)
-    monkeypatch.setattr(jax_mod, "_jnp", fake_jnp)
-    return fake_jnp
-
-
-def test_is_jax_available_true(mock_jax: _FakeJnp) -> None:
-    """JAX reports itself available when installed."""
-    assert jax_mod.is_jax_available() is True
-
-
-def test_is_jax_gpu_available_true(mock_jax: _FakeJnp) -> None:
-    """JAX reports a GPU when one is present."""
-    assert jax_mod.is_jax_gpu_available() is True
-
-
-def test_jax_device_name_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Without JAX the device name is unavailable."""
-    monkeypatch.setattr(jax_mod, "_JAX_AVAILABLE", False)
-    assert jax_mod.jax_device_name() == "unavailable"
-
-
-def test_jax_device_name_available(monkeypatch: pytest.MonkeyPatch) -> None:
-    """With JAX the device name is a string."""
-    monkeypatch.setattr(jax_mod, "_JAX_AVAILABLE", True)
-    mock_jax = MagicMock()
-    mock_jax.devices.return_value = [MagicMock(__str__=lambda s: "cuda:0")]
-    with patch.dict("sys.modules", {"jax": mock_jax}):
-        name = jax_mod.jax_device_name()
-    assert isinstance(name, str)
-
-
-def test_build_xy_hamiltonian_jax(mock_jax: _FakeJnp) -> None:
-    """The JAX XY Hamiltonian is a symmetric matrix of the right size."""
-    K = _FakeJnpArray(np.array([[0, 0.5], [0.5, 0]]))
-    omega = _FakeJnpArray(np.array([1.0, 2.0]))
-    H = jax_mod._build_xy_hamiltonian_jax(K, omega, 2)
-    assert H.shape == (4, 4)
-    # Hermitian check
-    np.testing.assert_allclose(H, H.T, atol=1e-12)
-
-
-def test_eigensolve_batch_jax(mock_jax: _FakeJnp, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Batched eigensolves return couplings, eigenvalues and gaps."""
-    K_topo = np.array([[0, 1.0], [1.0, 0]])
-    omega = np.array([1.0, 2.0])
-    k_range = np.array([0.1, 0.5, 1.0])
-
-    # Mock jax.jit and jax.vmap to just call the function
-    mock_jax_module = MagicMock()
-    mock_jax_module.jit = lambda fn: fn
-    mock_jax_module.vmap = lambda fn: lambda xs: np.array([fn(x) for x in xs])
-    monkeypatch.setattr(jax_mod, "_JAX_AVAILABLE", True)
-
-    with patch.dict("sys.modules", {"jax": mock_jax_module}):
-        result = jax_mod.eigensolve_batch_jax(K_topo, omega, k_range)
-
-    assert "k_values" in result
-    assert "eigenvalues" in result
-    assert "spectral_gaps" in result
-    assert "ground_energies" in result
-    assert len(result["k_values"]) == 3
-
-
-def test_eigensolve_batch_jax_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Without JAX batched eigensolves are refused."""
-    monkeypatch.setattr(jax_mod, "_JAX_AVAILABLE", False)
-    with pytest.raises(RuntimeError, match="JAX not available"):
-        jax_mod.eigensolve_batch_jax(np.eye(2), np.ones(2), np.array([1.0]))
-
-
-def test_entanglement_scan_jax_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Without JAX the entanglement scan is refused."""
-    monkeypatch.setattr(jax_mod, "_JAX_AVAILABLE", False)
-    with pytest.raises(RuntimeError, match="JAX not available"):
-        jax_mod.entanglement_scan_jax(np.eye(2), np.ones(2), np.array([1.0]))
-
-
-def test_entanglement_scan_jax(mock_jax: _FakeJnp, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The entanglement scan returns entropy, Schmidt gap and spectral gap."""
-    K_topo = np.array([[0, 1.0], [1.0, 0]])
-    omega = np.array([1.0, 2.0])
-    k_range = np.array([0.5, 1.0])
-
-    mock_jax_module = MagicMock()
-    mock_jax_module.jit = lambda fn: fn
-
-    def fake_vmap(fn: Callable[..., Any]) -> Callable[..., Any]:
-        def inner(batch: Any) -> Any:
-            results = [fn(h) for h in batch]
-            return tuple(np.array(x) for x in zip(*results, strict=True))
-
-        return inner
-
-    mock_jax_module.vmap = fake_vmap
-    monkeypatch.setattr(jax_mod, "_JAX_AVAILABLE", True)
-
-    with patch.dict("sys.modules", {"jax": mock_jax_module}):
-        result = jax_mod.entanglement_scan_jax(K_topo, omega, k_range)
-
-    assert "entropy" in result
-    assert "schmidt_gap" in result
-    assert "spectral_gap" in result
-    assert len(result["k_values"]) == 2
-
-
-def test_entanglement_scan_jax_rejects_dense_batch_budget(
-    mock_jax: _FakeJnp, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A dense batch above the budget is refused."""
-    K_topo = np.eye(4)
-    omega = np.ones(4)
-    k_range = np.array([0.5, 1.0])
-
-    def fail_dense(*args: object, **kwargs: object) -> Any:
-        raise AssertionError("dense builder must not run after JAX batch budget rejection")
-
-    monkeypatch.setattr(
-        "scpn_quantum_control.bridge.knm_hamiltonian.knm_to_dense_matrix",
-        fail_dense,
+    """
+    pytest.importorskip("jax")
+    topology, omega = _network(oscillators)
+    result = eigensolve_batch_jax(topology, omega, COUPLINGS)
+    expected = np.array(
+        [np.linalg.eigvalsh(knm_to_dense_matrix(k * topology, omega)) for k in COUPLINGS]
     )
+    assert set(result) == {"k_values", "eigenvalues", "spectral_gaps", "ground_energies"}
+    np.testing.assert_array_equal(result["k_values"], COUPLINGS)
+    np.testing.assert_allclose(result["eigenvalues"], expected, rtol=0, atol=SINGLE_PRECISION)
+    np.testing.assert_allclose(
+        result["spectral_gaps"], expected[:, 1] - expected[:, 0], rtol=0, atol=SINGLE_PRECISION
+    )
+    np.testing.assert_allclose(
+        result["ground_energies"], expected[:, 0], rtol=0, atol=SINGLE_PRECISION
+    )
+    np.testing.assert_allclose(result["eigenvalues"].sum(axis=1), 0.0, atol=SINGLE_PRECISION)
 
-    with pytest.raises(DenseAllocationError, match="JAX entanglement dense batch"):
-        jax_mod.entanglement_scan_jax(
-            K_topo,
-            omega,
-            k_range,
-            max_dense_gib=1e-12,
+
+@pytest.mark.parametrize("oscillators", [2, 3, 4])
+def test_entanglement_scan_agrees_with_the_direct_calculation(oscillators: int) -> None:
+    """Entropy, Schmidt gap and spectral gap equal those of the calculation without JAX.
+
+    Parameters
+    ----------
+    oscillators
+        Number of oscillators.
+
+    """
+    pytest.importorskip("jax")
+    topology, omega = _network(oscillators)
+    result = entanglement_scan_jax(topology, omega, COUPLINGS)
+    direct = [entanglement_at_coupling(omega, topology, float(k)) for k in COUPLINGS]
+    assert set(result) == {"k_values", "entropy", "schmidt_gap", "spectral_gap"}
+    np.testing.assert_array_equal(result["k_values"], COUPLINGS)
+    for name in ("entropy", "schmidt_gap", "spectral_gap"):
+        expected = [getattr(point, name) for point in direct]
+        np.testing.assert_allclose(
+            result[name], expected, rtol=0, atol=SINGLE_PRECISION, err_msg=name
         )
 
 
-def test_jax_hamiltonian_hermitian(mock_jax: _FakeJnp) -> None:
-    """JAX-built H must be Hermitian (real symmetric for XY model)."""
-    K = _FakeJnpArray(np.array([[0, 0.3, 0.1], [0.3, 0, 0.2], [0.1, 0.2, 0]]))
-    omega = _FakeJnpArray(np.array([1.0, 1.5, 2.0]))
-    H = jax_mod._build_xy_hamiltonian_jax(K, omega, 3)
-    np.testing.assert_allclose(H, H.T, atol=1e-12)
+@pytest.mark.parametrize(
+    ("scan", "label"),
+    [
+        (eigensolve_batch_jax, "JAX eigensolve dense batch"),
+        (entanglement_scan_jax, "JAX entanglement dense batch"),
+    ],
+)
+@pytest.mark.parametrize(("oscillators", "budget"), [(4, 1e-12), (40, None)])
+def test_a_batch_above_the_budget_is_refused(
+    scan: Callable[..., dict[str, Any]], label: str, oscillators: int, budget: float | None
+) -> None:
+    """The refusal comes before any matrix; one of forty oscillators would fit in no memory.
+
+    Parameters
+    ----------
+    scan
+        Public batched calculation.
+    label
+        Name of the batch in the refusal.
+    oscillators
+        Number of oscillators.
+    budget
+        Budget of the caller in GiB, or the default one.
+
+    """
+    pytest.importorskip("jax")
+    with pytest.raises(DenseAllocationError, match=label):
+        scan(np.eye(oscillators), np.ones(oscillators), COUPLINGS, max_dense_gib=budget)
 
 
-def test_jax_hamiltonian_traceless(mock_jax: _FakeJnp) -> None:
-    """XY Hamiltonian should be traceless (all Pauli terms)."""
-    K = _FakeJnpArray(np.array([[0, 0.5], [0.5, 0]]))
-    omega = _FakeJnpArray(np.array([1.0, 2.0]))
-    H = jax_mod._build_xy_hamiltonian_jax(K, omega, 2)
-    assert abs(np.trace(H)) < 1e-8
+@pytest.mark.parametrize("installed", [False, True], ids=["not installed", "switched off"])
+def test_without_jax_the_scans_refuse_and_the_analysis_goes_on(
+    installed: bool, tmp_path: Path
+) -> None:
+    """Without the package or with ``SCPN_JAX_DISABLE=1`` nothing pretends to be JAX.
 
+    Parameters
+    ----------
+    installed
+        Whether the process uses the environment of the tests or one without JAX.
+    tmp_path
+        Folder of the program and its environment.
 
-def test_jax_unavailable_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
-    """When JAX unavailable, is_jax_available returns False."""
-    monkeypatch.setattr(jax_mod, "_JAX_AVAILABLE", False)
-    assert jax_mod.is_jax_available() is False
-    assert jax_mod.is_jax_gpu_available() is False
-
-
-class TestJaxAccelFallback:
-    """JAX helpers on whatever is installed."""
-
-    def test_jax_not_available(self) -> None:
-        """The availability checks return booleans."""
-        from scpn_quantum_control.hardware.jax_accel import is_jax_available, is_jax_gpu_available
-
-        # These should not crash regardless of JAX availability
-        assert isinstance(is_jax_available(), bool)
-        assert isinstance(is_jax_gpu_available(), bool)
-
-    def test_jax_device_name(self) -> None:
-        """The device name is a string."""
-        from scpn_quantum_control.hardware.jax_accel import jax_device_name
-
-        name = jax_device_name()
-        assert isinstance(name, str)
-
-    def test_entanglement_scan_no_jax_gpu(self) -> None:
-        """entanglement_vs_coupling should work without JAX GPU."""
-        from scpn_quantum_control.analysis.entanglement_entropy import entanglement_vs_coupling
-
-        K = build_knm_paper27(L=3)
-        K_norm = K / np.max(K)
-        omega = OMEGA_N_16[:3]
-        result = entanglement_vs_coupling(omega, K_norm, np.linspace(1.0, 3.0, 5))
-        assert len(result.entropy) == 5
-        assert all(np.isfinite(result.entropy))
+    """
+    program = tmp_path / "without_jax.py"
+    program.write_text(WITHOUT_JAX, encoding="utf-8")
+    environment = repository_environment()
+    environment.pop("SCPN_JAX_DISABLE", None)
+    if installed:
+        environment["SCPN_JAX_DISABLE"] = "1"
+        python = Path(sys.executable)
+    else:
+        python = python_without(tmp_path / "environment", "jax", "jaxlib")
+    done = run_script(program, env=environment, python=python)
+    assert done.returncode == 0, done.stderr
+    seen = json.loads(done.stdout)
+    topology, omega = _network(3)
+    expected = [entanglement_at_coupling(omega, topology, float(k)).entropy for k in COUPLINGS]
+    assert max(expected) > 0.9
+    np.testing.assert_allclose(seen.pop("entropy"), expected, rtol=0, atol=1e-12)
+    assert seen == {
+        "available": False,
+        "gpu": False,
+        "device": "unavailable",
+        "refusals": ["JAX not available"] * 2,
+    }

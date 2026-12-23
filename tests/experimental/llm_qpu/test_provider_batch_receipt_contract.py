@@ -442,13 +442,14 @@ def test_submitted_job_refuses_missing_ids_posing_as_failure_and_bad_fields() ->
     assert _job(99_999, (9_999_999,)).ordinal == 99_999
     ambiguous: dict[str, Any] = _ambiguous(0, (0,)).to_wire()
     ambiguous["cell_ordinals"] = (0,)
-    for changes, reason in (
+    malformed_ambiguous: tuple[tuple[dict[str, Any], str], ...] = (
         ({"provider_job_id": _JOB_IDS["iqm"][0]}, "^an ambiguous job has no provider job ID yet$"),
         ({"id_source": "submit_response"}, "^an ambiguous job has no provider job ID yet$"),
         ({"provider_created_at_utc": "2026-11-16T09:00:01Z"}, "^an ambiguous job has no provider"),
         ({"blocker": None}, "^recovery blocker must be text$"),
         ({"blocker": ""}, "^recovery blocker must be bounded nonempty text$"),
-    ):
+    )
+    for changes, reason in malformed_ambiguous:
         with pytest.raises(ValueError, match=reason):
             SubmittedJob(**{**ambiguous, **changes})
 

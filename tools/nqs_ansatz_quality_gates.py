@@ -26,8 +26,11 @@ NQS_ANSATZ_COVERAGE_COHORT = [
     "tests/test_jax_nqs.py",
     "tests/test_variational_baseline_qualification.py",
     "tests/test_variational_quantum_baselines.py",
+    "tests/test_jax_accel_contracts.py",
     "tests/test_nqs_ansatz_quality_gate.py",
 ]
+"""Tests that need a real JAX runtime; their measurements also reach the total coverage."""
+
 NQS_ANSATZ_COVERAGE_INCLUDE = (
     "*/phase/nqs_ansatz.py,*/jax_nqs_baseline_product.py,"
     "*/phase/jax_nqs.py,*/variational_baseline_qualification.py,"

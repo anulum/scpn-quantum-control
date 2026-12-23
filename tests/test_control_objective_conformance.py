@@ -9,11 +9,15 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import numpy as np
 import pytest
+from _reduced_environment import python_without, repository_environment
+from _script_process import run_script
 from numpy.typing import NDArray
 
-import scpn_quantum_control.hardware.classical as classical_module
 import scpn_quantum_engine as engine
 from scpn_quantum_control.control.qaoa_mpc import QAOA_MPC
 from scpn_quantum_control.fep import (
@@ -25,23 +29,62 @@ from scpn_quantum_control.fep import (
 )
 from scpn_quantum_control.hardware.classical import classical_brute_mpc
 
+HORIZONS = [1, 2, 3]
+PROBLEMS: list[tuple[NDArray[np.float64], NDArray[np.float64]]] = [
+    (np.eye(2), np.array([-1.0, -0.5])),
+    (np.eye(2), np.array([1.0, 0.5])),
+    (np.array([[0.6, -0.8], [0.8, 0.6]]), np.array([-0.2, 1.4])),
+    (np.array([[0.6, -0.8], [0.8, 0.6]]), np.array([1.4, -0.2])),
+    (np.zeros((2, 2)), np.array([0.3, -0.4])),
+]
+"""Signed two-dimensional actuation maps, among them a rotation and a tie, with their targets."""
 
-@pytest.mark.parametrize("horizon", [1, 2, 3])
-@pytest.mark.parametrize(
-    ("matrix", "target"),
-    [
-        (np.eye(2), np.array([-1.0, -0.5])),
-        (np.eye(2), np.array([1.0, 0.5])),
-        (np.array([[0.6, -0.8], [0.8, 0.6]]), np.array([-0.2, 1.4])),
-        (np.array([[0.6, -0.8], [0.8, 0.6]]), np.array([1.4, -0.2])),
-        (np.zeros((2, 2)), np.array([0.3, -0.4])),
-    ],
-)
+WITHOUT_ENGINE = """
+import json, sys
+import numpy as np
+from scpn_quantum_control._rust_accel import optional_rust_engine
+from scpn_quantum_control.hardware.classical import classical_brute_mpc
+
+results = []
+for matrix, target, horizon in json.loads(sys.argv[1]):
+    result = classical_brute_mpc(np.array(matrix), np.array(target), horizon)
+    results.append({name: np.asarray(value).tolist() for name, value in result.items()})
+print(json.dumps({"engine": optional_rust_engine() is not None, "results": results}))
+"""
+
+
+def _landscape(
+    matrix: NDArray[np.float64], target: NDArray[np.float64], horizon: int
+) -> tuple[NDArray[np.int64], NDArray[np.float64]]:
+    """Enumerate every binary sequence and its cost.
+
+    Parameters
+    ----------
+    matrix, target
+        Actuation map and target vector.
+    horizon
+        Number of binary timesteps.
+
+    Returns
+    -------
+    tuple[NDArray[np.int64], NDArray[np.float64]]
+        Sequences, whose bit ``t`` of the row number is the action at ``t``, and their costs.
+
+    """
+    sequences = np.array(
+        [[(index >> step) & 1 for step in range(horizon)] for index in range(2**horizon)],
+        dtype=np.int64,
+    )
+    residuals = sequences[:, :, None] * (matrix @ np.ones(2)) - target
+    return sequences, np.einsum("bti,bti->b", residuals, residuals)
+
+
+@pytest.mark.parametrize("horizon", HORIZONS)
+@pytest.mark.parametrize(("matrix", "target"), PROBLEMS)
 def test_control_objective_conformance_01(
     matrix: NDArray[np.float64],
     target: NDArray[np.float64],
     horizon: int,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Compare complete binary landscapes and unapplied optimal proposals.
 
@@ -53,43 +96,58 @@ def test_control_objective_conformance_01(
         Target vector in the actuation vector's units.
     horizon
         Number of binary timesteps; at most eight sequences are enumerated.
-    monkeypatch
-        Restore accelerator discovery after additionally exercising its absence.
 
     """
     original_matrix, original_target = matrix.copy(), target.copy()
-    sequences = np.array(
-        [[(index >> step) & 1 for step in range(horizon)] for index in range(2**horizon)],
-        dtype=np.int64,
-    )
-    actuation = matrix @ np.ones(2)
-    residuals = sequences[:, :, None] * actuation - target
-    expected = np.einsum("bti,bti->b", residuals, residuals)
+    sequences, expected = _landscape(matrix, target, horizon)
     diagonal = np.diag(
         QAOA_MPC(matrix, target, horizon, p_layers=1).build_cost_hamiltonian().to_matrix()
     )
     public = classical_brute_mpc(matrix, target, horizon)
     actions, minimum, landscape, evaluated = engine.brute_mpc(matrix.ravel(), target, 2, horizon)
-    with monkeypatch.context() as absent_accelerator:
-        absent_accelerator.setattr(classical_module, "optional_rust_engine", lambda: None)
-        fallback = classical_brute_mpc(matrix, target, horizon)
     np.testing.assert_allclose(diagonal.real, expected, rtol=1e-12, atol=1e-12)
     np.testing.assert_array_equal(diagonal.imag, np.zeros(expected.size))
     np.testing.assert_allclose(public["all_costs"], expected, rtol=1e-12, atol=1e-12)
     np.testing.assert_allclose(landscape, expected, rtol=1e-12, atol=1e-12)
-    np.testing.assert_allclose(fallback["all_costs"], expected, rtol=1e-12, atol=1e-12)
     expected_actions = sequences[int(np.argmin(expected))]
     np.testing.assert_array_equal(actions, expected_actions)
     np.testing.assert_array_equal(public["optimal_actions"], expected_actions)
-    np.testing.assert_array_equal(fallback["optimal_actions"], expected_actions)
     assert minimum == pytest.approx(float(np.min(expected)), rel=1e-12, abs=1e-12)
     assert public["optimal_cost"] == pytest.approx(minimum, rel=1e-12, abs=1e-12)
-    assert fallback["optimal_cost"] == pytest.approx(minimum, rel=1e-12, abs=1e-12)
     assert evaluated == public["n_evaluated"] == 2**horizon
-    assert fallback["n_evaluated"] == evaluated
     assert set(np.asarray(actions).tolist()) <= {0, 1}
     np.testing.assert_array_equal(matrix, original_matrix)
     np.testing.assert_array_equal(target, original_target)
+
+
+def test_control_objective_conformance_01_without_the_engine(tmp_path: Path) -> None:
+    """Where the engine is not installed, the Python tier finds the same landscapes and optima.
+
+    Parameters
+    ----------
+    tmp_path
+        Folder of the program and of the environment without the engine.
+
+    """
+    program = tmp_path / "without_engine.py"
+    program.write_text(WITHOUT_ENGINE, encoding="utf-8")
+    cases = [(*problem, horizon) for problem in PROBLEMS for horizon in HORIZONS]
+    done = run_script(
+        program,
+        json.dumps([[matrix.tolist(), target.tolist(), h] for matrix, target, h in cases]),
+        env=repository_environment(),
+        python=python_without(tmp_path / "environment", "scpn-quantum-engine"),
+    )
+    assert done.returncode == 0, done.stderr
+    seen = json.loads(done.stdout)
+    assert seen["engine"] is False
+    for (matrix, target, horizon), result in zip(cases, seen["results"], strict=True):
+        sequences, expected = _landscape(matrix, target, horizon)
+        best = int(np.argmin(expected))
+        np.testing.assert_allclose(result["all_costs"], expected, rtol=1e-12, atol=1e-12)
+        assert result["optimal_actions"] == sequences[best].tolist()
+        assert result["optimal_cost"] == pytest.approx(expected[best], rel=1e-12, abs=1e-12)
+        assert result["n_evaluated"] == 2**horizon
 
 
 def test_control_objective_conformance_02() -> None:
@@ -98,7 +156,7 @@ def test_control_objective_conformance_02() -> None:
     covariance = np.array([[1.4, 0.3], [0.3, 0.8]])
     prior = np.array([[2.0, 0.4], [0.4, 1.2]])
     observation = np.array([0.4, -0.2, 0.6])
-    model = np.array([[2.0, -0.5], [0.2, 1.0], [-0.7, 0.4]])
+    model: NDArray[np.float64] = np.array([[2.0, -0.5], [0.2, 1.0], [-0.7, 0.4]])
     sensory = np.array([[1.5, 0.2, 0.1], [0.2, 1.1, -0.1], [0.1, -0.1, 0.9]])
     prior_regularised = prior + PRECISION_RIDGE * np.eye(2)
     prior_covariance = np.asarray(np.linalg.inv(prior_regularised), dtype=np.float64)
