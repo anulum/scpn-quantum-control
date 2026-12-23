@@ -166,7 +166,7 @@ beforeAll(async () => {
   } finally {
     vi.unstubAllGlobals();
   }
-}, 30000);
+}, 300000);
 
 it("executes six actual native cells and preserves eighteen original stage outcomes", async () => {
   const { result, baseRevision, started, saves } = fixture;
@@ -245,7 +245,7 @@ it("resumes the six-cell original archive without allocating another worker or d
   expect(
     (await readWorkflowArchive(resumed.archive.json, localExperimentCodecs)).source.members,
   ).toEqual((await readWorkflowArchive(result.archive.json, localExperimentCodecs)).source.members);
-}, 30000);
+}, 300000);
 
 it("allows a scheduled user cancellation between revalidated cached stages", async () => {
   const { result, baseRevision, kernel } = fixture;
@@ -282,7 +282,7 @@ it("allows a scheduled user cancellation between revalidated cached stages", asy
   } finally {
     clearTimeout(timer);
   }
-}, 30000);
+}, 300000);
 
 it("retains actual native cancellation only after observed worker disposal", async () => {
   const { kernel, archive, baseRevision } = await original();

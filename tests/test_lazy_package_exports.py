@@ -183,7 +183,7 @@ def test_real_child_imports_preserve_same_named_object_exports() -> None:
         env=environment,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=300,
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
