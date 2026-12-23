@@ -14,7 +14,7 @@ integration, roundtrip, performance.
 from __future__ import annotations
 
 import time
-from typing import TypedDict
+from typing import Any, TypedDict
 
 import numpy as np
 import pytest
@@ -154,12 +154,12 @@ class TestErrorHandling:
             build_hypergeometric_pulse(**params)
 
     @pytest.mark.parametrize("n_points", [True, "200"])
-    def test_builders_reject_non_integer_grid_points(self, n_points: object) -> None:
+    def test_builders_reject_non_integer_grid_points(self, n_points: Any) -> None:
         """Reject Boolean and string grid sizes through both public builders."""
         with pytest.raises(ValueError, match="n_points must be an integer"):
-            build_ici_pulse(1.0, 10.0, 0.1, n_points=n_points)  # type: ignore[arg-type]
+            build_ici_pulse(1.0, 10.0, 0.1, n_points=n_points)
         with pytest.raises(ValueError, match="n_points must be an integer"):
-            build_hypergeometric_pulse(1.0, 10.0, n_points=n_points)  # type: ignore[arg-type]
+            build_hypergeometric_pulse(1.0, 10.0, n_points=n_points)
 
     def test_hypergeometric_rejects_nonfinite_time_grid(self) -> None:
         """Reject a nonfinite time grid at the envelope boundary."""
@@ -303,25 +303,28 @@ class TestRoundtrip:
 
 
 class TestPerformance:
-    """Keep pulse construction within lightweight performance budgets."""
+    """Keep pulse construction within lightweight budgets of processor time.
+
+    Processor time leaves out the time that a busy host gives to other work.
+    """
 
     def test_hypergeometric_envelope_fast(self) -> None:
-        """1000 evaluations of 200-point envelope < 2s."""
+        """100 evaluations of a 200-point envelope need less than 2 s."""
         t = np.linspace(-3, 3, 200)
         # warmup
         hypergeometric_envelope(t, 0.5, 0.5, 1.0)
-        t0 = time.perf_counter()
+        t0 = time.process_time()
         for _ in range(100):
             hypergeometric_envelope(t, 0.5, 0.5, 1.0)
-        elapsed = time.perf_counter() - t0
+        elapsed = time.process_time() - t0
         assert elapsed < 2.0, f"100 evaluations took {elapsed:.3f}s"
 
     def test_ici_build_fast(self) -> None:
-        """Building ICI pulse < 1ms."""
+        """1000 constructions of an ICI pulse need less than 1 s."""
         # warmup
         build_ici_pulse(1.0, 10.0, 0.1)
-        t0 = time.perf_counter()
+        t0 = time.process_time()
         for _ in range(1000):
             build_ici_pulse(1.0, 10.0, 0.1)
-        elapsed = time.perf_counter() - t0
+        elapsed = time.process_time() - t0
         assert elapsed < 1.0, f"1000 ICI builds took {elapsed:.3f}s"
