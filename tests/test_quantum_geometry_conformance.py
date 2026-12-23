@@ -14,13 +14,16 @@ central differences, and ``F_ab = 2 Tr(d_a P d_b P)`` is gauge free.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from scpn_quantum_control.analysis.qfi import QFI_CONVENTION, QFI_PSD_TOLERANCE, compute_qfi
+from scpn_quantum_control.analysis.qfi import (
+    QFI_CONVENTION,
+    QFI_PSD_TOLERANCE,
+    QFIResult,
+    compute_qfi,
+)
 from scpn_quantum_control.analysis.quantum_fisher_information import QuantumFisherInformation
 from scpn_quantum_control.differentiable import GradientResult, natural_gradient
 from scpn_quantum_control.phase.natural_gradient import (
@@ -167,17 +170,8 @@ def test_quantum_geometry_conformance_02_gauge_rank_and_degeneracy() -> None:
         compute_qfi(_matrix(couplings, 2), omega, degeneracy_tolerance=0.0)
 
 
-def test_quantum_geometry_conformance_03_metric_is_symmetric_psd_within_its_bound(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Seeded admitted fixtures give a symmetric metric with no eigenvalue below the declared bound.
-
-    Parameters
-    ----------
-    monkeypatch
-        Forces a negative eigenvalue to show it is refused.
-
-    """
+def test_quantum_geometry_conformance_03_metric_is_symmetric_psd_within_its_bound() -> None:
+    """Seeded admitted fixtures give a symmetric metric with no eigenvalue below the declared bound."""
     rng = np.random.default_rng(11)
     for _ in range(4):
         k = rng.uniform(0.3, 1.2, size=(3, 3))
@@ -190,17 +184,43 @@ def test_quantum_geometry_conformance_03_metric_is_symmetric_psd_within_its_boun
         )
         largest = float(np.max(np.abs(result.metric_eigenvalues)))
         assert result.metric_eigenvalues[0] >= -QFI_PSD_TOLERANCE * largest
-    real_eigvalsh: Callable[..., NDArray[np.float64]] = np.linalg.eigvalsh
 
-    def shifted(matrix: NDArray[np.float64]) -> NDArray[np.float64]:
-        """Return eigenvalues with the smallest pushed below the bound."""
-        values = np.asarray(real_eigvalsh(matrix), dtype=np.float64)
-        values[0] = -1e-3 * float(np.max(np.abs(values)))
-        return values
 
-    monkeypatch.setattr(np.linalg, "eigvalsh", shifted)
-    with pytest.raises(ValueError, match="not a metric"):
-        compute_qfi(_matrix({(0, 1): 1.0}, 2), np.array([0.3, 0.7]))
+@pytest.mark.parametrize(("lowest", "admitted"), [(-0.5, True), (-2.0, False)])
+def test_quantum_geometry_conformance_03_a_result_refuses_an_indefinite_matrix(
+    lowest: float, admitted: bool
+) -> None:
+    """A result holds a metric: rounding below zero is admitted, a negative direction is not.
+
+    Parameters
+    ----------
+    lowest
+        The smaller eigenvalue of the matrix in units of the declared bound; the larger is one.
+    admitted
+        Whether a result with this matrix may exist.
+
+    """
+    smaller = lowest * QFI_PSD_TOLERANCE
+    matrix = np.array([[1.0 + smaller, 1.0 - smaller], [1.0 - smaller, 1.0 + smaller]]) / 2.0
+
+    def result() -> QFIResult:
+        """Build the result with the eigenvalues of the matrix."""
+        return QFIResult(
+            qfi_matrix=matrix,
+            coupling_pairs=[(0, 1), (0, 2)],
+            precision_bounds=np.ones(2),
+            spectral_gap=1.0,
+            n_qubits=3,
+            metric_eigenvalues=np.linalg.eigvalsh(matrix),
+        )
+
+    if admitted:
+        assert result().metric_eigenvalues[0] == pytest.approx(smaller, rel=1e-4)
+    else:
+        with pytest.raises(
+            ValueError, match=r"negative eigenvalue -2\.000e-10; it is not a metric"
+        ):
+            result()
 
 
 def test_quantum_geometry_conformance_03_decisions_do_not_depend_on_energy_units() -> None:

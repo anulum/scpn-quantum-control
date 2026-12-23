@@ -70,6 +70,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   Before, it took the newest release on the index, which the audits may refuse.
 - Added: the dynamic compile audits are qualified on PyTorch 2.16. `installed_torch_requirements` of the framework
   overlay is public.
+- Changed: a `QFIResult` refuses the eigenvalues of a matrix that is no metric. Before, only `compute_qfi` did.
 - Fixed: the overlay manifest records the version of each framework from its own distribution. Before, a companion such
   as `pennylane-lightning` or `jaxlib` could give its version instead, depending on the order of the folder.
 - Fixed: the dependency map accepts a recorded version only when its source gives it to the same package. Before, the

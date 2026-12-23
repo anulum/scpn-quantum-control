@@ -57,6 +57,7 @@ class QFIResult:
     order, and ``metric_rank`` counts those above ``QFI_PSD_TOLERANCE`` times
     the largest. A rank below the number of pairs marks parameter directions
     the ground state does not resolve; they are reported, not regularised.
+    A negative eigenvalue beyond that bound is refused with ``ValueError``.
     """
 
     qfi_matrix: NDArray[np.float64]
@@ -69,6 +70,16 @@ class QFIResult:
     )
     metric_rank: int = 0
     convention: str = QFI_CONVENTION
+
+    def __post_init__(self) -> None:
+        """Refuse a spectrum that no metric has."""
+        if self.metric_eigenvalues.size == 0:
+            return
+        lowest = float(np.min(self.metric_eigenvalues))
+        if lowest < -QFI_PSD_TOLERANCE * float(np.max(np.abs(self.metric_eigenvalues))):
+            raise ValueError(
+                f"the QFI matrix has a negative eigenvalue {lowest:.3e}; it is not a metric"
+            )
 
     def precision_for(self, i: int, j: int, n_measurements: int = 10000) -> float:
         """Cramér-Rao lower bound on Var(K̂_ij) for given measurement budget."""
@@ -174,10 +185,6 @@ def compute_qfi(
 
     spectrum = np.linalg.eigvalsh(qfi) if n_pairs else np.zeros(0, dtype=np.float64)
     largest = float(np.max(np.abs(spectrum))) if n_pairs else 0.0
-    if n_pairs and float(spectrum[0]) < -QFI_PSD_TOLERANCE * largest:
-        raise ValueError(
-            f"the QFI matrix has a negative eigenvalue {float(spectrum[0]):.3e}; it is not a metric"
-        )
     rank = int(np.count_nonzero(spectrum > QFI_PSD_TOLERANCE * largest))
 
     # Precision bounds: diagonal elements give per-parameter bounds
