@@ -559,7 +559,7 @@ def test_docker_reproduction_image_builds_credential_free_git_index() -> None:
     assert "credential-free synthetic Git index" in dockerfile
     assert "COPY scpn_quantum_engine/Cargo.lock scpn_quantum_engine/Cargo.lock" in dockerfile
     assert "AS native-builder" in dockerfile
-    assert "maturin:v1.16.0@sha256:" in dockerfile
+    assert re.search(r"(?m)^FROM ghcr\.io/pyo3/maturin:v[\d.]+@sha256:[0-9a-f]{64} AS", dockerfile)
     assert "maturin build" in dockerfile
     assert "--locked" in dockerfile
     assert "--interpreter /opt/python/cp315-cp315/bin/python3.15" in dockerfile

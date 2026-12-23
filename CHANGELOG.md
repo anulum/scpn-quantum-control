@@ -126,6 +126,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   that package without its dependencies, so a lock outside the range would have passed unseen; a test now compares them.
 - Changed: all five Rust locks are resolved again, with `ndarray` 0.17, `criterion` 0.8 and `rayon` 1.12. The extension
   module no longer builds the crates that only the optional latency runner uses.
+- Changed: the pinned Rust toolchain is 1.100.1, and the container images are built on maturin 1.17.0, Rust 1.100.1 and
+  the current Python 3.15 image.
 
 ## [1.4.1] - 2026-12-13
 

@@ -20,7 +20,7 @@
 # the published wheel (`pip install scpn-quantum-control`) into your own
 # base image instead of reusing this one.
 
-FROM ghcr.io/pyo3/maturin:v1.16.0@sha256:50bf2ff99eeff7b09332bad9baf4a5e925e2502304ae2f88f48ce8c06fd9957c AS native-builder
+FROM ghcr.io/pyo3/maturin:v1.17.0@sha256:6e723130120ea0835868c53a3f216dd9bc89c95a5c9a90a3cb9377a08b6613cc AS native-builder
 
 WORKDIR /build
 COPY scpn_quantum_engine/ scpn_quantum_engine/
@@ -34,7 +34,7 @@ RUN maturin build \
     --interpreter /opt/python/cp315-cp315/bin/python3.15 \
     --out /wheels
 
-FROM rust:1.99.1-slim-bookworm@sha256:f2c004e3d2d8b547e8cf7ffbc29205385f4e71d23e53e4e383065db5e9f822cd AS wasm-builder
+FROM rust:1.100.1-slim-bookworm@sha256:47145dcd375f5f2a29b245a79009b5a341c6001cf42e9bff5f5e5ab9f4abf16a AS wasm-builder
 
 WORKDIR /build/studio_wasm_kernel
 COPY rust-toolchain.toml /build/rust-toolchain.toml
@@ -48,7 +48,7 @@ RUN rustup component add rustfmt clippy \
     && cargo build --release --locked --target wasm32-unknown-unknown \
     && cargo fetch --locked --manifest-path /build/studio_program_ad_wasm/Cargo.toml
 
-FROM python:3.15-slim@sha256:65a65fc7b30b06cb6df4930fd4650697cb23f4c2698ab81fc87e4b031bc36928
+FROM python:3.15-slim@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f
 
 LABEL org.opencontainers.image.title="scpn-quantum-control"
 LABEL org.opencontainers.image.description="NISQ quantum simulation of coupled Kuramoto oscillator networks"
