@@ -70,7 +70,7 @@ scpn-provider-smoke --format json --sdk-package qiskit-ibm-runtime --require-all
 # common development or application extras on the shared Qiskit 2.x stack.
 pip install -e ".[dwave]"   # D-Wave Leap; requires click >=8.2 via dwave-cloud-client
 pip install -e ".[iqm]"     # IQM direct client; Qiskit bridge remains isolated
-pip install -e ".[quera]"   # QuEra Bloqade; current Bloqade meta-package resolves separately
+pip install -e ".[quera]"   # QuEra Bloqade; requires NumPy below 2.5 via bloqade-analog
 pip install -e ".[strangeworks]"  # Strangeworks Compute SDK lane
 
 # Generate the deterministic isolated-lane plan.

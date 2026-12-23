@@ -61,7 +61,7 @@ QUANTUM_CORE_DEPENDENCIES = (
     "qiskit-qasm3-import>=0.6,<1.0",
 )
 QUANTUM_OPTIONAL_PROVIDER_DEPENDENCIES = (
-    "qiskit-ibm-runtime>=0.40,<1.0",
+    "qiskit-ibm-runtime>=0.40,<0.51",
     "amazon-bra" + "k" + "et-sdk>=1.117,<2.0",
     "azure-quantum>=3.9,<4.0",
     "qbraid>=0.12,<1.0",

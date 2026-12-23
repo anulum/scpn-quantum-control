@@ -926,7 +926,7 @@ scpn_quantum_control/
 
 Optional:
 - `matplotlib >= 3.5` for visualisation
-- `qiskit-ibm-runtime >= 0.40,<1.0` for hardware execution
+- `qiskit-ibm-runtime >= 0.40,<0.51` for hardware execution
 - `cupy >= 12.0` for GPU-accelerated simulation
 
 ## Limitations

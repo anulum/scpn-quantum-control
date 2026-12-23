@@ -46,7 +46,8 @@ def _objective(plan: Vector) -> float:
 def _constraints(plan: Vector, disturbance: Vector | None) -> Vector:
     """Return ``x0 + x1 - 1`` and ``x0 - x1 - 0.5`` (feasible when ``<= 0``), plus a disturbance."""
     shift = np.zeros(2) if disturbance is None else disturbance
-    return np.array([plan[0] + plan[1] - 1.0, plan[0] - plan[1] - 0.5]) + shift
+    values: Vector = np.array([plan[0] + plan[1] - 1.0, plan[0] - plan[1] - 0.5], dtype=np.float64)
+    return values + shift
 
 
 def _session(

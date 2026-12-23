@@ -7,11 +7,11 @@
 # Hash-locked CPU JAX surface for Python 3.15 quality jobs.
 
 # Required by the real JAX export serialization/deserialization coverage.
-flatbuffers==25.12.19 \
-    --hash=sha256:7634f50c427838bb021c2d66a3d1168e9d199b0607e6329399f04846d42e20b4
-jax==0.12.0.1 \
-    --hash=sha256:e9dfd256ba090259b10f97f0755d4fc92535b8cb38c0a40df6488a8c8a7dd8ae
-jaxlib==0.12.0.1 \
-    --hash=sha256:44d3d534664fe762f32c5b831d556384bd96f9afad2e40aa207050f0b6e2c9f6
-ml-dtypes==0.6.0 \
-    --hash=sha256:d4f1b9329a251e4affe3bb58f4d3e2db22a714396fd7ffb40d0b5db423c24d17
+flatbuffers==26.12.11 \
+    --hash=sha256:d66fbef33012bcb895eed8254f91ced8c3d5ef4ed6019ae3fe96195edd53e6b3
+jax==0.12.2 \
+    --hash=sha256:5c9eb73a69fc0a5df30f81fa9f1b53e8299148a2fb47ccb22447554097951d1f
+jaxlib==0.12.2 \
+    --hash=sha256:0d31661091f8f61066d16e6f71bb7f2b3c9757146e720e8183ce67bb2f81982c
+ml-dtypes==0.7.0 \
+    --hash=sha256:b24d45184f7508a160d69edf78dd2ed20c9b53f9f1064f52d96f3b800ed98371

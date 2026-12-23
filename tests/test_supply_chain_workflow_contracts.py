@@ -57,6 +57,21 @@ def test_every_action_is_pinned_to_one_commit_with_its_release_named() -> None:
     assert {family: pins for family, pins in commits.items() if len(pins) > 1} == {}
 
 
+def test_no_job_repeats_the_version_of_a_locked_package() -> None:
+    """A job compares an installed release with its lock, which is the only place of the version."""
+    workflows = sorted(Path(".github/workflows").glob("*.yml"))
+    compared = []
+    for workflow in workflows:
+        text = workflow.read_text(encoding="utf-8")
+        assert not re.search(r"__version__ == ['\"]", text), workflow
+        for name, lock in re.findall(
+            r"assert f'\\n([\w-]+)==.* in pathlib\.Path\('([^']+)'\)", text
+        ):
+            assert f"\n{name}==" in Path(lock).read_text(encoding="utf-8"), workflow
+            compared.append(name)
+    assert compared
+
+
 def test_each_directory_gets_one_update_proposal_at_a_time() -> None:
     """Updates of one directory arrive together, so one branch and one CI run decide them."""
     updates = yaml.safe_load(_workflow(".github/dependabot.yml"))["updates"]
@@ -70,15 +85,16 @@ def test_each_directory_gets_one_update_proposal_at_a_time() -> None:
 
 def test_ci_lock_inputs_cover_the_new_security_and_typing_surfaces() -> None:
     """Bind optional runtimes and YAML typing to generated hash closures."""
-    minimal_input = Path("requirements-ci-minimal-install-py312-linux.in").read_text(
-        encoding="utf-8"
-    )
-    quimb_input = Path("requirements-ci-quimb-py315-linux.in").read_text(encoding="utf-8")
-    topology_input = Path("requirements-ci-topology-py313-linux.in").read_text(encoding="utf-8")
-    assert "pytest==9.1.1" in minimal_input
-    assert "hypothesis==6.165.10" in minimal_input
-    assert "quimb==1.13.0" in quimb_input
-    assert "ripser==0.6.15" in topology_input
+    for stem, name in (
+        ("requirements-ci-minimal-install-py312-linux", "pytest"),
+        ("requirements-ci-minimal-install-py312-linux", "hypothesis"),
+        ("requirements-ci-quimb-py315-linux", "quimb"),
+        ("requirements-ci-topology-py313-linux", "ripser"),
+    ):
+        pins = re.findall(rf"(?m)^{name}==(\S+)$", Path(f"{stem}.in").read_text(encoding="utf-8"))
+        assert len(pins) == 1, f"{stem}.in must pin {name} exactly once"
+        lock = Path(f"{stem}.txt").read_text(encoding="utf-8")
+        assert f"\n{name}=={pins[0]} \\\n    --hash=sha256:" in lock
     topology_lock = Path("requirements-ci-topology-py313-linux.txt").read_text(encoding="utf-8")
     assert "--constraint requirements-ci-py313-linux.txt" in topology_lock
 
@@ -90,13 +106,16 @@ def test_ci_lock_inputs_cover_the_new_security_and_typing_surfaces() -> None:
         lock = Path(path).read_text(encoding="utf-8")
         assert "--hash=sha256:" in lock
 
+    (typing_pin,) = re.findall(
+        r"(?m)^types-PyYAML==(\S+)$", Path("requirements-dev.txt").read_text(encoding="utf-8")
+    )
     for path in (
         "requirements-ci-py312-linux.txt",
         "requirements-ci-py313-linux.txt",
         "requirements-ci-py315-linux.txt",
     ):
         lock = Path(path).read_text(encoding="utf-8")
-        assert "types-pyyaml==6.0.12.20260815" in lock
+        assert f"\ntypes-pyyaml=={typing_pin} \\\n" in lock
 
 
 def test_cross_validation_extra_is_locked_and_run_without_skips() -> None:
@@ -133,26 +152,15 @@ def test_oscillatools_framework_tier_lane_runs_every_framework_test() -> None:
     assert "could not import '(jax|torch)" in commands
 
 
-def test_dependency_audit_excludes_only_the_dated_orjson_advisories() -> None:
-    """The lock audit ignores exactly four named orjson advisories and refuses them once expired."""
+def test_dependency_audit_reads_the_whole_lock_without_an_exception() -> None:
+    """The lock audit names no advisory to ignore, and its failure stops the job."""
     workflow = yaml.safe_load(_workflow(".github/workflows/ci-security.yml"))
     steps = {
         step.get("name"): step.get("run", "") for step in workflow["jobs"]["security"]["steps"]
     }
-    audit = steps["Audit the complete CI dependency lock"]
-    assert re.findall(r"--ignore-vuln (\S+)", audit) == [
-        "PYSEC-2026-4403",
-        "PYSEC-2026-4404",
-        "PYSEC-2026-4405",
-        "PYSEC-2026-4406",
-    ]
-    assert audit.count("Review-by 2027-01-08.") == 1
-    assert 'if ! [[ "$(date -u +%F)" < "2027-01-08" ]]; then' in audit
-    assert audit.index("exit 1") < audit.index("pip-audit -r")
-    assert audit.rstrip().endswith(
-        'pip-audit -r requirements-ci-py315-linux.txt --no-deps --desc on "${advisory_args[@]}"'
+    assert steps["Audit the complete CI dependency lock"] == (
+        "pip-audit -r requirements-ci-py315-linux.txt --no-deps --desc on"
     )
-    assert "|| true" not in audit
     job = workflow["jobs"]["security"]
     assert not job.get("continue-on-error", False)
     assert all(not step.get("continue-on-error", False) for step in job["steps"])

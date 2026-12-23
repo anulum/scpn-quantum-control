@@ -489,8 +489,8 @@ def tebd_evolution(
             if order == 2:
                 tebd.update_to(times[step], order=2)
             else:
-                # The pinned runtime's own fourth-order step converges at
-                # second order, so its second-order steps are composed here.
+                # The fourth-order step of Quimb 1.13.0, which the extra admits,
+                # converges at second order, so second-order steps are composed here.
                 step_dt = float(times[step] - times[step - 1])
                 for weight in _SUZUKI_FOURTH_ORDER_WEIGHTS:
                     tebd.step(order=2, dt=weight * step_dt)

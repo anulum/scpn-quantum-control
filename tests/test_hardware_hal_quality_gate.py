@@ -270,17 +270,13 @@ def test_provider_sdk_locks_have_complete_blocking_advisory_audits() -> None:
         'pip-audit --strict --no-deps --disable-pip --desc on "${advisory_args[@]}" '
         "-r requirements-ci-sdk-${{ matrix.cohort }}-${{ matrix.lock }}-linux.txt"
     )
-    orjson = ["PYSEC-2026-4403", "PYSEC-2026-4404", "PYSEC-2026-4405", "PYSEC-2026-4406"]
     assert re.findall(r"advisory_args\+=\(--ignore-vuln ([A-Z]+-[0-9-]+)\)", audit) == [
-        "CVE-2025-69872",
-        *orjson,
-        *orjson,
         "CVE-2026-85394",
         "CVE-2024-23342",
     ]
     cohorts = re.findall(r"^ +([a-z]+)\)$", audit, flags=re.MULTILINE)
-    assert cohorts == ["dwave", "ibm", "strangeworks"]
-    assert audit.count("Review-by 2027-01-08.") == 5
+    assert cohorts == ["strangeworks"]
+    assert audit.count("Review-by 2027-01-08.") == 2
     assert 'if ! [[ "$(date -u +%F)" < "2027-01-08" ]]; then' in audit
     assert "exit 1" in audit
     assert "|| true" not in audit
@@ -326,16 +322,8 @@ def test_provider_sdk_locks_have_complete_blocking_advisory_audits() -> None:
     assert not minimal.get("continue-on-error", False)
 
 
-@pytest.mark.parametrize("cohort", ["dwave", "strangeworks"])
-def test_provider_advisory_disposition_expires_before_audit_execution(cohort: str) -> None:
-    """Refuse an expired vendor exception before invoking the actual auditor.
-
-    Parameters
-    ----------
-    cohort
-        Isolated native SDK codec whose named disposition must expire.
-
-    """
+def test_provider_advisory_disposition_expires_before_audit_execution() -> None:
+    """Refuse an expired vendor exception before invoking the actual auditor."""
     workflow = yaml.safe_load(Path(".github/workflows/ci-control-provider.yml").read_text())
     job = workflow["jobs"]["provider-sdk-lock-audit"]
     script = next(
@@ -343,7 +331,8 @@ def test_provider_advisory_disposition_expires_before_audit_execution(cohort: st
         for step in job["steps"]
         if step.get("name") == "Audit the complete provider SDK lock"
     )
-    script = script.replace("${{ matrix.cohort }}", cohort).replace("${{ matrix.lock }}", "py315")
+    script = script.replace("${{ matrix.cohort }}", "strangeworks")
+    script = script.replace("${{ matrix.lock }}", "py315")
     script = script.replace("$(date -u +%F)", "2027-01-08")
     syntax = subprocess.run(
         ["bash", "-n"], input=script, capture_output=True, text=True, timeout=10, check=False
@@ -480,12 +469,12 @@ def test_iqm_cohort_runs_job_recovery_at_exact_coverage_with_the_locked_sdk() ->
         '--data-file="$RUNNER_TEMP/iqm-job-recovery.coverage" '
         "--precision=2 --show-missing --fail-under=100"
     )
-    assert (
-        "coverage[toml]==7.14.0"
-        in Path("requirements-ci-sdk-iqm-py313-linux.in").read_text(encoding="utf-8").splitlines()
+    (coverage_pin,) = re.findall(
+        r"(?m)^coverage\[toml\]==(\S+)$",
+        Path("requirements-ci-sdk-iqm-py313-linux.in").read_text(encoding="utf-8"),
     )
     assert (
-        "coverage==7.14.0 \\"
+        f"coverage=={coverage_pin} \\"
         in Path("requirements-ci-sdk-iqm-py313-linux.txt").read_text(encoding="utf-8").splitlines()
     )
     report = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))

@@ -64,7 +64,7 @@ def test_scpn_control_bridge_dependency_contract_advertises_required_surface() -
     assert "qiskit>=2.2,<3.0" in contract["dependency_groups"]["quantum_core"]
     assert "pennylane>=0.40,<1.0" in contract["dependency_groups"]["quantum_optional_providers"]
     assert (
-        "qiskit-ibm-runtime>=0.40,<1.0"
+        "qiskit-ibm-runtime>=0.40,<0.51"
         in contract["dependency_groups"]["quantum_optional_providers"]
     )
     assert "do_not_admit_control_action" in contract["required_downstream_policy"]

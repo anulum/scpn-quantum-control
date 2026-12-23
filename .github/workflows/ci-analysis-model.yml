@@ -364,7 +364,7 @@ jobs:
           python -m pip install --require-hashes
           -r requirements-ci-quimb-py315-linux.txt
       - name: Verify the real tensor-network runtime
-        run: python -c "import quimb; assert quimb.__version__ == '1.13.0'"
+        run: python -c "import pathlib, quimb; assert f'\nquimb=={quimb.__version__} ' in pathlib.Path('requirements-ci-quimb-py315-linux.txt').read_text(), quimb.__version__"
       - name: Type-check MPS-evolution quality cohort
         run: >-
           python -m mypy --strict --explicit-package-bases

@@ -679,7 +679,7 @@ and the public package initialisers, the classical baseline run of the
 tensor-network job, which executes the quimb TEBD route with the pinned quimb
 install and holds `benchmarks/classical_baselines.py` at 100%, and the
 `topology-extra-coverage` run on Python 3.13, which installs the `[topology]`
-extra from `requirements-ci-topology-py313-linux.txt` (ripser 0.6.15, resolved
+extra from `requirements-ci-topology-py313-linux.txt` (resolved
 against the 3.13 lock and audited in the job) and holds the four ripser
 modules at 100%. Workflow tests refuse an exact-gated parity run, the quimb
 baseline run or the ripser topology run that is not uploaded and combined.
@@ -779,7 +779,7 @@ environment that the CI matrix and reproduction Docker image actually install,
 not an unpinned backend downloaded into a temporary isolation environment.
 
 `requirements-dev.txt` is the authoritative input for that environment. It
-pins the build frontend (`build==1.5.1`) and backend (`hatchling==1.31.0`), and
+pins the build frontend (`build==1.6.1`) and backend (`hatchling==1.33.0`), and
 all Python 3.12, 3.13, and 3.15 CI locks carry those exact releases, their two
 PyPI-published SHA-256 hashes, and the direct `requirements-dev.txt` ownership
 record. Regenerate each lock with its matching interpreter and the repository's

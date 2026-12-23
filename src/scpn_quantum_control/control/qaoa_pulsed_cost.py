@@ -164,7 +164,7 @@ def decode_schedule_to_field(
         raise ValueError("schedule must be a non-empty one-dimensional array")
     if delta_field_T <= 0.0:
         raise ValueError("delta_field_T must be positive")
-    return base_field_T + delta_field_T * np.cumsum(u)
+    return np.asarray(base_field_T + delta_field_T * np.cumsum(u), dtype=np.float64)
 
 
 @overload

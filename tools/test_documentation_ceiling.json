@@ -1,7 +1,7 @@
 {
  "schema": "test_documentation_ceiling_v1",
- "ruff_version": "ruff 0.17.4",
- "measured_commit": "e454edc183c6d189b54a2d29194baae32e6d8772",
+ "ruff_version": "ruff 0.17.8",
+ "measured_commit": "b482bc3d815ab7028df6fd420c5cc6597f64df08",
  "scopes": [
   "tests",
   "oscillatools/tests"
@@ -15,6 +15,12 @@
    "measured_commit": "6e15a70449c03476358723a16144e22b15749545",
    "total_findings": 7062,
    "total_files": 561
+  },
+  {
+   "ruff_version": "ruff 0.17.4",
+   "measured_commit": "e454edc183c6d189b54a2d29194baae32e6d8772",
+   "total_findings": 0,
+   "total_files": 0
   }
  ]
 }

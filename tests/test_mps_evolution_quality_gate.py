@@ -7,6 +7,7 @@
 # SCPN Quantum Control — MPS-evolution quality-gate tests
 """Lock the MPS-evolution quality gate into preflight and CI."""
 
+import sys
 from pathlib import Path
 
 from tools import mps_evolution_quality_gates as quality_gates
@@ -51,9 +52,9 @@ def test_coverage_gate_is_isolated_connected_and_exact() -> None:
 def test_preflight_uses_helper_defined_gates() -> None:
     """Keep helper commands verbatim in preflight."""
     assert dict(preflight.MPS_EVOLUTION_COVERAGE_GATES) == dict(
-        quality_gates.build_coverage_gates(preflight._PY)
+        quality_gates.build_coverage_gates(sys.executable)
     )
-    for name, command in quality_gates.build_static_quality_gates(preflight._PY):
+    for name, command in quality_gates.build_static_quality_gates(sys.executable):
         assert dict(preflight.STATIC_GATES)[name] == command
     source = Path("tools/preflight.py").read_text(encoding="utf-8")
     assert "gates.extend(MPS_EVOLUTION_COVERAGE_GATES)" in source
@@ -71,8 +72,7 @@ def test_ci_runs_real_quimb_and_aggregates_mps_gate() -> None:
         assert path in block
     assert "python -m pip install --require-hashes" in block
     assert "requirements-ci-quimb-py315-linux.txt" in block
-    assert 'python -m pip install "quimb==1.13.0"' not in block
-    assert "python -c \"import quimb; assert quimb.__version__ == '1.13.0'\"" in block
+    assert "pathlib.Path('requirements-ci-quimb-py315-linux.txt').read_text()" in block
     assert "--fail-under=100" in block
     assert "phase/mps_evolution.py" in block
     assert "phase/contraction_optimiser.py" in block

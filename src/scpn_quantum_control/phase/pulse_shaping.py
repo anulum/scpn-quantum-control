@@ -317,8 +317,7 @@ def hypergeometric_envelope(
     c = (alpha + beta + 1.0) / 2.0
     f21 = np.array([float(hyp2f1(alpha, beta, c, zi)) for zi in z])
 
-    result = sech * f21
-    return result
+    return np.asarray(sech * f21, dtype=np.float64)
 
 
 def build_hypergeometric_pulse(

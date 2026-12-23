@@ -18,12 +18,12 @@ SCPN Quantum Control — Differentiable external-validation environment lock
 
 | Lockfile | Role | SHA-256 | Pinned packages |
 |---|---|---|---|
-| `pyproject.toml` | Package metadata and bounded dependency ranges | `e6314d06f553ff176598374df54bcd41236ee85caba0b1c824e026f9b13fc0b6` | 0 |
-| `requirements.txt` | Runtime dependency lock input | `ebf8fed298a3c59d7d1123c9e1f9d561ba16f6e3790d06344f5f3dd74977a7fe` | 11 |
-| `requirements-dev.txt` | Developer verification dependency lock input | `f414178ef1af87c2e5490ac5bafe35af11eaf88bb3a627e06d3efeaef70dc76b` | 33 |
-| `requirements-ci-cross-platform-smoke.txt` | Cross-platform smoke CI lockfile | `ec995d031989afe891bb9b4ef15312ee083231012697b90366028a27708a9d5a` | 17 |
-| `requirements-ci-py312-linux.txt` | Python 3.12 Linux CI lockfile | `adc883d23756ec9e3295b9a0f0c175e148ed97ab5add54607a2cc86972f70183` | 157 |
-| `requirements-ci-py313-linux.txt` | Python 3.13 Linux CI lockfile | `0f5e160e4516035f420b18bc0eef890dea055c3edf4a36dbee478db05d8cceb9` | 157 |
-| `requirements-ci-py315-linux.txt` | Python 3.15 Linux CI lockfile | `ee22210abef1c9131b6fda49723aeaf724fbfd3e8bedd35adc0a8a1009620b49` | 157 |
+| `pyproject.toml` | Package metadata and bounded dependency ranges | `68be5b792dc5fdc20c186c0d37326d50576c9f2fbd767a26ce9baaba294e0aed` | 0 |
+| `requirements.txt` | Runtime dependency lock input | `9e5430a8f83db5b207cdedd7c81bfe62d433d1138d0bdd81012340f8ac6e2a9e` | 11 |
+| `requirements-dev.txt` | Developer verification dependency lock input | `87e6dbb0bbc2df80b194c23f7008e7db22e62cdadaefd9fcdc82bcc101a4a712` | 35 |
+| `requirements-ci-cross-platform-smoke.txt` | Cross-platform smoke CI lockfile | `c70a9a697c2865f0cf188b923b8c382a3b41427d2ee1aa2f989028358bb6b7a6` | 17 |
+| `requirements-ci-py312-linux.txt` | Python 3.12 Linux CI lockfile | `ae3e8ab7b1170f5af8eadade9f1b8533f16a1e5040bfb7ade9d5cf5dfe0d9f76` | 162 |
+| `requirements-ci-py313-linux.txt` | Python 3.13 Linux CI lockfile | `34c511da054f7e7601479f1c5cd9c07c0c38241d5e23be5a3572a8602e6929c5` | 162 |
+| `requirements-ci-py315-linux.txt` | Python 3.15 Linux CI lockfile | `14d38cb950e463ee4cd8c084dc58273f1436edb38fe581378c5e39ab6b550d1c` | 162 |
 | `data/differentiable_phase_qnode/local_benchmark_20260616T0955Z/framework_overlay_freeze.txt` | CPU framework overlay freeze used for JAX, PyTorch, TensorFlow, and PennyLane rows | `11a15a483d2f8f602b8d052dc1cf0824d37a86a47853a66b1cda1ed93caa56c6` | 54 |
 | `data/differentiable_phase_qnode/local_benchmark_20260616T0955Z/enzyme_py39_freeze.txt` | Python 3.9 Enzyme/JAX runner freeze used for installed-toolchain hard-gap evidence | `2770738675e8ac3fbf3edd5f8b004a3c0d2621fd3324b77aa3a238437b947d32` | 10 |

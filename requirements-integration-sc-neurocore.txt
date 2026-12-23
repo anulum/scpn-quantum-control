@@ -4,6 +4,6 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # scpn-quantum-control — Hashed SC-NeuroCore Integration Dependency
-sc-neurocore==3.16.0 \
-    --hash=sha256:62e3905109738179674eb80396d526c4c55e87e50652590d3f06308a833c9d47 \
-    --hash=sha256:a22da3309900fa83487aad5e9d7290eb74cb38460e9e12bd9474911b4b4082d3
+sc-neurocore==4.3.0 \
+    --hash=sha256:f51032add5e8b05a0e4e8abea0a64d96bdca396b6b32bf31116bf5e3a5ff986f \
+    --hash=sha256:d8a5e890439decd2bd35fe03fc863701311fa5a5da108de4e8595eae71380987

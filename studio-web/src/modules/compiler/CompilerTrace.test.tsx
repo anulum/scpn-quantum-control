@@ -54,7 +54,7 @@ it("test_compiler_trace_inspector_01: displays the actual qualified physical swa
     "q[0] / c[1] → q[1] / c[1]",
   );
   expect(screen.getByText(/Import binds metadata/)).toBeTruthy();
-  expect(screen.getByText("2.6.2")).toBeTruthy();
+  expect(screen.getByText("2.6.3")).toBeTruthy();
   expect(screen.getByRole("table", { name: "Gate changes" }).textContent).toContain("ry");
   for (const name of ["Qubit mapping table scrolling", "Gate changes table scrolling"]) {
     const scrolling = screen.getByRole("region", { name });
@@ -127,7 +127,7 @@ it("test_compiler_trace_inspector_04: exports the exact admitted backend snapsho
   });
   expect(text).toBe(nativeTrace);
   expect((readJson(text) as Record<string, unknown>)["sha256"]).toBe(
-    "1ba7279df52a5b4c693d53c41de6720cb97d139a51a7f9d28cd8446cfadb8cec",
+    "80be453fe89e2b5096c6a0b27f30dd6f0db9027d77580179a3aa2f78fac1475b",
   );
   await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:compiler-trace"));
 });

@@ -109,6 +109,21 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 - Fixed: the Atlas snapshot, the evidence lineage and the documented module count agree with the sources again.
 - Tests: the provenance tests use an installation without the optional packages and a process that may not read the
   host name, in place of replaced functions. The container without Git history no longer fails two checkout tests.
+- Security: the dependency audits of the CI lock and of the D-Wave and IBM provider cohorts no longer need an exception.
+  The locks no longer contain `orjson` and `diskcache`: `samplomatic` 0.22 and `dwave-cloud-client` 0.14.11 replaced
+  them with maintained forks. The hardware guide names the advisories that remain open in one of these forks.
+- Changed: every Python lock is resolved again to the newest compatible releases, among them Qiskit 2.6.3, Qiskit Aer
+  0.18.4, `qiskit-ibm-runtime` 0.50.1, JAX 0.12.2, PyTorch 2.16.0 and TensorFlow 2.22.1. The `iqm` extra admits
+  `iqm-client` 36 and 37, the `docs` extra `pymdown-extensions` 12 to 14, and the `jax` extra `flatbuffers` 26. A
+  requirement of another package holds back `cryptography`, `h5py`, `graphql-core` and some indirect dependencies.
+  The compiler trace examples of the Studio name Qiskit 2.6.3 and were written again by the code that produces them;
+  the recorded passes are unchanged.
+- Fixed: the `ibm` and `providers` extras admit `qiskit-ibm-runtime` below 0.51. From 0.52 on, `SamplerV2` prepares
+  its jobs on the client and no longer stores the submitted circuits in the form that job recovery compares.
+- Fixed: the `quera` extra admits NumPy below 2.5. `bloqade-analog` 0.16 declares no upper limit, but it cannot be
+  imported with NumPy 2.5.
+- Fixed: the base locks stay inside the range that `scpn-studio-platform` declares for `cryptography`. The jobs install
+  that package without its dependencies, so a lock outside the range would have passed unseen; a test now compares them.
 
 ## [1.4.1] - 2026-12-13
 

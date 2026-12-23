@@ -35,7 +35,7 @@
       "evidence_paths": [
         "requirements-dev.txt"
       ],
-      "pinned_package_count": 33,
+      "pinned_package_count": 35,
       "checksum_count": 1,
       "evidence_status": "locked",
       "blockers": [],
@@ -58,7 +58,7 @@
         "requirements-ci-py313-linux.txt",
         "requirements-ci-py315-linux.txt"
       ],
-      "pinned_package_count": 488,
+      "pinned_package_count": 503,
       "checksum_count": 4,
       "evidence_status": "locked",
       "blockers": [],
@@ -122,11 +122,11 @@
         "data/differentiable_phase_qnode/external_validation_environment_manifest_20260616.json"
       ],
       "evidence_sha256": [
-        "e6314d06f553ff176598374df54bcd41236ee85caba0b1c824e026f9b13fc0b6",
-        "adc883d23756ec9e3295b9a0f0c175e148ed97ab5add54607a2cc86972f70183",
-        "0f5e160e4516035f420b18bc0eef890dea055c3edf4a36dbee478db05d8cceb9",
-        "ee22210abef1c9131b6fda49723aeaf724fbfd3e8bedd35adc0a8a1009620b49",
-        "cda9399fc47414dd7f100e2b8398edb1b48d013d09d0ba5b2a3317dc8e422246"
+        "68be5b792dc5fdc20c186c0d37326d50576c9f2fbd767a26ce9baaba294e0aed",
+        "ae3e8ab7b1170f5af8eadade9f1b8533f16a1e5040bfb7ade9d5cf5dfe0d9f76",
+        "34c511da054f7e7601479f1c5cd9c07c0c38241d5e23be5a3572a8602e6929c5",
+        "14d38cb950e463ee4cd8c084dc58273f1436edb38fe581378c5e39ab6b550d1c",
+        "60ade94848c445dd08a68fb343e21b5ea0558efa81c7d43caf53b8511d234434"
       ],
       "evidence_status": "locked",
       "blockers": [],
@@ -250,18 +250,18 @@
       "category": "toolchain",
       "classification": "locked_versions",
       "version_pins": [
-        "qiskit==2.6.2",
-        "qiskit-aer==0.18.2",
+        "qiskit==2.6.3",
+        "qiskit-aer==0.18.4",
         "qiskit-qasm3-import==0.6.0",
-        "qiskit-ibm-runtime==0.47.0"
+        "qiskit-ibm-runtime==0.50.1"
       ],
       "evidence_paths": [
         "requirements.txt",
         "requirements-dev.txt"
       ],
       "evidence_sha256": [
-        "ebf8fed298a3c59d7d1123c9e1f9d561ba16f6e3790d06344f5f3dd74977a7fe",
-        "f414178ef1af87c2e5490ac5bafe35af11eaf88bb3a627e06d3efeaef70dc76b"
+        "9e5430a8f83db5b207cdedd7c81bfe62d433d1138d0bdd81012340f8ac6e2a9e",
+        "87e6dbb0bbc2df80b194c23f7008e7db22e62cdadaefd9fcdc82bcc101a4a712"
       ],
       "evidence_status": "locked",
       "blockers": [],
@@ -328,7 +328,7 @@
         "src/scpn_quantum_control/phase/torch_maturity.py"
       ],
       "evidence_sha256": [
-        "e6314d06f553ff176598374df54bcd41236ee85caba0b1c824e026f9b13fc0b6",
+        "68be5b792dc5fdc20c186c0d37326d50576c9f2fbd767a26ce9baaba294e0aed",
         "bbc9d36825b9965fabaac9fe152c67549fc305507037d05fb0094dc767a55b2e",
         "b103d89b86a5a8bd9ebe2946622be84165d40b2cc6603a4d5241bb7eb1845136"
       ],

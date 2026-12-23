@@ -101,21 +101,21 @@ class ExpectedBuildPin:
 EXPECTED_BUILD_PINS = (
     ExpectedBuildPin(
         name="build",
-        version="1.5.0",
+        version="1.6.1",
         hashes=frozenset(
             {
-                "13f3eecb844759ab66efec90ca17639bbf14dc06cb2fdf37a9010322d9c50a6f",
-                "302c22c3ba2a0fd5f3911918651341ebb3896176cbdec15bd421f80b1afc7647",
+                "51cc11666391ab6f092070437ac747002ff46f3e4113a3622177ee6b488bfc53",
+                "ecd351a4be9d35a9eaaba244a7687143c9c7d4aea6ac964e7e7ddab20cbcf4e7",
             }
         ),
     ),
     ExpectedBuildPin(
         name="hatchling",
-        version="1.31.0",
+        version="1.33.0",
         hashes=frozenset(
             {
-                "6b48ad4068a482ed7239b3a8215bc55b47aad3345d58dfc94e553c5d2d46211b",
-                "aac80bec8b6fe35e8480f1c335be8910fa210a0e6f735a139be205dadcacb544",
+                "415290b84f464d2884303fca8974d38e7b85579069fab02a15db0828fbb1446d",
+                "4c422bd4d554fcff5de5b73e9596f85e41e9f97f7e553d8f7595ecb31a627bef",
             }
         ),
     ),

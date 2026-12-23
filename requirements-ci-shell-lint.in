@@ -7,5 +7,5 @@
 # scpn-quantum-control — requirements-ci-shell-lint
 # Shell script linter and formatter; each wheel carries its binary. The same
 # file provisions the project environment and the CI job.
-shellcheck-py==0.11.0.1
-shfmt-py==4.2.0
+shellcheck-py==0.12.0.1
+shfmt-py==4.3.0

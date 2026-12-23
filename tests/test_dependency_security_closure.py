@@ -9,13 +9,33 @@
 
 from __future__ import annotations
 
+import importlib.metadata
+import re
 import tomllib
 from pathlib import Path
 
+import pytest
 from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
 from packaging.version import Version
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+SYMENGINE_FLOOR = Version("0.14.0")
+BASE_LOCKS = (
+    "requirements-ci-py312-linux.txt",
+    "requirements-ci-py313-linux.txt",
+    "requirements-ci-py315-linux.txt",
+)
+
+
+def _pinned(path: str, name: str) -> Version:
+    """Return the one exact version that a requirements file pins for a distribution."""
+    pins = re.findall(
+        r"(?m)^([A-Za-z0-9._-]+)(?:\[[^\]]*\])?==([^\s;\\]+)",
+        (REPO_ROOT / path).read_text(encoding="utf-8"),
+    )
+    (version,) = [v for found, v in pins if canonicalize_name(found) == canonicalize_name(name)]
+    return Version(version)
 
 
 def test_symengine_floor_is_explicit_in_package_metadata() -> None:
@@ -34,17 +54,42 @@ def test_symengine_floor_is_explicit_in_package_metadata() -> None:
 
 
 def test_symengine_pinned_requirements_match_security_floor() -> None:
-    """The pinned runtime requirements use a symengine release at the floor."""
-    runtime_requirements = (REPO_ROOT / "requirements.txt").read_text(encoding="utf-8")
-
-    assert "symengine==0.14.1" in runtime_requirements
+    """The pinned runtime requirements use a symengine release at or above the floor."""
+    assert _pinned("requirements.txt", "symengine") >= SYMENGINE_FLOOR
 
 
-def test_symengine_hashed_ci_lock_matches_security_floor() -> None:
-    """The hashed CI lock pins that symengine release with its digest."""
-    ci_requirements = (REPO_ROOT / "requirements-ci-py312-linux.txt").read_text(encoding="utf-8")
+@pytest.mark.parametrize("lock", BASE_LOCKS)
+def test_symengine_hashed_ci_lock_matches_the_runtime_pin(lock: str) -> None:
+    """Every hashed base lock installs the runtime release and names its digests."""
+    assert _pinned(lock, "symengine") == _pinned("requirements.txt", "symengine")
+    stanza = (REPO_ROOT / lock).read_text(encoding="utf-8").split("\nsymengine==", 1)[1]
+    assert re.match(r"\S+ \\\n    --hash=sha256:[0-9a-f]{64}\b", stanza)
 
-    assert "symengine==0.14.1" in ci_requirements
-    assert "sha256:2a55b8f78541d57a28beda6971bed0a7ddbd585148bb030221f7ca3a0c8e2517" in (
-        ci_requirements
+
+@pytest.mark.parametrize("lock", BASE_LOCKS)
+def test_base_locks_satisfy_the_studio_platform_installed_over_them(lock: str) -> None:
+    """The jobs install the platform without its dependencies, so the base lock must fit them."""
+    platform = importlib.metadata.distribution("scpn-studio-platform")
+    assert Version(platform.version) == _pinned(
+        "requirements-ci-studio-platform.txt", "scpn-studio-platform"
     )
+    needed = [Requirement(raw) for raw in platform.requires or ()]
+    runtime = [entry for entry in needed if entry.marker is None or entry.marker.evaluate()]
+    assert runtime
+    for entry in runtime:
+        assert entry.specifier.contains(_pinned(lock, entry.name)), f"{lock}: {entry}"
+
+
+def test_every_provider_lock_lies_in_the_ranges_of_its_extra() -> None:
+    """The provider jobs test releases that an installation of the extra may get."""
+    project = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    locks = sorted(path.name for path in REPO_ROOT.glob("requirements-ci-sdk-*-linux.txt"))
+    assert locks
+    for lock in locks:
+        named = re.fullmatch(r"requirements-ci-sdk-([a-z]+)-py3(\d+)-linux\.txt", lock)
+        assert named is not None, lock
+        cohort, minor = named.groups()
+        for raw in project["optional-dependencies"][cohort]:
+            entry = Requirement(raw)
+            if entry.marker is None or entry.marker.evaluate({"python_version": f"3.{minor}"}):
+                assert entry.specifier.contains(_pinned(lock, entry.name)), f"{lock}: {entry}"

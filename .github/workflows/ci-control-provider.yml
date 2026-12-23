@@ -811,22 +811,6 @@ jobs:
         run: |
           advisory_args=()
           case "${{ matrix.cohort }}" in
-            dwave)
-              # diskcache CVE-2025-69872: no fixed release; codec fixtures never read an untrusted persistent cache. Review-by 2027-01-08.
-              advisory_args+=(--ignore-vuln CVE-2025-69872)
-              # orjson PYSEC-2026-4403 to -4406: no fixed release; the codec fixtures serialise and parse only their own bounded records. Review-by 2027-01-08.
-              advisory_args+=(--ignore-vuln PYSEC-2026-4403)
-              advisory_args+=(--ignore-vuln PYSEC-2026-4404)
-              advisory_args+=(--ignore-vuln PYSEC-2026-4405)
-              advisory_args+=(--ignore-vuln PYSEC-2026-4406)
-              ;;
-            ibm)
-              # orjson PYSEC-2026-4403 to -4406 (through samplomatic): no fixed release; the codec fixtures serialise and parse only their own bounded records. Review-by 2027-01-08.
-              advisory_args+=(--ignore-vuln PYSEC-2026-4403)
-              advisory_args+=(--ignore-vuln PYSEC-2026-4404)
-              advisory_args+=(--ignore-vuln PYSEC-2026-4405)
-              advisory_args+=(--ignore-vuln PYSEC-2026-4406)
-              ;;
             strangeworks)
               # python-jose CVE-2026-85394: no fixed release; this codec cohort never authenticates or verifies external JWTs. Review-by 2027-01-08.
               advisory_args+=(--ignore-vuln CVE-2026-85394)

@@ -32,7 +32,7 @@ import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Final, Literal
+from typing import Final, Literal, get_args
 
 import numpy as np
 
@@ -63,6 +63,9 @@ SupportPosture = Literal[
 
 PathDecisionOutcome = Literal["allowed", "refused"]
 """Structured path-eligibility outcomes."""
+
+CampaignRouteMode = Literal["dry_run", "ticketed_live", "would_live"]
+"""Product-level campaign route modes (surface never auto-submits)."""
 
 CAMPAIGN_HARNESS_PRODUCT_SCHEMA: Final[str] = "campaign_harness_product.v1"
 """JSON schema identifier for serialised product payloads."""
@@ -508,7 +511,7 @@ def list_ambient_benchmark_family_ids() -> tuple[str, ...]:
 def decide_campaign_path(
     harness_id: str,
     *,
-    mode: Literal["dry_run", "ticketed_live", "would_live"] = "dry_run",
+    mode: CampaignRouteMode = "dry_run",
     owner_ticket_present: bool = False,
     invent_green_live_submit: bool = False,
     invent_green_unattested_claim: bool = False,
@@ -552,7 +555,7 @@ def decide_campaign_path(
         blockers.append(
             f"post-hoc prereg mutation refused (harness={row.harness_id}; campaign harness freeze)"
         )
-    if mode not in {"dry_run", "ticketed_live", "would_live"}:
+    if mode not in get_args(CampaignRouteMode):
         blockers.append(f"unknown campaign mode: {mode!r}")
     if mode in {"ticketed_live", "would_live"}:
         if row.owner_ticket_required_for_live and not owner_ticket_present:

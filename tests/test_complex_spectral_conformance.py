@@ -55,7 +55,8 @@ def _hermitian(eigenvalues: tuple[float, ...], seed: int) -> NDArray[np.complex1
 def _direction(size: int, seed: int) -> NDArray[np.complex128]:
     rng = np.random.default_rng(seed)
     raw = rng.normal(size=(size, size)) + 1j * rng.normal(size=(size, size))
-    return (0.5 * (raw + raw.conj().T)).astype(np.complex128)
+    direction: NDArray[np.complex128] = (0.5 * (raw + raw.conj().T)).astype(np.complex128)
+    return direction
 
 
 def _projector(matrix: NDArray[np.complex128], indices: tuple[int, ...]) -> NDArray[np.complex128]:
@@ -83,9 +84,13 @@ def test_complex_spectral_conformance_01() -> None:
 
 def test_complex_spectral_conformance_02() -> None:
     """|z|^2 has real-block gradient (2x, 2y); each framework convention is explicit."""
+
+    def loss(v: NDArray[np.complex128]) -> float:
+        """Return the sum of the squared moduli."""
+        return float(np.sum(np.abs(v) ** 2))
+
     for z in POINTS:
         x, y = float(z[0].real), float(z[0].imag)
-        loss = lambda v: float(np.sum(np.abs(v) ** 2))  # noqa: E731
         assert _within_budget(real_block_gradient(loss, z), np.array([2 * x, 2 * y]), 1e-9)
         torch_style = framework_complex_gradient(loss, z, convention="torch")
         jax_style = framework_complex_gradient(loss, z, convention="jax")
@@ -256,7 +261,7 @@ def test_malformed_complex_functions_are_refused() -> None:
     with pytest.raises(ValueError, match="loss must be real-valued"):
         real_block_gradient(cast(Any, lambda v: complex(v[0])), z)
     with pytest.raises(ValueError, match="convention must be"):
-        framework_complex_gradient(lambda v: 0.0, z, convention="tensorflow")  # type: ignore[arg-type]
+        framework_complex_gradient(lambda v: 0.0, z, convention=cast(Any, "tensorflow"))
     calls = iter([1.0, [1.0, 2.0], [1.0, 2.0]])
     with pytest.raises(ValueError, match="same output size"):
         real_block_jacobian(lambda v: next(calls), z)

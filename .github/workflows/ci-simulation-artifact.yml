@@ -203,7 +203,7 @@ jobs:
           python -m pip install --require-hashes
           -r requirements-ci-quimb-py315-linux.txt
       - name: Verify actual tensor-network availability
-        run: python -c "import quimb; assert quimb.__version__ == '1.13.0'"
+        run: python -c "import pathlib, quimb; assert f'\nquimb=={quimb.__version__} ' in pathlib.Path('requirements-ci-quimb-py315-linux.txt').read_text(), quimb.__version__"
       - name: Fetch the immutable functional cost baseline
         run: git fetch --no-tags --depth=1 origin 8c0a8fce8bebf03fe54c268b09ece6467f200289
       - name: Execute tensor-network truncation and crossover contracts

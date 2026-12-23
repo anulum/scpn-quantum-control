@@ -253,7 +253,7 @@ jobs:
           python -m pip install --require-hashes -r requirements-ci-py313-linux.txt
           python -m pip install --require-hashes -r requirements-ci-topology-py313-linux.txt
           python -m pip check
-          python -c "import ripser; assert ripser.__version__ == '0.6.15', ripser.__version__"
+          python -c "import pathlib, ripser; assert f'\nripser=={ripser.__version__} ' in pathlib.Path('requirements-ci-topology-py313-linux.txt').read_text(), ripser.__version__"
       - name: Audit the committed topology extra lock
         run: >-
           python -m pip_audit -r requirements-ci-topology-py313-linux.txt
@@ -313,7 +313,7 @@ jobs:
           python -m pip install --require-hashes -r requirements-ci-py312-linux.txt
           python -m pip install --require-hashes -r requirements-ci-xvalidate-py312-linux.txt
           python -m pip check
-          python -c "import dynamiqs; assert dynamiqs.__version__ == '0.3.7', dynamiqs.__version__"
+          python -c "import pathlib, dynamiqs; assert f'\ndynamiqs=={dynamiqs.__version__} ' in pathlib.Path('requirements-ci-xvalidate-py312-linux.txt').read_text(), dynamiqs.__version__"
       - name: Audit the committed cross-validation extra lock
         run: >-
           python -m pip_audit -r requirements-ci-xvalidate-py312-linux.txt

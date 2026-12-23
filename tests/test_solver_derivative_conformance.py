@@ -133,7 +133,11 @@ def test_solver_derivative_conformance_03() -> None:
         lambda t, y, th: np.zeros((1, 1)),
         lambda t, y, th: np.array([[-1.0]]),
     )
-    ground = lambda t, y, th: float(y[0])  # noqa: E731
+
+    def ground(_time: float, state: Vector, _parameters: Vector) -> float:
+        """Return the height, which is zero on the ground."""
+        return float(state[0])
+
     with pytest.raises(SolverDerivativeRefusal, match="event-time derivative") as crossed:
         rk4_forward_sensitivity(*falling, [1.0], [1.0], 2.0, 16, event=ground)
     assert crossed.value.reason == "event_crossing"
@@ -485,8 +489,8 @@ def test_delayed_sensitivity_is_qualified_against_a_closed_form() -> None:
     so ``dtheta_j(T)/dK_jk = (cos(a) - cos(a + b T)) / b``, which is
     ``T sin(a)`` for the self-coupling ``b = 0``, and ``dtheta(T)/domega = T * I``.
     """
-    start = np.array([0.2, -0.4])
-    omega = np.array([0.7, 1.5])
+    start: Vector = np.array([0.2, -0.4], dtype=np.float64)
+    omega: Vector = np.array([0.7, 1.5], dtype=np.float64)
     delay, final_time = 0.5, 2.0
 
     def history(times: Vector) -> Vector:

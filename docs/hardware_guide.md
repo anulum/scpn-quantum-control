@@ -216,31 +216,31 @@ request codec does not qualify IQM target compilation or execution in the main
 package environment.
 
 Complete dependency-lock audits remain blocking. Azure's reference lock uses
-SDK 3.12 with patched `cryptography`; SDK 3.13 constrains that dependency to an
+SDK 3.14 with patched `cryptography`; SDK 3.13 constrained that dependency to an
 affected older version. SDK compatibility tests and advisory audits provide
 different evidence. A successful native codec does not resolve a dependency
 advisory, establish cloud authentication or prove physical hardware operation.
 
-Three currently unpatched upstream advisories have narrowly scoped codec-CI
-dispositions reviewed on 15 and 18 November and 8 December 2026 and valid through 7 January 2027: D-Wave's `diskcache` dependency
-(CVE-2025-69872), and Strangeworks' `python-jose` (CVE-2026-85394) and `ecdsa`
-(CVE-2024-23342) dependencies. These fixtures read no untrusted persistent cache,
-authenticate no cloud client, verify no external JWT and perform no signing,
-key generation or ECDH. The audit excludes only those named advisories in their
-respective cohorts and refuses the exceptions from 8 December onward. These
+Two currently unpatched upstream advisories have narrowly scoped codec-CI
+dispositions, reviewed on 23 December 2026 and valid through 7 January 2027:
+Strangeworks' `python-jose` (CVE-2026-85394) and `ecdsa` (CVE-2024-23342)
+dependencies. These fixtures authenticate no cloud client, verify no external
+JWT and perform no signing, key generation or ECDH. The audit excludes only
+those named advisories in that cohort and refuses the exceptions from 8 January
+2027 onward. These
 are unresolved vendor risks, not repaired vulnerabilities or qualification of
 the affected operations. Every other finding and audit failure still blocks.
 
-Four `orjson` advisories published on 8 and 10 December 2026 (PYSEC-2026-4403 to
-PYSEC-2026-4406) have no fixed release: every `orjson` version up to 3.13.0 is
-affected. `orjson` enters the locks only through `samplomatic`, a dependency of
-`qiskit-ibm-runtime`, and through `dwave-cloud-client`; this package never
-imports it. The dependency audit of the CI lock and the D-Wave and IBM provider
-cohorts exclude only those four advisories, valid through 7 January 2027, and
-refuse the exceptions from 8 January 2027 onward. The advisories concern
-attacker-controlled input to `orjson`; CI passes it none. They remain unresolved
-upstream risks for any deployment that serialises or parses untrusted data
-through these SDKs.
+The locks no longer contain `orjson` or `diskcache`, so the audits need no
+exception for them. `samplomatic` 0.22 and `dwave-cloud-client` 0.14.11 use
+`meteorjson`, the fork that the finders of the four `orjson` advisories maintain
+until 31 May 2027. `dwave-cloud-client` uses `diskcache-community` with its
+`SafeJSONDisk`, which never reads a pickle. `meteorjson` 3.13.0 has three later
+advisories of its own (GHSA-qqhf-38q8-r27p, GHSA-qrww-563p-hxwh and
+GHSA-42ff-wvjr-wm4m) without a fixed release on 23 December 2026. The Python
+advisory database does not list them, so the audit does not report them. This
+package never imports `meteorjson`, and CI passes it no untrusted input; a
+deployment that serialises untrusted data through these SDKs must judge them.
 
 
 ## Operator admission before transport

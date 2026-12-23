@@ -285,7 +285,8 @@ def _ry_rz_state(theta: NDArray[np.float64]) -> NDArray[np.complex128]:
     """``RZ(theta_1) RY(theta_0) |0>``."""
     a, b = float(theta[0]), float(theta[1])
     after_ry = np.array([np.cos(a / 2), np.sin(a / 2)], dtype=np.complex128)
-    return np.array([np.exp(-1j * b / 2), np.exp(1j * b / 2)]) * after_ry
+    phases = np.array([np.exp(-1j * b / 2), np.exp(1j * b / 2)], dtype=np.complex128)
+    return phases * after_ry
 
 
 def test_quantum_geometry_conformance_05_costs_are_compared_by_evaluations() -> None:

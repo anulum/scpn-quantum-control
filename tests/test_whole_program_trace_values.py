@@ -36,6 +36,7 @@ from scpn_quantum_control.execution_reservations import (
 FloatArray = NDArray[np.float64]
 ArrayFunction = Callable[..., object]
 NumericArrayFunction = Callable[..., FloatArray]
+DIAGONALS: tuple[NumericArrayFunction, ...] = (np.diag, np.diagflat)
 ArrayFunctionArgs = Callable[[TraceADArray], tuple[object, ...]]
 ArrayFunctionKwargs = Callable[[TraceADArray], dict[str, object]]
 ArrayFunctionFailure = tuple[
@@ -1007,7 +1008,7 @@ def test_clip_protocol_rejects_output_buffers() -> None:
     assert "np.clip supports array, lower, and upper" in keyword_error
 
 
-@pytest.mark.parametrize("diagonal", [np.diag, np.diagflat])
+@pytest.mark.parametrize("diagonal", DIAGONALS)
 @pytest.mark.parametrize("offset", [10_000, -10_000, sys.maxsize, -sys.maxsize])
 def test_public_diagonal_refuses_oversized_pointer_storage_and_recovers(
     diagonal: NumericArrayFunction, offset: int
@@ -1032,7 +1033,7 @@ def test_public_diagonal_refuses_oversized_pointer_storage_and_recovers(
     assert active_reserved_bytes() == baseline
 
 
-@pytest.mark.parametrize("diagonal", [np.diag, np.diagflat])
+@pytest.mark.parametrize("diagonal", DIAGONALS)
 @pytest.mark.parametrize("offset", [-2, 0, 2])
 def test_public_diagonal_fixed_storage_preserves_diagonal_and_gradient(
     diagonal: NumericArrayFunction, offset: int

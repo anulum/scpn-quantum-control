@@ -8,4 +8,4 @@
 # Licence-information linter. The same file provisions the project
 # environment and the CI job; shared dependencies follow the base lock.
 -c requirements-ci-py312-linux.txt
-reuse==6.2.0
+reuse==6.3.0

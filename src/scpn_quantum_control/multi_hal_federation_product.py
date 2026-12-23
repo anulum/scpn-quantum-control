@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Final, Literal
+from typing import Final, Literal, get_args
 
 from .hardware.backends import list_hal_backend_descriptors
 from .hardware.hal import BackendProfile, built_in_backend_profiles
@@ -550,7 +550,7 @@ def decide_federation_route(
         blockers.append(
             f"invent-green live submit refused (backend={row.backend_id}; no-submit default)"
         )
-    if mode not in {"dry_run", "ticketed_prep", "would_live"}:
+    if mode not in get_args(FederationRouteMode):
         blockers.append(f"unknown federation mode: {mode!r}")
     if mode == "dry_run" and allow_network:
         blockers.append(

@@ -58,7 +58,7 @@ def test_sync_witness_markdown_renders_evidence(payload: dict[str, Any]) -> None
 
 def test_sync_witness_markdown_handles_no_boundary_rows(payload: dict[str, Any]) -> None:
     """Render a valid payload whose optional boundary table is empty."""
-    payload_without_boundaries = dict(payload, boundary_rows=[])
+    payload_without_boundaries: dict[str, Any] = payload | {"boundary_rows": []}
 
     markdown = render_sync_witness_evidence_markdown(payload_without_boundaries)
 

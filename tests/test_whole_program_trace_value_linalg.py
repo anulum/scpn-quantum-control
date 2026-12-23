@@ -28,6 +28,10 @@ from scpn_quantum_control import (
 FloatArray = NDArray[np.float64]
 TraceObjective = Callable[[TraceADArray], object]
 ArrayFunction = Callable[..., object]
+NONFINITE_FACTORISATIONS: tuple[tuple[ArrayFunction, tuple[float, ...], str], ...] = (
+    (np.linalg.det, (1.0e308, 0.0, 0.0, 1.0e308), "finite determinant"),
+    (np.linalg.inv, (1.0e-320, 0.0, 0.0, 1.0e-320), "nonsingular matrix"),
+)
 
 
 def _differentiate(
@@ -202,13 +206,7 @@ def test_matrix_power_and_multi_dot_match_public_calculus() -> None:
     np.testing.assert_allclose(result.gradient, expected, rtol=1.0e-7, atol=1.0e-7)
 
 
-@pytest.mark.parametrize(
-    ("function", "values", "message"),
-    [
-        (np.linalg.det, (1.0e308, 0.0, 0.0, 1.0e308), "finite determinant"),
-        (np.linalg.inv, (1.0e-320, 0.0, 0.0, 1.0e-320), "nonsingular matrix"),
-    ],
-)
+@pytest.mark.parametrize(("function", "values", "message"), NONFINITE_FACTORISATIONS)
 def test_factorisations_fail_closed_on_nonfinite_numeric_results(
     function: ArrayFunction,
     values: tuple[float, float, float, float],
