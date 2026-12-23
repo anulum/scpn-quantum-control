@@ -38,6 +38,8 @@ _STARTED = "window.__ownedKernel.started"
 _TRAVERSAL_CHANGED = """previous => document.querySelector('[aria-label="Reproducible workflows"]')
   ?.getAttribute('data-workflow-traversal') !== previous"""
 _KERNEL_ROUTE = "**/scpn_quantum_studio_wasm_kernel*.wasm*"
+# Loading a kernel or starting a worker takes long on a busy host.
+_KERNEL_START_LIMIT_MS = 60_000
 _BARRIER_ROUTE = "**/workflow-worker-startup-barrier"
 _WORKER_ROUTE = "**/*kernelWorker*"
 _CLAIM_BOUNDARY = (
@@ -284,9 +286,12 @@ def _save_initial(host: _Host) -> dict[str, object]:
 
     page = host.owned
     page.goto(host.target + "#/experiments", wait_until="networkidle")
-    page.get_by_role("region", name="Local experiment", exact=True).get_by_role(
-        "button", name="Open Kuramoto sample", exact=True
-    ).click()
+    experiment = page.get_by_role("region", name="Local experiment", exact=True)
+    experiment.get_by_role("button", name="Open Kuramoto sample", exact=True).click()
+    # The sample opens after its kernel has loaded. A view that is left before that drops it.
+    expect(experiment.get_by_role("status", name="Experiment operation")).to_contain_text(
+        "Original sample opened", timeout=_KERNEL_START_LIMIT_MS
+    )
     _navigate(page, "Workspace")
     page.get_by_role("button", name="Preview archive", exact=True).click()
     save = page.get_by_role("button", name="Save draft and revision references", exact=True)
@@ -715,8 +720,10 @@ def _start_held_run(host: _Host, panel: Locator) -> tuple[str, str, list[bool]]:
     def is_barrier(request: Request) -> bool:
         return urlsplit(request.url).path == "/workflow-worker-startup-barrier"
 
-    with host.context.expect_event("request", predicate=is_barrier) as startup:
-        with page.expect_worker() as created:
+    with host.context.expect_event(
+        "request", predicate=is_barrier, timeout=_KERNEL_START_LIMIT_MS
+    ) as startup:
+        with page.expect_worker(timeout=_KERNEL_START_LIMIT_MS) as created:
             panel.get_by_role("button", name=_RUN, exact=True).click()
         created.value.once("close", lambda _worker: closed.append(True))
     panel.get_by_role("button", name="Cancel workflow", exact=True).click()
