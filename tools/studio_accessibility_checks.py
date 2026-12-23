@@ -17,8 +17,8 @@ from typing import TYPE_CHECKING, Any, cast
 if TYPE_CHECKING:
     from playwright.sync_api import Locator, Page
 
-AXE_VERSION = "4.14.0"
-AXE_SHA256 = "20c09fe157a8a34a30e241aaa1fcdade657734f08ab379ecfbeb7d45cc46e878"
+AXE_VERSION = "4.14.1"
+AXE_SHA256 = "29348999450cdf2849a8e70b7912fc2da85a849da39c0d0d5394f51d4a9ed95c"
 REPOSITORY = Path(__file__).resolve().parents[1]
 _MARK_CONTROLS = """() => {
       let index = 0;

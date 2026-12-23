@@ -14,7 +14,12 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect, sync_playwright
 
-from tools.studio_accessibility_checks import audit_page, keyboard_route, read_auditor
+from tools.studio_accessibility_checks import (
+    AXE_VERSION,
+    audit_page,
+    keyboard_route,
+    read_auditor,
+)
 from tools.tests.test_studio_accessibility_browser_runtime import axe_source as axe_source
 from tools.tests.test_studio_browser_runtime_refusal import owned_fault_host
 from tools.tests.test_studio_program_authoring_browser import program_bundle as program_bundle
@@ -30,7 +35,7 @@ def test_locked_auditor_refuses_substituted_engine_before_execution(tmp_path: Pa
 
     """
     source = tmp_path / "axe.min.js"
-    source.write_text("window.axe={version:'4.14.0',run:async()=>({violations:[]})};")
+    source.write_text(f"window.axe={{version:'{AXE_VERSION}',run:async()=>({{violations:[]}})}};")
     with pytest.raises(ValueError, match="locked axe-core source"):
         read_auditor(source)
 

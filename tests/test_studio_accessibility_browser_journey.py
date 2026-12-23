@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from tools.studio_accessibility_browser import run_accessibility_journey
-from tools.studio_accessibility_checks import read_auditor
+from tools.studio_accessibility_checks import AXE_VERSION, read_auditor
 from tools.studio_browser_journey import main
 
 
@@ -67,6 +67,16 @@ def test_accessibility_refuses_ambiguous_source_before_auditor(source: str) -> N
         run_accessibility_journey("http://127.0.0.1:4173/", source)
 
 
+def test_admitted_auditor_is_the_locked_release_of_the_portal() -> None:
+    """A renewed axe-core package needs a renewed version and digest of the auditor."""
+    portal = Path(__file__).resolve().parents[1] / "studio-web"
+    package = json.loads((portal / "package.json").read_text(encoding="utf-8"))
+    assert package["devDependencies"]["axe-core"] == AXE_VERSION
+    assert f"\n  axe-core@{AXE_VERSION}:\n" in (portal / "pnpm-lock.yaml").read_text(
+        encoding="utf-8"
+    )
+
+
 def test_accessibility_cannot_accept_an_altered_auditor(tmp_path: Path) -> None:
     """An altered auditor is refused before a browser can produce a false pass.
 
@@ -77,7 +87,9 @@ def test_accessibility_cannot_accept_an_altered_auditor(tmp_path: Path) -> None:
 
     """
     altered = tmp_path / "axe.min.js"
-    altered.write_text("window.axe = {version:'4.14.0',run:async()=>({violations:[]})};")
+    altered.write_text(
+        f"window.axe = {{version:'{AXE_VERSION}',run:async()=>({{violations:[]}})}};"
+    )
     with pytest.raises(ValueError, match="locked axe-core source"):
         read_auditor(altered)
     output = tmp_path / "auditor-refused.json"
