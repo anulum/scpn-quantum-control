@@ -139,8 +139,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 - Security: the dependency audits accept CVE-2026-137940 of Pillow 13.0.0 until 7 January 2027, because no release fixes
   it. It affects `ImageMath`, which neither this package nor Matplotlib uses. All exceptions are now in one list,
   `tools/audit_exceptions.py`. Each holds for one release of one package, and after its last day the audit fails.
-- Tests: two tests stopped a child process after 60 seconds and a workflow run after 30, which a busy computer needs for
-  the imports alone. They now wait up to 300 seconds, like the other tests that start a process.
+- Tests: seven test files stopped a child process or a workflow run after 15 to 60 seconds, which a busy computer needs
+  for the imports alone. They now wait up to 300 seconds, like the other tests that start a process.
 - Fixed: a denial in the operator dossier withdraws an earlier approval at the click. Before, the approval could still be
   exported while the denial was recorded, and the denial was lost without a message when the source expired meanwhile.
   A denial is also possible for a source that policy refuses or that has expired, as in the Python interface.

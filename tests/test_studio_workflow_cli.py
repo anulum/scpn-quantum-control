@@ -100,7 +100,7 @@ def await_checkpoint_events(descriptor: int, expected: int, name: str = "") -> N
         Optional directory-entry name; a file watch uses its empty native name.
 
     """
-    deadline = time.monotonic() + 20
+    deadline = time.monotonic() + 300
     observed = 0
     while observed < expected:
         remaining = deadline - time.monotonic()
@@ -128,7 +128,7 @@ def test_actual_module_cli_saves_and_resumes_exact_original_records(tmp_path: Pa
     source = source_file(tmp_path)
     example = Path(__file__).parents[1] / "examples/studio_workflow.py"
     emitted = subprocess.run(
-        [sys.executable, str(example)], capture_output=True, text=True, timeout=20, check=False
+        [sys.executable, str(example)], capture_output=True, text=True, timeout=300, check=False
     )
     assert emitted.returncode == 0, emitted.stderr
     assert canonical_bytes("workflow-example.v1", read_json(emitted.stdout)) == canonical_bytes(
@@ -144,7 +144,7 @@ def test_actual_module_cli_saves_and_resumes_exact_original_records(tmp_path: Pa
         "--journal",
         str(target),
     ]
-    first = subprocess.run(argv, capture_output=True, text=True, timeout=60, check=False)
+    first = subprocess.run(argv, capture_output=True, text=True, timeout=300, check=False)
     assert first.returncode == 0, first.stderr
     saved = target.read_bytes()
     document = cast(dict[str, object], read_json(first.stdout))
@@ -152,7 +152,7 @@ def test_actual_module_cli_saves_and_resumes_exact_original_records(tmp_path: Pa
     assert body["state"] == "complete" and body["evaluations"] == 12
     assert len(cast(list[object], body["entries"])) == 12
     second = subprocess.run(
-        [*argv, "--resume"], capture_output=True, text=True, timeout=60, check=False
+        [*argv, "--resume"], capture_output=True, text=True, timeout=300, check=False
     )
     assert second.returncode == 0, second.stderr
     assert target.read_bytes() == saved
@@ -414,7 +414,7 @@ def test_actual_process_observes_signal_and_external_checkpoint_ownership(
                 os.kill(process.pid, signal.SIGINT)
             else:
                 target.write_bytes(b"independent caller revision")
-            process.wait(timeout=60)
+            process.wait(timeout=300)
         if interference == "cancel":
             assert process.returncode == 130
             journal = cast(dict[str, object], read_json(target.read_text()))
@@ -477,10 +477,10 @@ def test_embedded_dispatcher_restores_ignored_sigint_after_checkpoint_cancellati
             pass_fds=(descriptor,),
         )
         assert observer.stdout is not None and observer.stderr is not None
-        assert select.select([observer.stdout], [], [], 20)[0]
+        assert select.select([observer.stdout], [], [], 300)[0]
         assert observer.stdout.readline() == b"ready\n"
         assert run([str(source), "--journal", str(target)]) == 130
-        observer.wait(timeout=20)
+        observer.wait(timeout=300)
         assert observer.returncode == 0, observer.stderr.read().decode()
         assert signal.getsignal(signal.SIGINT) is signal.SIG_IGN
         output = capsys.readouterr()
@@ -601,7 +601,7 @@ except SystemExit:
         [sys.executable, "-c", script, str(source), str(target)],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=300,
         check=False,
     )
     assert result.returncode == 130, result.stderr

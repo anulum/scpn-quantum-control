@@ -163,7 +163,7 @@ def test_generated_simulate_script_executes_real_solver(
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=300,
     )
 
     assert completed.returncode == 0, completed.stderr

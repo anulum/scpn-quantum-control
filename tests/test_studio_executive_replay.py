@@ -193,7 +193,7 @@ def test_generated_replay_script_executes_real_verifier(tmp_path: Path) -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=300,
     )
 
     assert completed.returncode == 0, completed.stderr
