@@ -27,16 +27,23 @@ SECRET = "se" + "cret"
 
 
 def _environment(**changes: str) -> dict[str, str]:
-    """Return this process's environment without the repository a running Git hook names."""
-    kept = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    """Return this process's environment without the repository and range a running hook names."""
+    hook = ("GIT_", "PRE_COMMIT_")
+    kept = {name: value for name, value in os.environ.items() if not name.startswith(hook)}
     kept.pop("ANULUM_VAULT_PATH", None)
     return kept | changes
 
 
-def _git(repository: Path, *arguments: str) -> None:
-    subprocess.run(
-        ["git", *arguments], cwd=repository, env=_environment(), check=True, capture_output=True
+def _git(repository: Path, *arguments: str) -> str:
+    done = subprocess.run(
+        ["git", *arguments],
+        cwd=repository,
+        env=_environment(),
+        check=True,
+        capture_output=True,
+        encoding="utf-8",
     )
+    return done.stdout.strip()
 
 
 @pytest.fixture
@@ -64,6 +71,13 @@ def vault(tmp_path: Path) -> Path:
 def _stage(repository: Path, name: str, text: str) -> None:
     (repository / name).write_text(text, encoding="utf-8")
     _git(repository, "add", "--all")
+
+
+def _commit(repository: Path, name: str, text: str, message: str = "change") -> str:
+    """Commit one file and return the first twelve characters of the commit's name."""
+    _stage(repository, name, text)
+    _git(repository, "commit", "--quiet", "--message", message)
+    return _git(repository, "rev-parse", "HEAD")[:12]
 
 
 def _scan(
@@ -240,6 +254,73 @@ def test_a_git_that_cannot_answer_fails_the_check(
         status, output, error = _scan(repository, vault, *options)
         assert (status, output) == (2, "")
         assert "nothing was checked: git ended with status 128" in error
+
+
+def test_a_range_reads_each_commit_and_its_message(repository: Path, vault: Path) -> None:
+    """A value that a later commit removes is still reported, and so is one in a message."""
+    base = _git(repository, "rev-parse", "HEAD")
+    leaked = _commit(repository, "settings.py", f"first\n{CANDIDATE}\n")
+    _commit(repository, "settings.py", "first\n")
+    told = _commit(repository, "other.py", "safe\n", f"change\n\nuses {CANDIDATE}")
+    _stage(repository, "staged.py", f"{CANDIDATE}\n")
+
+    status, output, _ = _scan(repository, vault, "--range", f"{base}..HEAD")
+    assert status == 1
+    assert f"2 vault token match(es) in commits {base}..HEAD" in output
+    assert f"({leaked} settings.py:2, {told} message:3)" in output
+    assert _scan(repository, vault, "--range", "HEAD~2..HEAD~1") == (0, "", "")
+
+
+def test_a_range_reads_the_first_commit_and_what_a_merge_adds(
+    repository: Path, vault: Path
+) -> None:
+    """A commit without a parent counts whole; a merge counts what neither parent holds."""
+    first = _git(repository, "rev-parse", "HEAD")
+    status, output, _ = _scan(repository, vault, "--range", "HEAD")
+    assert (status, f"({first[:12]} kept.txt:1)" in output) == (1, True)
+
+    _git(repository, "switch", "--quiet", "--create", "side")
+    _commit(repository, "side.py", "side\n")
+    side = _git(repository, "rev-parse", "HEAD")
+    _git(repository, "switch", "--quiet", "--detach", first)
+    _commit(repository, "main.py", "main\n")
+    _git(repository, "merge", "--quiet", "--no-commit", "--no-ff", side)
+    merged = _commit(repository, "merged.py", f"{CANDIDATE}\n")
+
+    status, output, _ = _scan(repository, vault, "--range", f"{first}..HEAD")
+    assert status == 1
+    assert f"({merged} merged.py:1, {merged} merged.py:1)" in output
+
+
+@pytest.mark.parametrize(
+    ("revisions", "reason"),
+    [
+        ("HEAD..HEAD", "no commit in the range HEAD..HEAD"),
+        ("absent..HEAD", "git ended with status 128"),
+        ("--all", "git ended with status 128"),
+    ],
+)
+def test_a_range_without_a_readable_commit_fails_the_check(
+    repository: Path, vault: Path, revisions: str, reason: str
+) -> None:
+    """An empty, an unknown and an option-like range report no success."""
+    status, output, error = _scan(repository, vault, f"--range={revisions}")
+    assert (status, output) == (2, "")
+    assert f"nothing was checked: {reason}" in error
+
+
+def test_the_hook_reads_the_range_pre_commit_runs_for(repository: Path, vault: Path) -> None:
+    """Both ends of the range replace the staged changes; one end alone does not."""
+    base = _git(repository, "rev-parse", "HEAD")
+    leaked = _commit(repository, "settings.py", f"{CANDIDATE}\n")
+    both = _environment(PRE_COMMIT_FROM_REF=base, PRE_COMMIT_TO_REF="HEAD")
+    status, output, _ = _scan(repository, vault, environment=both)
+    assert (status, f"({leaked} settings.py:1)" in output) == (1, True)
+    status, output, _ = _scan(repository, vault, "--all", environment=both)
+    assert (status, "in working tree" in output) == (1, True)
+    for name in ("PRE_COMMIT_FROM_REF", "PRE_COMMIT_TO_REF"):
+        one = _environment(**{name: base})
+        assert _scan(repository, vault, environment=one) == (0, "", "")
 
 
 def test_the_whole_tree_is_read_from_any_folder(repository: Path, vault: Path) -> None:

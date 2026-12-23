@@ -21,7 +21,12 @@ How it works:
      Markdown, quotes and `name:` around a value are not part of it.
   3. Filters out short common words and obvious non-secrets.
   4. Checks every line the staged changes add (`git diff --cached`)
-     against the extracted list; any match is a fail.
+     against the extracted list; any match is a fail. With a range of
+     commits it checks what each commit adds and its message, because a
+     value that a later commit removes is still published.
+
+pre-commit names the range in its environment when it runs for one, as
+before a push. The scan then reads that range: nothing is staged there.
 
 This hook is OPTIONAL on machines without vault access — if the vault
 is not found, the hook exits 0 with a warning. On the author's dev
@@ -44,6 +49,7 @@ Usage (pre-commit):
 Manual run:
   python tools/check_secrets.py              # scan staged changes
   python tools/check_secrets.py --all        # scan entire working tree
+  python tools/check_secrets.py --range origin/main..HEAD  # scan commits
   python tools/check_secrets.py --show-count # show pattern count only
 """
 
@@ -235,21 +241,57 @@ def added_lines(diff: str) -> list[Line]:
     return lines
 
 
+# One form of the text whatever the user's diff settings are.
+_PLAIN_DIFF = (
+    "--unified=0",
+    "--no-color",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--src-prefix=a/",
+    "--dst-prefix=b/",
+)
+
+
 def staged_lines() -> list[Line]:
-    """Return the lines the staged changes add, whatever the user's diff settings are."""
-    diff = _git(
-        "-c",
-        "core.quotePath=false",
-        "diff",
-        "--cached",
-        "--unified=0",
-        "--no-color",
-        "--no-ext-diff",
-        "--no-textconv",
-        "--src-prefix=a/",
-        "--dst-prefix=b/",
-    )
+    """Return the lines the staged changes add."""
+    diff = _git("-c", "core.quotePath=false", "diff", "--cached", *_PLAIN_DIFF)
     return added_lines(diff.decode("utf-8", errors="replace"))
+
+
+def commit_lines(revisions: str) -> Iterator[Line]:
+    """Yield the message and the added lines of every commit in a range.
+
+    Parameters
+    ----------
+    revisions : str
+        Range as Git reads it, for example ``origin/main..HEAD``.
+
+    Yields
+    ------
+    tuple
+        The place (``commit message:line`` or ``commit path:line``) and the text of a line. A
+        merge is compared with each of its parents.
+
+    Raises
+    ------
+    ScanUnavailableError
+        Git cannot read the range, or it holds no commit, so nothing would be checked.
+
+    """
+    commits = _git("rev-list", "--reverse", "--end-of-options", revisions, "--").split()
+    if not commits:
+        raise ScanUnavailableError(f"no commit in the range {revisions}")
+    for commit in (raw.decode("ascii") for raw in commits):
+        message = _git("show", "--no-patch", "--format=%B", commit).decode(
+            "utf-8", errors="replace"
+        )
+        for number, line in enumerate(message.split("\n"), start=1):
+            yield f"{commit[:12]} message:{number}", line
+        diff = _git(
+            "-c", "core.quotePath=false", "diff-tree", "-p", "-m", "--root", *_PLAIN_DIFF, commit
+        )
+        for where, line in added_lines(diff.decode("utf-8", errors="replace")):
+            yield f"{commit[:12]} {where}", line
 
 
 # Tracked formats that hold no text to scan.
@@ -450,6 +492,12 @@ def _scan(lines: Iterable[Line], tokens: set[str], scope: str) -> int:
     return 1
 
 
+def _range_of_pre_commit() -> str | None:
+    """Return the range pre-commit runs for, or nothing when it runs for staged changes."""
+    base, head = os.environ.get("PRE_COMMIT_FROM_REF"), os.environ.get("PRE_COMMIT_TO_REF")
+    return f"{base}..{head}" if base and head else None
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the vault-pattern scanner against the repository tree.
 
@@ -470,10 +518,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=str(DEFAULT_VAULT),
         help=f"Path to the credentials vault (default: {DEFAULT_VAULT})",
     )
-    parser.add_argument(
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument(
         "--all",
         action="store_true",
         help="Scan the entire working tree, not just staged changes",
+    )
+    scope.add_argument(
+        "--range",
+        default=_range_of_pre_commit(),
+        help="Scan the messages and added lines of these commits, for example origin/main..HEAD",
     )
     parser.add_argument(
         "--show-count",
@@ -497,6 +551,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         if args.all:
             return _scan(working_tree_lines(tokens), tokens, "working tree")
+        if args.range is not None:
+            return _scan(commit_lines(args.range), tokens, f"commits {args.range}")
         return _scan(staged_lines(), tokens, "staged changes")
     except ScanUnavailableError as error:
         print(f"[check-secrets] ERROR — nothing was checked: {error}", file=sys.stderr)

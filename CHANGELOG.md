@@ -128,6 +128,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   module no longer builds the crates that only the optional latency runner uses.
 - Changed: the pinned Rust toolchain is 1.100.1, and the container images are built on maturin 1.17.0, Rust 1.100.1 and
   the current Python 3.15 image.
+- Security: `tools/check_secrets.py --range` reads the message and the added lines of every commit in a range, and the
+  hook does so when pre-commit runs for a range. Before, it read only staged changes and passed without checking there.
 
 ## [1.4.1] - 2026-12-13
 
