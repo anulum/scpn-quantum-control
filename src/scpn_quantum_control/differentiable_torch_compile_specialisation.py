@@ -23,7 +23,9 @@ from collections.abc import Collection
 from contextlib import AbstractContextManager, nullcontext
 from typing import Any, cast
 
-DYNAMIC_COMPILE_QUALIFIED_TORCH: frozenset[tuple[int, int]] = frozenset({(2, 13), (2, 15)})
+DYNAMIC_COMPILE_QUALIFIED_TORCH: frozenset[tuple[int, int]] = frozenset(
+    {(2, 13), (2, 15), (2, 16)}
+)
 """PyTorch minor releases on which the dynamic Phase-QNode compile audits were qualified."""
 
 

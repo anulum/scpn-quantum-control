@@ -299,7 +299,7 @@ def _torch_static_circuit_integers(
     structure is fixed for one audit, so symbolic wires only make tracing
     fail; that failed attempt marks shared helper frames to be skipped for the
     rest of the process, which later breaks fullgraph ``torch.func.grad`` in
-    other public routes. PyTorch 2.13 and 2.15 expose the integer specialisation only
+    other public routes. The qualified releases expose the integer specialisation only
     through ``torch._dynamo.config``; tensors stay dynamic. The patch restores
     the caller's value on exit. A runtime without that setting is refused
     before anything is compiled, so the damaging attempt never starts.
@@ -611,7 +611,7 @@ def torch_phase_qnode_compile_audit(
     raises rather than falling back to eager execution.
 
     ``dynamic=True`` keeps circuit-structure integers static and is admitted
-    only on qualified PyTorch releases (currently 2.13). On other releases it
+    only on the releases in ``DYNAMIC_COMPILE_QUALIFIED_TORCH``. On others it
     raises ``RuntimeError`` before anything is compiled; ``dynamic=False`` is
     unaffected.
     """

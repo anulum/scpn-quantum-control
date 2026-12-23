@@ -31,10 +31,15 @@ from scpn_quantum_control.differentiable_framework_overlay import (
     build_framework_overlay_manifest,
     framework_overlay_pythonpath,
     install_framework_overlay,
+    installed_torch_requirements,
     verify_framework_overlay_manifest,
     verify_framework_overlay_path,
 )
+from scpn_quantum_control.differentiable_torch_compile_specialisation import (
+    DYNAMIC_COMPILE_QUALIFIED_TORCH,
+)
 
+QUALIFIED = "{}.{}".format(*max(DYNAMIC_COMPILE_QUALIFIED_TORCH))
 INSTALLER = REPOSITORY / "scripts" / "install_differentiable_framework_overlay.py"
 
 
@@ -194,7 +199,12 @@ def offline_wheels(tmp_path: Path) -> dict[str, str]:
     _wheel(wheels, "pennylane", "5.6.7", "pennylane-lightning")
     _wheel(wheels, "pennylane-lightning", "5.6.0")
     extra = 'optional-part>=3.3; extra == "opt"'
-    for version in ("2.14.0+cpu", "2.15.1+cpu", "2.16.0+cpu"):
+    major, minor = max(DYNAMIC_COMPILE_QUALIFIED_TORCH)
+    for version in (
+        f"{major}.{minor - 1}.0+cpu",
+        f"{QUALIFIED}.1+cpu",
+        f"{major}.{minor + 1}.0+cpu",
+    ):
         _wheel(wheels, "torch", version, "torch-companion>=1.0", extra)
     _wheel(wheels, "torch-companion", "1.4")
     return {
@@ -220,14 +230,14 @@ def test_the_installer_brings_the_newest_qualified_torch(
     assert manifest.verification_status == "ready"
     assert manifest.package_versions == {
         "jax": "1.2.3",
-        "torch": "2.15.1+cpu",
+        "torch": f"{QUALIFIED}.1+cpu",
         "tensorflow": "3.4.5",
         "pennylane": "5.6.7",
     }
     constraints = (overlay / BASE_ENVIRONMENT_CONSTRAINTS_NAME).read_text(encoding="utf-8")
     assert f"numpy=={np.__version__}\n" in constraints
     assert f"pytest=={pytest.__version__}\n" in constraints
-    assert constraints.endswith("\ntorch==2.15.*\n")
+    assert constraints.endswith(f"\ntorch=={QUALIFIED}.*\n")
 
 
 def test_torch_comes_from_its_own_index_and_its_dependencies_do_not(
@@ -272,7 +282,7 @@ def test_a_torch_of_the_base_environment_is_kept(tmp_path: Path, base_python: Pa
     kept = _constraints(base_python, "framework_overlay_constraints", overlay, base)
     assert [line for line in kept if line.startswith("torch==")] == ["torch==2.13.1"]
     ruled = _constraints(base_python, "framework_overlay_constraints", overlay)
-    assert [line for line in ruled if line.startswith("torch==")] == ["torch==2.15.*"]
+    assert [line for line in ruled if line.startswith("torch==")] == [f"torch=={QUALIFIED}.*"]
 
 
 def test_framework_overlay_install_rejects_a_relative_path() -> None:
@@ -301,9 +311,9 @@ def test_torch_requirements_need_the_installed_metadata(tmp_path: Path) -> None:
         Owned overlay root.
 
     """
-    assert overlay_module._installed_torch_requirements(tmp_path) == ()
+    assert installed_torch_requirements(tmp_path) == ()
     (tmp_path / "torch-2.15.0+cpu.dist-info").mkdir()
-    assert overlay_module._installed_torch_requirements(tmp_path) == ()
+    assert installed_torch_requirements(tmp_path) == ()
 
 
 def test_base_environment_constraints_skip_packages_inside_the_overlay(
@@ -450,7 +460,7 @@ def test_framework_overlay_cli_writes_the_manifest_where_asked(
 
     The newest qualified PyTorch declares no dependency here, so nothing more is installed for it.
     """
-    _wheel(tmp_path / "wheels", "torch", "2.15.2+cpu")
+    _wheel(tmp_path / "wheels", "torch", f"{QUALIFIED}.2+cpu")
     overlay = tmp_path / "overlay"
     manifest_path = tmp_path / "installed.json"
     done = run_script(
@@ -470,4 +480,4 @@ def test_framework_overlay_cli_writes_the_manifest_where_asked(
     assert not (overlay / "torch_companion").exists()
     verified = run_script(INSTALLER, "--manifest-path", manifest_path, "--verify")
     assert verified.returncode == 0, verified.stderr
-    assert json.loads(verified.stdout)["package_versions"]["torch"] == "2.15.2+cpu"
+    assert json.loads(verified.stdout)["package_versions"]["torch"] == f"{QUALIFIED}.2+cpu"

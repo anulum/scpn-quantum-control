@@ -13,18 +13,23 @@ from __future__ import annotations
 import importlib
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
-from collections.abc import Callable
+from contextlib import AbstractContextManager
+from dataclasses import replace
 from functools import partial
-from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
 import pytest
 
-import scpn_quantum_control.phase.torch_qnode_transforms as qnode_transforms
+from scpn_quantum_control.differentiable_torch_compile_specialisation import (
+    DYNAMIC_COMPILE_QUALIFIED_TORCH,
+    torch_minor_release,
+    torch_static_integer_specialisation,
+)
 from scpn_quantum_control.phase import (
     DenseHermitianObservable,
     PauliTerm,
@@ -37,8 +42,15 @@ from scpn_quantum_control.phase import (
     torch_phase_qnode_compile_audit,
     torch_phase_qnode_compile_boundary_audit,
 )
+from scpn_quantum_control.phase_qnode_torch_audits import (
+    NATIVE_TORCH_AUDIT_OPERATIONS,
+    compile_boundary_exception_reason,
+    torch_compile_audit,
+)
 
 pytest.importorskip("torch")  # the audit requires the optional PyTorch runtime
+
+_VALUES = np.array([0.37, -0.21], dtype=np.float64)
 
 
 def _phase_circuit() -> PhaseQNodeCircuit:
@@ -59,7 +71,7 @@ def compile_boundary_result() -> PhaseTorchCompileBoundaryAuditResult:
     """Execute the expensive real compiler-boundary audit once per test module."""
     return torch_phase_qnode_compile_boundary_audit(
         _phase_circuit(),
-        np.array([0.37, -0.21], dtype=np.float64),
+        _VALUES,
         tolerance=1.0e-8,
     )
 
@@ -98,39 +110,25 @@ def test_torch_phase_qnode_compile_boundary_audit_is_fail_closed(
     assert "no persistent export" in str(payload["claim_boundary"])
 
 
-def test_fullgraph_compiled_gradient_admits_a_dense_numpy_observable(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def _dense_circuit() -> PhaseQNodeCircuit:
+    """Return the registered circuit with a dense complex observable."""
+    values = np.arange(16, dtype=np.float64).reshape(4, 4)
+    matrix = np.asarray((values + values.T + 1j * (values - values.T)) / 20, dtype=np.complex128)
+    return replace(_phase_circuit(), observable=DenseHermitianObservable(matrix))
+
+
+def test_fullgraph_compiled_gradient_admits_a_dense_numpy_observable() -> None:
     """Compile value and gradient of a dense NumPy observable with no graph break.
 
     The observable matrix is converted to a tensor before compilation, so the
     compiled ``torch.func.grad`` frame carries no ``from_numpy`` guard.
-
-    Parameters
-    ----------
-    monkeypatch
-        Select the eager capture backend for this audit only.
-
     """
     torch = importlib.import_module("torch")
-    values = np.arange(16, dtype=np.float64).reshape(4, 4)
-    circuit = PhaseQNodeCircuit(
-        n_qubits=2,
-        operations=(
-            PhaseQNodeOperation("ry", (0,), parameter_index=0),
-            PhaseQNodeOperation("rx", (1,), parameter_index=1),
-            PhaseQNodeOperation("cnot", (0, 1)),
-        ),
-        observable=DenseHermitianObservable(
-            np.asarray((values + values.T + 1j * (values - values.T)) / 20, dtype=np.complex128)
-        ),
-    )
-    params = np.array([0.37, -0.21], dtype=np.float64)
-    reference = parameter_shift_phase_qnode_gradient(circuit, params)
-    monkeypatch.setattr(torch, "compile", partial(torch.compile, backend="eager"))
+    circuit = _dense_circuit()
+    reference = parameter_shift_phase_qnode_gradient(circuit, _VALUES)
     torch.compiler.reset()
     try:
-        result = torch_phase_qnode_compile_audit(circuit, params, fullgraph=True, tolerance=1e-10)
+        result = torch_phase_qnode_compile_audit(circuit, _VALUES, fullgraph=True, tolerance=1e-10)
     finally:
         torch.compiler.reset()
     assert result.passed and result.fullgraph
@@ -208,99 +206,76 @@ def test_dynamic_boundary_audit_leaves_later_public_training_routes_intact() -> 
     assert sequence["training"] == control["training"]
 
 
-class _TorchRuntime:
-    """Delegate to the real PyTorch module with chosen compiler pieces replaced."""
-
-    def __init__(
-        self,
-        torch: Any,
-        *,
-        dynamo: object | None = None,
-        compiled: Callable[[Any], Any] | None = None,
-        version: str | None = None,
-    ) -> None:
-        """Record the real module and the pieces this runtime replaces.
-
-        Parameters
-        ----------
-        torch
-            The real PyTorch module.
-        dynamo
-            Replacement ``_dynamo`` namespace, or ``None`` to keep the real one.
-        compiled
-            Replacement for every compiled callable, or ``None`` to compile.
-        version
-            Reported ``__version__``, or ``None`` to keep the real release.
-
-        """
-        self._torch = torch
-        self._dynamo_override = dynamo
-        self._compiled = compiled
-        self._version = version
-        self.compile_calls = 0
-
-    def __getattr__(self, name: str) -> Any:
-        """Return the real module attribute unless this runtime replaces it."""
-        if name == "_dynamo" and self._dynamo_override is not None:
-            return self._dynamo_override
-        if name == "__version__" and self._version is not None:
-            return self._version
-        return getattr(self._torch, name)
-
-    def compile(self, function: Any, **options: Any) -> Any:
-        """Count compilation requests and return the real or replaced callable."""
-        self.compile_calls += 1
-        if self._compiled is not None:
-            return self._compiled
-        return self._torch.compile(function, backend="eager", **options)
+def _qualified_scope(torch: Any) -> AbstractContextManager[object]:
+    """Return the scope that the dynamic audits enter."""
+    return torch_static_integer_specialisation(
+        torch, True, purpose="this route", qualified_releases=DYNAMIC_COMPILE_QUALIFIED_TORCH
+    )
 
 
-def _audit_circuit() -> tuple[PhaseQNodeCircuit, Any]:
-    """Return the module's registered circuit and parameters."""
-    return _phase_circuit(), np.array([0.37, -0.21], dtype=np.float64)
-
-
-def test_dynamic_audit_refuses_a_runtime_without_integer_specialisation() -> None:
-    """A runtime that cannot keep wires static is refused before compiling."""
+def test_integer_scope_needs_a_qualified_release_that_has_the_setting() -> None:
+    """Refuse the installed PyTorch where it is not listed, and a module without the setting."""
     torch = importlib.import_module("torch")
-    runtime = _TorchRuntime(torch, dynamo=SimpleNamespace(config=SimpleNamespace()))
-    circuit, params = _audit_circuit()
-    with pytest.raises(RuntimeError, match="static integer specialisation"):
-        qnode_transforms.torch_phase_qnode_compile_audit(
-            circuit, params, dynamic=True, _torch_loader=lambda: runtime
+    assert torch_minor_release(torch) in DYNAMIC_COMPILE_QUALIFIED_TORCH
+    found = re.escape(str(torch.__version__))
+    with pytest.raises(
+        RuntimeError, match=rf"^this route is .* PyTorch 1\.0, 1\.13; found {found}$"
+    ):
+        torch_static_integer_specialisation(
+            torch, True, purpose="this route", qualified_releases={(1, 13), (1, 0)}
         )
-    assert runtime.compile_calls == 0
+    listed = torch_minor_release(np)
+    assert listed is not None
+    with pytest.raises(RuntimeError, match="does not expose static integer specialisation"):
+        torch_static_integer_specialisation(
+            np, True, purpose="this route", qualified_releases={listed}
+        )
+    with torch_static_integer_specialisation(
+        torch, False, purpose="this route", qualified_releases=()
+    ) as scope:
+        assert scope is None
 
 
-def test_dynamic_audit_refuses_an_unqualified_release_with_private_settings() -> None:
-    """An unqualified PyTorch release is refused even though its settings exist.
-
-    The real ``_dynamo.config`` stays available; only the reported release
-    differs. Non-dynamic audits on that runtime still compile and run.
-    """
+def test_dynamic_audit_refuses_an_unqualified_release_before_it_compiles() -> None:
+    """The audit asks for the scope first; without ``dynamic`` the same release compiles."""
     torch = importlib.import_module("torch")
-    config = torch._dynamo.config
-    runtime = _TorchRuntime(torch, version="2.12.0")
-    circuit, params = _audit_circuit()
-    with config.patch(specialize_int=False):
-        with pytest.raises(
-            RuntimeError, match="qualified only on PyTorch 2.13, 2.15; found 2.12.0"
-        ):
-            qnode_transforms.torch_phase_qnode_compile_audit(
-                circuit, params, dynamic=True, _torch_loader=lambda: runtime
-            )
-        assert runtime.compile_calls == 0
-        assert config.specialize_int is False
-        result = qnode_transforms.torch_phase_qnode_compile_audit(
-            circuit, params, dynamic=False, _torch_loader=lambda: runtime
+    unlisted = partial(
+        torch_static_integer_specialisation, purpose="this audit", qualified_releases={(1, 0)}
+    )
+    operations = replace(NATIVE_TORCH_AUDIT_OPERATIONS, static_integers=lambda: unlisted)
+    requested: list[bool] = []
+
+    def compiling(function: Any, **options: Any) -> Any:
+        """Record the request and compile."""
+        requested.append(options["dynamic"])
+        return torch.compile(function, **options)
+
+    def audit(dynamic: bool) -> PhaseTorchPhaseQNodeCompileResult:
+        """Run the audit with the caller's own compile function and qualification."""
+        return torch_compile_audit(
+            torch,
+            compiling,
+            torch.func.grad,
+            _phase_circuit(),
+            _VALUES,
+            1.0e-8,
+            operations,
+            fullgraph=False,
+            dynamic=dynamic,
         )
-    assert result.passed
-    assert runtime.compile_calls == 2
+
+    with pytest.raises(
+        RuntimeError, match=r"^this audit is qualified only on PyTorch 1\.0; found"
+    ):
+        audit(dynamic=True)
+    assert requested == []
+    assert audit(dynamic=False).passed
+    assert requested == [False, False]
 
 
 @pytest.mark.parametrize("initial", [False, True])
 def test_dynamic_audit_restores_the_callers_integer_setting(initial: bool) -> None:
-    """Normal and failing compiled calls both restore the caller's setting.
+    """A completed audit and a failure inside the scope both restore the caller's setting.
 
     Parameters
     ----------
@@ -310,66 +285,26 @@ def test_dynamic_audit_restores_the_callers_integer_setting(initial: bool) -> No
     """
     torch = importlib.import_module("torch")
     config = torch._dynamo.config
-    circuit, params = _audit_circuit()
     with config.patch(specialize_int=initial):
-        result = qnode_transforms.torch_phase_qnode_compile_audit(
-            circuit, params, dynamic=True, _torch_loader=lambda: _TorchRuntime(torch)
-        )
-        assert result.passed
+        assert torch_phase_qnode_compile_audit(_phase_circuit(), _VALUES, dynamic=True).passed
         assert config.specialize_int is initial
-        observed: list[bool] = []
-
-        def failing(_params: Any) -> Any:
-            """Record the active setting, then fail inside the compiled call."""
-            observed.append(bool(config.specialize_int))
-            raise RuntimeError("compiled call failed")
-
-        runtime = _TorchRuntime(torch, compiled=failing)
-        with pytest.raises(RuntimeError, match="compiled call failed"):
-            qnode_transforms.torch_phase_qnode_compile_audit(
-                circuit, params, dynamic=True, _torch_loader=lambda: runtime
-            )
-        assert observed == [True]
+        with pytest.raises(ZeroDivisionError), _qualified_scope(torch):
+            assert config.specialize_int is True
+            _ = 1 // 0
         assert config.specialize_int is initial
 
 
-def test_dynamic_audit_setting_stays_inside_its_own_thread() -> None:
-    """Another thread keeps its own setting while an audit is mid-call."""
+def test_integer_setting_stays_inside_its_own_thread() -> None:
+    """Another thread keeps its own setting while this one is inside the scope."""
     torch = importlib.import_module("torch")
     config = torch._dynamo.config
-    inside = threading.Event()
-    release = threading.Event()
-    seen: dict[str, bool] = {}
-
-    def paused(_params: Any) -> Any:
-        """Hold the audit inside its compiled call until the main thread has looked."""
-        seen["audit"] = bool(config.specialize_int)
-        inside.set()
-        assert release.wait(timeout=60)
-        raise RuntimeError("compiled call released")
-
-    runtime = _TorchRuntime(torch, compiled=paused)
-    circuit, params = _audit_circuit()
-    failures: list[BaseException] = []
-
-    def audit() -> None:
-        """Run the public audit and keep its expected failure for the main thread."""
-        try:
-            qnode_transforms.torch_phase_qnode_compile_audit(
-                circuit, params, dynamic=True, _torch_loader=lambda: runtime
-            )
-        except RuntimeError as error:
-            failures.append(error)
-
-    with config.patch(specialize_int=False):
-        worker = threading.Thread(target=audit)
+    seen: list[bool] = []
+    with config.patch(specialize_int=False), _qualified_scope(torch):
+        worker = threading.Thread(target=lambda: seen.append(bool(config.specialize_int)))
         worker.start()
-        assert inside.wait(timeout=60)
-        seen["caller"] = bool(config.specialize_int)
-        release.set()
         worker.join(timeout=60)
-    assert seen == {"audit": True, "caller": False}
-    assert [str(error) for error in failures] == ["compiled call released"]
+        assert config.specialize_int is True
+    assert seen == [False]
 
 
 def test_torch_phase_qnode_compile_boundary_result_rejects_unknown_route(
@@ -398,64 +333,49 @@ def test_torch_phase_qnode_lowering_matrix_exposes_boundary_diagnostic() -> None
     assert "registered_phase_qnode_torch_compile_fullgraph_lowering" in matrix.open_gaps
 
 
-def test_torch_phase_qnode_compile_boundary_audit_records_missing_runtime() -> None:
-    """The public boundary audit should preserve execution failures as blockers."""
-    result = qnode_transforms.torch_phase_qnode_compile_boundary_audit(
-        _phase_circuit(),
-        np.array([0.37, -0.21], dtype=np.float64),
-        _torch_loader=object,
-    )
+def test_compile_boundary_audit_records_a_compiler_that_refuses() -> None:
+    """A caller who forbids new compilations gets blocked routes and the reference values."""
+    torch = importlib.import_module("torch")
+    torch.compiler.reset()
+    with torch.compiler.set_stance("fail_on_recompile"):
+        result = torch_phase_qnode_compile_boundary_audit(_phase_circuit(), _VALUES)
 
     assert not result.passed
     assert result.non_fullgraph_value == result.parameter_shift_value
     np.testing.assert_array_equal(result.non_fullgraph_gradient, result.parameter_shift_gradient)
     assert result.max_abs_reference_error > result.tolerance
     assert all(route.status == "blocked" for route in result.routes)
-    assert result.routes[0].exception_type == "RuntimeError"
+    for route in result.routes[:3]:
+        assert (route.execution_passed, route.exception_type) == (False, "RuntimeError")
+        assert "Detected recompile" in route.reason
 
 
 def test_compile_boundary_exception_reason_preserves_empty_exception_type() -> None:
     """An empty exception should retain a useful representation in diagnostics."""
-    assert qnode_transforms._compile_boundary_exception_reason(RuntimeError()) == (
-        "RuntimeError: RuntimeError()"
-    )
+    assert compile_boundary_exception_reason(RuntimeError()) == "RuntimeError: RuntimeError()"
 
 
-def test_torch_phase_qnode_compile_boundary_audit_records_reference_mismatch(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The public boundary audit should block successful but incorrect execution."""
-    bad_result = PhaseTorchPhaseQNodeCompileResult(
-        value=10.0,
-        gradient=np.array([10.0, 10.0], dtype=np.float64),
-        parameter_shift_value=0.0,
-        parameter_shift_gradient=np.zeros(2, dtype=np.float64),
-        torch_value=10.0,
-        torch_gradient=np.array([10.0, 10.0], dtype=np.float64),
-        max_abs_error=10.0,
-        l2_error=10.0,
-        tolerance=1.0e-8,
-        passed=False,
-        torch_compile_supported=True,
-        compiled_value_supported=True,
-        compiled_gradient_supported=True,
-        fullgraph=False,
-        dynamic=False,
-    )
-    monkeypatch.setattr(
-        qnode_transforms,
-        "torch_phase_qnode_compile_audit",
-        lambda *_args, **_kwargs: bad_result,
-    )
+def test_compile_boundary_audit_blocks_a_result_outside_its_tolerance() -> None:
+    """Without any tolerance the rounding of a correct compiled result blocks the route.
 
-    result = qnode_transforms.torch_phase_qnode_compile_boundary_audit(
+    Eight entangled rotations round differently in autograd and in the parameter shift.
+    """
+    rotations = [PhaseQNodeOperation(("rx", "ry")[k % 2], (k % 2,), k) for k in range(8)]
+    circuit = replace(
         _phase_circuit(),
-        np.array([0.37, -0.21], dtype=np.float64),
-        _torch_loader=object,
+        operations=tuple(
+            step for turn in rotations for step in (turn, PhaseQNodeOperation("cnot", (0, 1)))
+        ),
+    )
+    result = torch_phase_qnode_compile_boundary_audit(
+        circuit, np.linspace(0.3, 1.0, 8), tolerance=0.0
     )
 
+    assert 0.0 < result.max_abs_reference_error < 1.0e-13
     assert not result.passed
     assert result.routes[0].status == "blocked"
+    assert result.routes[0].execution_passed is False
     assert "disagrees with the SCPN parameter-shift reference" in result.routes[0].reason
-    assert result.non_fullgraph_value == bad_result.value
-    np.testing.assert_array_equal(result.non_fullgraph_gradient, bad_result.gradient)
+    np.testing.assert_allclose(
+        result.non_fullgraph_gradient, result.parameter_shift_gradient, rtol=0, atol=1e-13
+    )

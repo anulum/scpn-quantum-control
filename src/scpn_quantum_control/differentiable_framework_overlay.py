@@ -15,7 +15,7 @@ import json
 import os
 import platform
 import re
-import subprocess  # nosec B404
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -288,7 +288,7 @@ def base_environment_constraints(overlay_path: Path) -> tuple[str, ...]:
     return tuple(sorted(pins.values(), key=str.lower))
 
 
-def _installed_torch_requirements(overlay_path: Path) -> tuple[str, ...]:
+def installed_torch_requirements(overlay_path: Path) -> tuple[str, ...]:
     """Return the runtime requirements declared by the torch installed in the overlay.
 
     Parameters
@@ -358,9 +358,9 @@ def install_framework_overlay(overlay_path: Path) -> FrameworkOverlayManifest:
         "--no-deps",
         "torch",
     )
-    subprocess.run(base_command, check=True)  # nosec B603
-    subprocess.run(torch_command, check=True)  # nosec B603
-    torch_requirements = _installed_torch_requirements(target)
+    subprocess.run(base_command, check=True)
+    subprocess.run(torch_command, check=True)
+    torch_requirements = installed_torch_requirements(target)
     if torch_requirements:
         dependency_command = (sys.executable, "-m", "pip", "install", *pinned, *torch_requirements)
         subprocess.run(dependency_command, check=True)
@@ -543,6 +543,7 @@ __all__ = [
     "framework_overlay_constraints",
     "framework_overlay_pythonpath",
     "install_framework_overlay",
+    "installed_torch_requirements",
     "main",
     "verify_framework_overlay_path",
     "verify_framework_overlay_manifest",

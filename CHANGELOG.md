@@ -66,8 +66,10 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   `run_transform_algebra_audit` the adapter that maps the quantum gradient.
 - Added: public entries for steps that callers could not reach: `TransformAlgebraCase.from_comparison`,
   `ProgramADReplayResult.from_engine_json` and `run_solver_process` for one external Kuramoto solver.
-- Fixed: the framework overlay installs the newest PyTorch release on which the dynamic compile audits were qualified,
-  now 2.15. Before, it took the newest release on the index, and the audits refused PyTorch 2.16.
+- Fixed: the framework overlay installs the newest PyTorch release on which the dynamic compile audits were qualified.
+  Before, it took the newest release on the index, which the audits may refuse.
+- Added: the dynamic compile audits are qualified on PyTorch 2.16. `installed_torch_requirements` of the framework
+  overlay is public.
 - Fixed: the overlay manifest records the version of each framework from its own distribution. Before, a companion such
   as `pennylane-lightning` or `jaxlib` could give its version instead, depending on the order of the folder.
 - Fixed: the dependency map accepts a recorded version only when its source gives it to the same package. Before, the
