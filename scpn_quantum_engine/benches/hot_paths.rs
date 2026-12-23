@@ -19,7 +19,9 @@
 // CI saves the baseline on push to `main` and compares PR runs
 // against it; critcmp produces a human-readable diff.
 
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use std::hint::black_box;
+
+use criterion::{criterion_group, criterion_main, Criterion};
 
 use scpn_quantum_engine::biological_qec::biological_decode_inner;
 use scpn_quantum_engine::compiler_ad::{

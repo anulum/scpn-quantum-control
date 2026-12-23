@@ -35,24 +35,24 @@ extension-module = ["pyo3/extension-module"]
 # The IBM latency-runner bin is the crate's only network consumer. Gating
 # its HTTP stack behind a feature keeps reqwest (and any TLS backend)
 # entirely out of the Python-wheel builds — the manylinux cross containers
-# cannot compile aws-lc-sys/openssl, and the cdylib never needs TLS.
-latency-runner = ["dep:reqwest"]
+# cannot compile aws-lc-sys/openssl, and the cdylib never needs TLS. The
+# library does not use the crates for its command line, errors and JSON.
+latency-runner = ["dep:anyhow", "dep:clap", "dep:reqwest", "dep:serde", "dep:serde_json"]
 
 [dependencies]
 pyo3 = { version = "0.30", default-features = false, features = ["macros"] }
-ndarray = "0.16"
+ndarray = "0.17"
 numpy = "0.30"
 num-complex = "0.4"
 rand = "0.10"
 rayon = "1.10"
-anyhow = "1"
-clap = { version = "4", features = ["derive"] }
+anyhow = { version = "1", optional = true }
+clap = { version = "4", features = ["derive"], optional = true }
 # rustls instead of native-tls (no system OpenSSL needed); optional so the
 # wheel builds never compile an HTTP/TLS stack at all (latency-runner only).
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "form", "json", "rustls"], optional = true }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-nalgebra = "0.35.0"
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
 zeroize = "1.8"
 scpn-quantum-program-ad-replay = { path = "program_ad_replay", features = ["pyo3"] }
 
@@ -62,7 +62,8 @@ path = "src/bin/ibm_runtime_latency_runner.rs"
 required-features = ["latency-runner"]
 
 [dev-dependencies]
-criterion = { version = "0.5", features = ["html_reports"] }
+criterion = { version = "0.8", features = ["html_reports"] }
+serde_json = "1"
 
 [[bench]]
 name = "hot_paths"

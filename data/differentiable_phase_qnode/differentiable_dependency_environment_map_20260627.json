@@ -141,15 +141,15 @@
       "version_pins": [
         "anyhow==1.0.105",
         "clap==4.6.10",
-        "criterion==0.5.1",
+        "criterion==0.8.2",
         "scpn-quantum-engine==0.3.0",
         "pyo3==0.30.1",
-        "ndarray==0.16.1",
+        "ndarray==0.17.2",
         "numpy==0.30.0",
         "nalgebra==0.35.0",
         "num-complex==0.4.6",
         "rand==0.10.5",
-        "rayon==1.11.0",
+        "rayon==1.12.0",
         "reqwest==0.13.5",
         "scpn-quantum-program-ad-replay==0.1.0",
         "serde==1.0.230",
@@ -159,7 +159,7 @@
         "scpn_quantum_engine/Cargo.lock"
       ],
       "evidence_sha256": [
-        "6cc5c8799cf3c971a8d73a7704762a48aa22d5f9b70c5aac2f5e2f2698a62864"
+        "ca34e197bd6ee6c1ffb62f32007ca03e62e92ab98b9c6dc7f87aef2c37877f16"
       ],
       "evidence_status": "locked",
       "blockers": [],

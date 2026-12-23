@@ -21,10 +21,10 @@ a matching installed control build.
 
 ## Architecture
 
-- **PyO3 0.29** — Python bindings
-- **rayon 1.10** — data parallelism (PEC sampling, MPC, OTOC time loop, GUESS batch extrapolation, hypergeometric envelope, ICI mixing angle)
-- **ndarray 0.16** — N-dimensional arrays (real and complex via `num-complex`)
-- **numpy 0.25** — zero-copy array exchange with Python
+- **PyO3 0.30** — Python bindings
+- **rayon 1.12** — data parallelism (PEC sampling, MPC, OTOC time loop, GUESS batch extrapolation, hypergeometric envelope, ICI mixing angle)
+- **ndarray 0.17** — N-dimensional arrays (real and complex via `num-complex`)
+- **numpy 0.30** — zero-copy array exchange with Python
 
 All functions accept split real/imaginary arrays for complex data (no complex128
 across the FFI boundary). Python wrappers handle the conversion transparently.

@@ -124,6 +124,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   imported with NumPy 2.5.
 - Fixed: the base locks stay inside the range that `scpn-studio-platform` declares for `cryptography`. The jobs install
   that package without its dependencies, so a lock outside the range would have passed unseen; a test now compares them.
+- Changed: all five Rust locks are resolved again, with `ndarray` 0.17, `criterion` 0.8 and `rayon` 1.12. The extension
+  module no longer builds the crates that only the optional latency runner uses.
 
 ## [1.4.1] - 2026-12-13
 
