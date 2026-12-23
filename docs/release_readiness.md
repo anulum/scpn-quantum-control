@@ -437,7 +437,7 @@ Release-specific gates are:
 - the complete no-hardware test and release-readiness preflight passes locally;
 - built wheel and sdist identity, content, RECORD, and SHA-256 digests are
   recorded before tagging;
-- a full hash-pinned `pip-audit` runs before the tag;
+- `pip-audit` reads every committed Python lock before the tag;
 - `main` is pushed and every workflow for the exact head is green before a
   signed `v1.1.0` tag and GitHub release are created;
 - failed/cancelled Actions history is deleted only where a successful

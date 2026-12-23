@@ -71,6 +71,7 @@
         "tests/test_test_identifier_limits.py",
         "tests/test_wheel_contents.py",
         "tests/test_workspace_cross_language_conformance.py",
+        "tests/test_write_lock_audit_inputs.py",
         "tests/test_zenodo_metadata.py"
       ],
       "id": "repository_policy",

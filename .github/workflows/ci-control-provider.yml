@@ -825,6 +825,7 @@ jobs:
             fi
           fi
           pip-audit --strict --no-deps --disable-pip --desc on \
+            --cache-dir "${RUNNER_TEMP}/pip-audit" \
             "${advisory_args[@]}" \
             -r requirements-ci-sdk-${{ matrix.cohort }}-${{ matrix.lock }}-linux.txt
 

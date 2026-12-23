@@ -695,6 +695,7 @@ jobs:
         run: >-
           python -m pip_audit -r requirements-ci-native-ad-py313-linux.txt
           --no-deps --disable-pip --strict --desc on
+          --cache-dir "${RUNNER_TEMP}/pip-audit"
       - name: Enforce native transform types and NumPy documentation
         run: |
           python - <<'PY'

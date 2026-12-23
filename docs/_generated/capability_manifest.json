@@ -13,7 +13,7 @@
     "python_model_source_modules": 908,
     "rust_pyo3_model_wrappers": 177,
     "rust_source_modules": 53,
-    "test_files": 1694
+    "test_files": 1695
   },
   "documentation": {
     "examples": [
@@ -11528,6 +11528,7 @@
       "tests/test_workspace_cross_language_conformance.py",
       "tests/test_workspace_operator_policy.py",
       "tests/test_workspace_settings_portability.py",
+      "tests/test_write_lock_audit_inputs.py",
       "tests/test_xxz_hamiltonian.py",
       "tests/test_xxz_phase_diagram.py",
       "tests/test_xy_compile_recompute_artifact_quality_gate.py",

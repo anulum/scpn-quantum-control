@@ -95,9 +95,9 @@ def test_coverage_gate_is_isolated_and_exact() -> None:
 def test_preflight_uses_helper_defined_gates() -> None:
     """Keep helper commands verbatim in preflight."""
     assert dict(preflight.HARDWARE_HAL_COVERAGE_GATES) == dict(
-        quality_gates.build_coverage_gates(preflight._PY)
+        quality_gates.build_coverage_gates(sys.executable)
     )
-    for name, command in quality_gates.build_static_quality_gates(preflight._PY):
+    for name, command in quality_gates.build_static_quality_gates(sys.executable):
         assert dict(preflight.STATIC_GATES)[name] == command
     assert "gates.extend(HARDWARE_HAL_COVERAGE_GATES)" in Path("tools/preflight.py").read_text()
 
@@ -267,7 +267,8 @@ def test_provider_sdk_locks_have_complete_blocking_advisory_audits() -> None:
     audit = steps["Audit the complete provider SDK lock"]
     command = audit[audit.index("pip-audit --strict") :].replace("\\\n", " ")
     assert " ".join(command.split()) == (
-        'pip-audit --strict --no-deps --disable-pip --desc on "${advisory_args[@]}" '
+        "pip-audit --strict --no-deps --disable-pip --desc on "
+        '--cache-dir "${RUNNER_TEMP}/pip-audit" "${advisory_args[@]}" '
         "-r requirements-ci-sdk-${{ matrix.cohort }}-${{ matrix.lock }}-linux.txt"
     )
     assert re.findall(r"advisory_args\+=\(--ignore-vuln ([A-Z]+-[0-9-]+)\)", audit) == [

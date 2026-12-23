@@ -795,6 +795,13 @@ python3.15 -m piptools compile --allow-unsafe --generate-hashes \
   --output-file=requirements-ci-py315-linux.txt requirements-dev.txt
 ```
 
+The security job audits every committed requirements file against the Python
+advisory database. `tools/write_lock_audit_inputs.py` first writes each lock as
+`name==version` lines: `pip-audit` cannot look up a wheel named by its address
+or a local version such as `2.16.0+cpu`. An entry that has no such form, an
+advisory and an unreachable database each fail the job. The provider SDK locks
+have a job of their own, which holds their named exceptions.
+
 `tools/audit_ci_build_environment.py` fails closed on project metadata, root
 developer-extra, direct-pin, interpreter-provenance, distribution-hash,
 pip-compile-owner, CI-matrix, Docker-install, real-wheel-fixture, installed

@@ -130,6 +130,9 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   the current Python 3.15 image.
 - Security: `tools/check_secrets.py --range` reads the message and the added lines of every commit in a range, and the
   hook does so when pre-commit runs for a range. Before, it read only staged changes and passed without checking there.
+- Security: the dependency audit reads every committed Python lock. Before, it read one of 24 beside those of the
+  provider SDKs. The CPU build of PyTorch and wheels named by their address are looked up as well. The audits keep
+  their cache in a folder of the job, because the new `platformdirs` refuses one that other users may write to.
 
 ## [1.4.1] - 2026-12-13
 

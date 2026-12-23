@@ -6591,7 +6591,7 @@
           "as_of": "committed declarations carry no observation time",
           "validity_domain": "the input states no validity scope"
         },
-        "source_digest": "8253cbb1289d1ed3b8f2cefbfb0435bf73761db289935e4351ce889f144a3c54",
+        "source_digest": "fd186ea0884aa2b0f972aafa96e29c214f97211b6d0120703c35f064bb65f65f",
         "source_ref": "README.md",
         "status": "current",
         "validity_domain": null
@@ -7582,5 +7582,5 @@
     "source_commit": "b482bc3d815ab7028df6fd420c5cc6597f64df08",
     "tombstones": []
   },
-  "snapshot_digest": "42d5ae4a370369bdf11b5ad975f396c65d64c6f7e9b2993ff8c13538089d7d82"
+  "snapshot_digest": "f2e634ea86e01ab119a4e31d430989eb47591e6b49dcc4d6c01e4c64437f7211"
 }

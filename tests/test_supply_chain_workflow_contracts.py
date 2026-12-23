@@ -8,8 +8,10 @@
 """Pin CI dependency acquisition to immutable, hash-verified inputs."""
 
 import json
+import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 import yaml
@@ -152,18 +154,36 @@ def test_oscillatools_framework_tier_lane_runs_every_framework_test() -> None:
     assert "could not import '(jax|torch)" in commands
 
 
-def test_dependency_audit_reads_the_whole_lock_without_an_exception() -> None:
-    """The lock audit names no advisory to ignore, and its failure stops the job."""
-    workflow = yaml.safe_load(_workflow(".github/workflows/ci-security.yml"))
-    steps = {
-        step.get("name"): step.get("run", "") for step in workflow["jobs"]["security"]["steps"]
-    }
-    assert steps["Audit the complete CI dependency lock"] == (
-        "pip-audit -r requirements-ci-py315-linux.txt --no-deps --desc on"
-    )
-    job = workflow["jobs"]["security"]
+def test_dependency_audit_blocks_without_an_exception_or_an_answer(tmp_path: Path) -> None:
+    """The step names no advisory to ignore, and it fails when the database cannot be reached."""
+    job = yaml.safe_load(_workflow(".github/workflows/ci-security.yml"))["jobs"]["security"]
     assert not job.get("continue-on-error", False)
     assert all(not step.get("continue-on-error", False) for step in job["steps"])
+    steps = {step.get("name"): step for step in job["steps"]}
+    audit = steps["Audit every tracked Python dependency lock"]
+    assert audit["shell"] == "bash"
+    assert "--ignore-vuln" not in audit["run"]
+    assert "pip-audit --strict --no-deps --disable-pip " in audit["run"]
+
+    checkout, tool = tmp_path / "checkout", Path("tools/write_lock_audit_inputs.py")
+    (checkout / "tools").mkdir(parents=True)
+    (checkout / tool).write_bytes(tool.read_bytes())
+    (checkout / "requirements.txt").write_text("packaging==26.0\n", encoding="utf-8")
+    subprocess.run(["git", "init", "--quiet"], cwd=checkout, check=True)
+    subprocess.run(["git", "add", "requirements.txt"], cwd=checkout, check=True)
+    programs = os.pathsep.join([str(Path(sys.executable).parent), os.environ["PATH"]])
+    closed = {name: "http://127.0.0.1:9" for name in ("HTTPS_PROXY", "https_proxy")}
+    done = subprocess.run(
+        ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", audit["run"]],
+        cwd=checkout,
+        env=os.environ | closed | {"PATH": programs, "RUNNER_TEMP": str(tmp_path)},
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert (done.returncode, done.stdout) == (1, "requirements.txt\n")
+    assert "proxy" in done.stderr.lower()
 
 
 def test_every_web_lock_is_audited_whole_and_blocks() -> None:

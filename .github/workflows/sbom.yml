@@ -22,7 +22,7 @@
 # Consumption posture (adjudicated 2026-07-07): this workflow is
 # generation + validation only, BY DESIGN. Vulnerability consumption of the
 # same dependency surface already runs blocking on every push/PR in ci.yml:
-# `pip-audit` over the full hash-pinned CI lock (Python), `cargo audit
+# `pip-audit` over every committed Python lock, `cargo audit
 # --deny warnings` (Rust) and `pnpm audit` (web). Re-scanning the SBOM here with grype/osv-scanner
 # would duplicate that alerting against overlapping advisory databases with
 # no clear ownership of the second channel. The SBOM artefact itself is the

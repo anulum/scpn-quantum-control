@@ -29,9 +29,21 @@ jobs:
       - run: python tools/audit_serialization_surface.py
       # Production and tooling code; test code is not scanned, here as for tests/.
       - run: bandit -r src/ scripts/ tools/ -x tools/tests -ll -q
-      # --no-deps audits the complete hash-pinned dependency closure.
-      - name: Audit the complete CI dependency lock
-        run: pip-audit -r requirements-ci-py315-linux.txt --no-deps --desc on
+      # Every requirements file but those of the provider SDKs, which the provider-sdk-lock-audit job reads.
+      # --no-deps: a lock is the complete closure. --strict: an entry that PyPI does not know fails.
+      # --cache-dir: the audit refuses its default folder when another user may write to it.
+      - name: Audit every tracked Python dependency lock
+        shell: bash
+        run: |
+          inputs="${RUNNER_TEMP}/python-locks"
+          python tools/write_lock_audit_inputs.py "$inputs" > "${inputs}.txt"
+          status=0
+          while IFS= read -r lock; do
+            echo "${lock#"$inputs"/}"
+            pip-audit --strict --no-deps --disable-pip --desc on \
+              --cache-dir "${RUNNER_TEMP}/pip-audit" -r "$lock" || status=1
+          done < "${inputs}.txt"
+          exit "$status"
   web-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
