@@ -15,7 +15,7 @@ from dataclasses import replace
 from typing import Any, cast
 
 import pytest
-from _script_process import REPOSITORY, run_script
+from _script_process import REPOSITORY, run_program, run_script
 
 from scpn_quantum_control.differentiable_transform_algebra import (
     REQUIRED_TRANSFORM_ALGEBRA_CATEGORIES,
@@ -318,6 +318,12 @@ def test_cli_refuses_native_input_options_without_framework(arguments: list[str]
     )
     assert done.returncode == 2
     assert done.stdout == ""
+
+
+def test_importing_the_tool_runs_no_audit() -> None:
+    """Another program can import the tool; only its own start runs the gate."""
+    done = run_program("import tools.check_differentiable_transform_algebra")
+    assert (done.returncode, done.stdout) == (0, "")
 
 
 @pytest.mark.parametrize(

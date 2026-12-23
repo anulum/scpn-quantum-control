@@ -14,6 +14,8 @@ import tempfile
 from pathlib import Path
 
 Gate = tuple[str, list[str]]
+CHILD_PROCESS_CONFIG = "tools/child_process.coveragerc"
+"""Coverage configuration that also counts the programs the tests start."""
 SOURCES = [
     "src/scpn_quantum_control/differentiable_transform_algebra.py",
     "src/scpn_quantum_control/differentiable_transform_comparison.py",
@@ -123,7 +125,9 @@ def build_coverage_gates(python: str) -> list[Gate]:
     -------
     list[Gate]
         Each framework runs in a separate process. Import/transform failures
-        propagate; a sparse environment cannot pass this owning cohort.
+        propagate; a sparse environment cannot pass this owning cohort. The
+        first command removes the data of an earlier run, and the report joins
+        the files that the processes of this one wrote.
 
     """
     data_file = str(
@@ -134,13 +138,22 @@ def build_coverage_gates(python: str) -> list[Gate]:
         "-m",
         "coverage",
         "run",
-        "--rcfile=" + os.devnull,
+        "--rcfile=" + CHILD_PROCESS_CONFIG,
         "--data-file=" + data_file,
         "--branch",
         "--include=" + ",".join("*/" + Path(path).name for path in COVERAGE_OWNERS),
     ]
     pytest_args = ["-m", "pytest", "-q", "--no-cov", "-p", "no:cacheprovider"]
     gates: list[Gate] = [
+        (
+            "native-transform fresh coverage",
+            [
+                *prefix[:3],
+                "erase",
+                "--rcfile=" + CHILD_PROCESS_CONFIG,
+                "--data-file=" + data_file,
+            ],
+        ),
         (
             "native-transform local boundaries",
             [
@@ -159,7 +172,6 @@ def build_coverage_gates(python: str) -> list[Gate]:
                 f"native-transform required {framework}",
                 [
                     *prefix,
-                    "--append",
                     *pytest_args,
                     test_path,
                     *SHARED_RUNTIME_TESTS,
@@ -175,7 +187,6 @@ def build_coverage_gates(python: str) -> list[Gate]:
                 f"native-transform CLI {framework}",
                 [
                     *prefix,
-                    "--append",
                     "tools/check_differentiable_transform_algebra.py",
                     "--framework",
                     framework,
@@ -191,11 +202,11 @@ def build_coverage_gates(python: str) -> list[Gate]:
         [
             (
                 "native-transform legacy CLI",
-                [*prefix, "--append", "tools/check_differentiable_transform_algebra.py"],
+                [*prefix, "tools/check_differentiable_transform_algebra.py"],
             ),
             (
                 "native-transform example jax",
-                [*prefix, "--append", "examples/native_transform_algebra.py", "jax"],
+                [*prefix, "examples/native_transform_algebra.py", "jax"],
             ),
         ]
     )

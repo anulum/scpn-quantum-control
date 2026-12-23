@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from tools import preflight
+from tools import differentiable_transform_algebra_quality_gates, preflight
 from tools.ci_workflow_inventory import read_ci_workflow_source
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -113,8 +113,47 @@ def test_every_local_gate_reads_the_database_it_wrote() -> None:
                 continue
             named = [part for part in command if part.startswith("--data-file=")]
             assert len(named) == 1, _name
-            if "run" in command:
+            if "run" in command or "erase" in command:
                 database = named
             assert named == database, _name
             checked += 1
     assert checked > 100
+
+
+def test_the_native_transform_job_counts_the_programs_its_tests_start(tmp_path: Path) -> None:
+    """Its commands start afresh, record child processes and end in one database.
+
+    Parameters
+    ----------
+    tmp_path
+        Folder of the measured script and the coverage database.
+
+    """
+    gates = differentiable_transform_algebra_quality_gates.build_coverage_gates(sys.executable)
+    commands = [command for _name, command in gates]
+    actions = [command[command.index("coverage") + 1] for command in commands]
+    assert actions == ["erase", *["run"] * (len(commands) - 2), "report"]
+    assert all(f"--rcfile={CONFIG}" in command for command in commands[:-1])
+    assert not any("--append" in command for command in commands)
+    (database,) = {part for command in commands for part in command if "--data-file=" in part}
+
+    (tmp_path / "command.py").write_text(SCRIPT, encoding="utf-8")
+    (tmp_path / "test_command.py").write_text(CASES, encoding="utf-8")
+    stale = tmp_path / "lane.coverage.of-an-earlier-run"
+    stale.touch()
+
+    def local(command: list[str], *arguments: str) -> None:
+        """Run a command of the job up to its file list, on the sample instead."""
+        kept = [
+            part for part in command[3:] if part.startswith(("--rcfile", "--branch", "--fail"))
+        ]
+        kept = [part.replace(CONFIG, str(ROOT / CONFIG)) for part in kept]
+        done = _coverage(tmp_path, command[3], *kept, "--data-file=lane.coverage", *arguments)
+        assert done.returncode == 0, done.stdout + done.stderr
+
+    assert database.endswith("native-transform.coverage")
+    local(commands[0])
+    assert not stale.exists()
+    local(commands[1], "-m", "pytest", "-q", "-p", "no:cacheprovider")
+    local(commands[-1], "--include=*/command.py")
+    assert (tmp_path / "lane.coverage").is_file()
