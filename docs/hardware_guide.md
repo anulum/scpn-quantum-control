@@ -221,13 +221,15 @@ affected older version. SDK compatibility tests and advisory audits provide
 different evidence. A successful native codec does not resolve a dependency
 advisory, establish cloud authentication or prove physical hardware operation.
 
-Two currently unpatched upstream advisories have narrowly scoped codec-CI
-dispositions, reviewed on 23 December 2026 and valid through 7 January 2027:
-Strangeworks' `python-jose` (CVE-2026-85394) and `ecdsa` (CVE-2024-23342)
-dependencies. These fixtures authenticate no cloud client, verify no external
-JWT and perform no signing, key generation or ECDH. The audit excludes only
-those named advisories in that cohort and refuses the exceptions from 8 January
-2027 onward. These
+Three upstream advisories without a fixed release have a named exception,
+reviewed on 23 December 2026 and valid through 7 January 2027. Strangeworks
+needs `python-jose` (CVE-2026-85394) and `ecdsa` (CVE-2024-23342); its fixtures
+authenticate no cloud client, verify no external JWT and perform no signing, key
+generation or ECDH. Matplotlib needs `pillow` 13.0.0 (CVE-2026-137940), whose
+`ImageMath` can end the process on a crafted image; neither Matplotlib nor this
+package uses that module, but an application that does must judge it. The list is
+in `tools/audit_exceptions.py`. An exception holds only for the named release,
+and the audits refuse it from 8 January 2027 onward. These
 are unresolved vendor risks, not repaired vulnerabilities or qualification of
 the affected operations. Every other finding and audit failure still blocks.
 

@@ -9,6 +9,7 @@
 
 import ast
 import json
+import os
 import re
 import shlex
 import subprocess
@@ -265,23 +266,13 @@ def test_provider_sdk_locks_have_complete_blocking_advisory_audits() -> None:
         "python -m pip install --require-hashes -r requirements-ci-${{ matrix.lock }}-linux.txt"
     )
     audit = steps["Audit the complete provider SDK lock"]
-    command = audit[audit.index("pip-audit --strict") :].replace("\\\n", " ")
-    assert " ".join(command.split()) == (
+    assert " ".join(audit.replace("\\\n", " ").split()) == (
+        "lock=requirements-ci-sdk-${{ matrix.cohort }}-${{ matrix.lock }}-linux.txt "
+        'exceptions=$(python tools/audit_exceptions.py "$lock") '
+        'read -r -a accepted <<< "$exceptions" '
         "pip-audit --strict --no-deps --disable-pip --desc on "
-        '--cache-dir "${RUNNER_TEMP}/pip-audit" "${advisory_args[@]}" '
-        "-r requirements-ci-sdk-${{ matrix.cohort }}-${{ matrix.lock }}-linux.txt"
+        '--cache-dir "${RUNNER_TEMP}/pip-audit" "${accepted[@]}" -r "$lock"'
     )
-    assert re.findall(r"advisory_args\+=\(--ignore-vuln ([A-Z]+-[0-9-]+)\)", audit) == [
-        "CVE-2026-85394",
-        "CVE-2024-23342",
-    ]
-    cohorts = re.findall(r"^ +([a-z]+)\)$", audit, flags=re.MULTILINE)
-    assert cohorts == ["strangeworks"]
-    assert audit.count("Review-by 2027-01-08.") == 2
-    assert 'if ! [[ "$(date -u +%F)" < "2027-01-08" ]]; then' in audit
-    assert "exit 1" in audit
-    assert "|| true" not in audit
-    assert "--ignore-vuln" not in audit[audit.index("esac") :]
     native = workflow["jobs"]["provider-sdk-conformance"]
     assert native["strategy"]["matrix"]["include"] == lanes
     assert native["env"]["SCPN_PROVIDER_SDK_COHORT"] == "${{ matrix.cohort }}"
@@ -323,7 +314,7 @@ def test_provider_sdk_locks_have_complete_blocking_advisory_audits() -> None:
     assert not minimal.get("continue-on-error", False)
 
 
-def test_provider_advisory_disposition_expires_before_audit_execution() -> None:
+def test_provider_advisory_disposition_expires_before_audit_execution(tmp_path: Path) -> None:
     """Refuse an expired vendor exception before invoking the actual auditor."""
     workflow = yaml.safe_load(Path(".github/workflows/ci-control-provider.yml").read_text())
     job = workflow["jobs"]["provider-sdk-lock-audit"]
@@ -334,22 +325,29 @@ def test_provider_advisory_disposition_expires_before_audit_execution() -> None:
     )
     script = script.replace("${{ matrix.cohort }}", "strangeworks")
     script = script.replace("${{ matrix.lock }}", "py315")
-    script = script.replace("$(date -u +%F)", "2027-01-08")
+    ask = 'audit_exceptions.py "$lock"'
+    assert script.count(ask) == 1
+    script = script.replace(ask, f"{ask} --today 2027-01-08")
     syntax = subprocess.run(
         ["bash", "-n"], input=script, capture_output=True, text=True, timeout=10, check=False
     )
     assert syntax.returncode == 0, syntax.stderr
+    programs = os.pathsep.join([str(Path(sys.executable).parent), os.environ["PATH"]])
     expired = subprocess.run(
         ["bash", "-e", "-o", "pipefail"],
         input=script,
+        env=os.environ | {"PATH": programs, "RUNNER_TEMP": str(tmp_path)},
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=120,
         check=False,
     )
-    assert expired.returncode == 1
-    assert "refusing an expired exception" in expired.stdout
-    assert expired.stderr == ""
+    assert (expired.returncode, expired.stdout) == (2, "")
+    assert expired.stderr.endswith(
+        "review these exceptions: CVE-2026-85394 (python-jose==3.5.0), "
+        "CVE-2024-23342 (ecdsa==0.19.2)\n"
+    )
+    assert not list(tmp_path.iterdir())
 
 
 @pytest.mark.parametrize(

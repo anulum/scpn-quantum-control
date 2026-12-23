@@ -109,9 +109,9 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 - Fixed: the Atlas snapshot, the evidence lineage and the documented module count agree with the sources again.
 - Tests: the provenance tests use an installation without the optional packages and a process that may not read the
   host name, in place of replaced functions. The container without Git history no longer fails two checkout tests.
-- Security: the dependency audits of the CI lock and of the D-Wave and IBM provider cohorts no longer need an exception.
-  The locks no longer contain `orjson` and `diskcache`: `samplomatic` 0.22 and `dwave-cloud-client` 0.14.11 replaced
-  them with maintained forks. The hardware guide names the advisories that remain open in one of these forks.
+- Security: the dependency audits of the CI lock and of the D-Wave and IBM provider cohorts no longer need their earlier
+  exceptions. The locks no longer contain `orjson` and `diskcache`: `samplomatic` 0.22 and `dwave-cloud-client` 0.14.11
+  replaced them with maintained forks. The hardware guide names the advisories that remain open in one of these forks.
 - Changed: every Python lock is resolved again to the newest compatible releases, among them Qiskit 2.6.3, Qiskit Aer
   0.18.4, `qiskit-ibm-runtime` 0.50.1, JAX 0.12.2, PyTorch 2.16.0 and TensorFlow 2.22.1. The `iqm` extra admits
   `iqm-client` 36 and 37, the `docs` extra `pymdown-extensions` 12 to 14, and the `jax` extra `flatbuffers` 26. A
@@ -133,6 +133,9 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 - Security: the dependency audit reads every committed Python lock. Before, it read one of 24 beside those of the
   provider SDKs. The CPU build of PyTorch and wheels named by their address are looked up as well. The audits keep
   their cache in a folder of the job, because the new `platformdirs` refuses one that other users may write to.
+- Security: the dependency audits accept CVE-2026-137940 of Pillow 13.0.0 until 7 January 2027, because no release fixes
+  it. It affects `ImageMath`, which neither this package nor Matplotlib uses. All exceptions are now in one list,
+  `tools/audit_exceptions.py`. Each holds for one release of one package, and after its last day the audit fails.
 - Fixed: a denial in the operator dossier withdraws an earlier approval at the click. Before, the approval could still be
   exported while the denial was recorded, and the denial was lost without a message when the source expired meanwhile.
   A denial is also possible for a source that policy refuses or that has expired, as in the Python interface.

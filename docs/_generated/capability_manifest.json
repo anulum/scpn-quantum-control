@@ -13,7 +13,7 @@
     "python_model_source_modules": 908,
     "rust_pyo3_model_wrappers": 177,
     "rust_source_modules": 53,
-    "test_files": 1695
+    "test_files": 1696
   },
   "documentation": {
     "examples": [
@@ -9989,6 +9989,7 @@
       "tests/test_audit_derived_records.py",
       "tests/test_audit_descriptive_production_naming.py",
       "tests/test_audit_documentation_scopes.py",
+      "tests/test_audit_exceptions.py",
       "tests/test_audit_julia_documentation.py",
       "tests/test_audit_license_readiness.py",
       "tests/test_audit_local_environment_parity.py",

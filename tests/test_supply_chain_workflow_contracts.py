@@ -154,8 +154,8 @@ def test_oscillatools_framework_tier_lane_runs_every_framework_test() -> None:
     assert "could not import '(jax|torch)" in commands
 
 
-def test_dependency_audit_blocks_without_an_exception_or_an_answer(tmp_path: Path) -> None:
-    """The step names no advisory to ignore, and it fails when the database cannot be reached."""
+def test_dependency_audit_blocks_without_an_answer(tmp_path: Path) -> None:
+    """The step names no advisory itself, and it fails when the database cannot be reached."""
     job = yaml.safe_load(_workflow(".github/workflows/ci-security.yml"))["jobs"]["security"]
     assert not job.get("continue-on-error", False)
     assert all(not step.get("continue-on-error", False) for step in job["steps"])
@@ -165,9 +165,10 @@ def test_dependency_audit_blocks_without_an_exception_or_an_answer(tmp_path: Pat
     assert "--ignore-vuln" not in audit["run"]
     assert "pip-audit --strict --no-deps --disable-pip " in audit["run"]
 
-    checkout, tool = tmp_path / "checkout", Path("tools/write_lock_audit_inputs.py")
+    checkout = tmp_path / "checkout"
     (checkout / "tools").mkdir(parents=True)
-    (checkout / tool).write_bytes(tool.read_bytes())
+    for name in ("write_lock_audit_inputs.py", "audit_exceptions.py"):
+        (checkout / "tools" / name).write_bytes(Path("tools", name).read_bytes())
     (checkout / "requirements.txt").write_text("packaging==26.0\n", encoding="utf-8")
     subprocess.run(["git", "init", "--quiet"], cwd=checkout, check=True)
     subprocess.run(["git", "add", "requirements.txt"], cwd=checkout, check=True)

@@ -20,7 +20,7 @@ interpreter does not install. An entry that cannot be written that way fails
 the run, so no entry goes unaudited.
 
 The locks of the provider SDKs are left out. The job ``provider-sdk-lock-audit``
-audits each of them, with the named exceptions of that provider.
+audits each of them. The exceptions of all audits are in ``audit_exceptions.py``.
 """
 
 from __future__ import annotations

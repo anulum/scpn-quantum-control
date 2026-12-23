@@ -255,10 +255,13 @@ jobs:
           python -m pip check
           python -c "import pathlib, ripser; assert f'\nripser=={ripser.__version__} ' in pathlib.Path('requirements-ci-topology-py313-linux.txt').read_text(), ripser.__version__"
       - name: Audit the committed topology extra lock
-        run: >-
-          python -m pip_audit -r requirements-ci-topology-py313-linux.txt
-          --no-deps --disable-pip --strict --desc on
-          --cache-dir "${RUNNER_TEMP}/pip-audit"
+        shell: bash
+        run: |
+          lock=requirements-ci-topology-py313-linux.txt
+          exceptions=$(python tools/audit_exceptions.py "$lock")
+          read -r -a accepted <<< "$exceptions"
+          python -m pip_audit --strict --no-deps --disable-pip --desc on \
+            --cache-dir "${RUNNER_TEMP}/pip-audit" "${accepted[@]}" -r "$lock"
       - name: Run real-ripser topology coverage
         run: >-
           python -m coverage run --rcfile=/dev/null --branch
@@ -316,10 +319,13 @@ jobs:
           python -m pip check
           python -c "import pathlib, dynamiqs; assert f'\ndynamiqs=={dynamiqs.__version__} ' in pathlib.Path('requirements-ci-xvalidate-py312-linux.txt').read_text(), dynamiqs.__version__"
       - name: Audit the committed cross-validation extra lock
-        run: >-
-          python -m pip_audit -r requirements-ci-xvalidate-py312-linux.txt
-          --no-deps --disable-pip --strict --desc on
-          --cache-dir "${RUNNER_TEMP}/pip-audit"
+        shell: bash
+        run: |
+          lock=requirements-ci-xvalidate-py312-linux.txt
+          exceptions=$(python tools/audit_exceptions.py "$lock")
+          read -r -a accepted <<< "$exceptions"
+          python -m pip_audit --strict --no-deps --disable-pip --desc on \
+            --cache-dir "${RUNNER_TEMP}/pip-audit" "${accepted[@]}" -r "$lock"
       - name: Run the solver cross-validation with no case skipped
         run: |
           log="$RUNNER_TEMP/scpn-qc-cross-validation.log"

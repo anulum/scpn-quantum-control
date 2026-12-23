@@ -800,7 +800,12 @@ advisory database. `tools/write_lock_audit_inputs.py` first writes each lock as
 `name==version` lines: `pip-audit` cannot look up a wheel named by its address
 or a local version such as `2.16.0+cpu`. An entry that has no such form, an
 advisory and an unreachable database each fail the job. The provider SDK locks
-have a job of their own, which holds their named exceptions.
+have a job of their own.
+
+An advisory without a fixed release needs a named exception in
+`tools/audit_exceptions.py`. It holds for one release of one package until a
+stated day; after that day every audit of a lock that still pins this release
+fails. The workflows name no advisory themselves.
 
 `tools/audit_ci_build_environment.py` fails closed on project metadata, root
 developer-extra, direct-pin, interpreter-provenance, distribution-hash,

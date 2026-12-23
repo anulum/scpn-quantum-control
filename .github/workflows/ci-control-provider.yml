@@ -809,25 +809,11 @@ jobs:
       - name: Audit the complete provider SDK lock
         shell: bash
         run: |
-          advisory_args=()
-          case "${{ matrix.cohort }}" in
-            strangeworks)
-              # python-jose CVE-2026-85394: no fixed release; this codec cohort never authenticates or verifies external JWTs. Review-by 2027-01-08.
-              advisory_args+=(--ignore-vuln CVE-2026-85394)
-              # ecdsa CVE-2024-23342: no fixed release; this codec cohort never signs, generates keys or performs ECDH. Review-by 2027-01-08.
-              advisory_args+=(--ignore-vuln CVE-2024-23342)
-              ;;
-          esac
-          if (( ${#advisory_args[@]} )); then
-            if ! [[ "$(date -u +%F)" < "2027-01-08" ]]; then
-              echo "The named provider advisory dispositions require review; refusing an expired exception."
-              exit 1
-            fi
-          fi
+          lock=requirements-ci-sdk-${{ matrix.cohort }}-${{ matrix.lock }}-linux.txt
+          exceptions=$(python tools/audit_exceptions.py "$lock")
+          read -r -a accepted <<< "$exceptions"
           pip-audit --strict --no-deps --disable-pip --desc on \
-            --cache-dir "${RUNNER_TEMP}/pip-audit" \
-            "${advisory_args[@]}" \
-            -r requirements-ci-sdk-${{ matrix.cohort }}-${{ matrix.lock }}-linux.txt
+            --cache-dir "${RUNNER_TEMP}/pip-audit" "${accepted[@]}" -r "$lock"
 
   provider-sdk-conformance:
     runs-on: ubuntu-24.04

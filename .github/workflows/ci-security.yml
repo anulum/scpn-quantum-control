@@ -30,6 +30,7 @@ jobs:
       # Production and tooling code; test code is not scanned, here as for tests/.
       - run: bandit -r src/ scripts/ tools/ -x tools/tests -ll -q
       # Every requirements file but those of the provider SDKs, which the provider-sdk-lock-audit job reads.
+      # The exceptions and their last day are in tools/audit_exceptions.py.
       # --no-deps: a lock is the complete closure. --strict: an entry that PyPI does not know fails.
       # --cache-dir: the audit refuses its default folder when another user may write to it.
       - name: Audit every tracked Python dependency lock
@@ -40,8 +41,10 @@ jobs:
           status=0
           while IFS= read -r lock; do
             echo "${lock#"$inputs"/}"
+            exceptions=$(python tools/audit_exceptions.py "$lock")
+            read -r -a accepted <<< "$exceptions"
             pip-audit --strict --no-deps --disable-pip --desc on \
-              --cache-dir "${RUNNER_TEMP}/pip-audit" -r "$lock" || status=1
+              --cache-dir "${RUNNER_TEMP}/pip-audit" "${accepted[@]}" -r "$lock" || status=1
           done < "${inputs}.txt"
           exit "$status"
   web-audit:

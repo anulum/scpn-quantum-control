@@ -20,6 +20,7 @@
         "tests/test_audit_coverage_debt.py",
         "tests/test_audit_coverage_policy.py",
         "tests/test_audit_derived_records.py",
+        "tests/test_audit_exceptions.py",
         "tests/test_audit_license_readiness.py",
         "tests/test_audit_mock_stub_usage.py",
         "tests/test_audit_mutation_survivors.py",
