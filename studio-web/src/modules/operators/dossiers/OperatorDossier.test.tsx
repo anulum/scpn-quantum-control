@@ -13,7 +13,7 @@ import OperationsView from "../OperationsView";
 import { readJson, writeJson } from "../../../shared/contracts/jsonTransport";
 import { canonicalDigest } from "../../../shared/contracts/canonical";
 import { OperatorDossier } from "./OperatorDossier";
-import * as api from "./operatorDossierModel";
+import { parseOperatorDossier } from "./operatorDossierModel";
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -88,8 +88,16 @@ async function inspect(raw: string): Promise<void> {
   );
 }
 const status = () => screen.getByLabelText("Operator review status").textContent;
+const actions = () => screen.getByLabelText("Human review actions").textContent;
 const disabled = (name: string) =>
   (screen.getByRole("button", { name }) as HTMLButtonElement).disabled;
+/** Repeat the digests of an admission until those that a view started earlier have ended. */
+async function digestsEnd(): Promise<void> {
+  await act(async () => {
+    for (let round = 0; round < 3; round++)
+      expect((await parseOperatorDossier(native)).ok).toBe(true);
+  });
+}
 
 it("test_operator_review_dossiers_01: changed execution invalidates review while malformed drafts retain original evidence", async () => {
   fixedTime();
@@ -142,6 +150,10 @@ it("test_operator_review_dossiers_02: denial, expiry and refused price remain di
   );
   expect(screen.getByLabelText("Original price estimate").textContent).toBe("unknown");
   expect(screen.getByLabelText("Original calibration").textContent).toBe("unknown");
+  expect(disabled("Deny human review")).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Deny human review" }));
+  await waitFor(() => expect(status()).toBe("denied"));
+  expect(screen.getByLabelText("Source eligibility").textContent).toContain("Policy: refused");
   expect(disabled("Approve human review")).toBe(true);
 });
 
@@ -169,67 +181,49 @@ it("test_operator_review_dossiers_05: a display-only import preserves the origin
 
 it("pending genuine hash operations cannot accept a changed draft or update an unmounted view", async () => {
   fixedTime();
-  const admission = vi.spyOn(api, "parseOperatorDossier");
-  const record = vi.spyOn(api, "reviewDocument");
   const view = render(<OperatorDossier />);
-  await inspect(native);
   fireEvent.click(screen.getByRole("button", { name: "Open dossier example" }));
-  const pending = requirePresent(admission.mock.results.at(-1)).value as ReturnType<
-    typeof api.parseOperatorDossier
-  >;
   expect(disabled("Inspecting dossier…")).toBe(true);
   fireEvent.change(screen.getByLabelText("Operator dossier JSON"), {
     target: { value: "newer draft" },
   });
-  await act(async () => {
-    expect((await pending).ok).toBe(true);
-  });
-  expect(status()).toBe("draft changed");
+  await digestsEnd();
+  expect(status()).toBe("no dossier");
+  expect(screen.queryByLabelText("Admitted dossier identity")).toBeNull();
   await inspect(native);
   fireEvent.click(screen.getByRole("button", { name: "Approve human review" }));
-  const reviewing = requirePresent(record.mock.results.at(-1)).value as ReturnType<
-    typeof api.reviewDocument
-  >;
   fireEvent.change(screen.getByLabelText("Operator dossier JSON"), {
     target: { value: "changed while reviewing" },
   });
-  await act(async () => {
-    await reviewing;
-  });
+  await waitFor(() =>
+    expect(actions()).toBe("Approval requested. Approval not recorded. The dossier draft changed."),
+  );
   expect(screen.queryByLabelText("Original human review reference")).toBeNull();
   await inspect(native);
   fireEvent.click(screen.getByRole("button", { name: "Approve human review" }));
-  const afterUnmount = requirePresent(record.mock.results.at(-1)).value as ReturnType<
-    typeof api.reviewDocument
-  >;
   view.unmount();
-  await act(async () => {
-    await afterUnmount;
-  });
   const other = render(<OperatorDossier />);
+  await digestsEnd();
+  expect(status()).toBe("no dossier");
+  expect(actions()).toBe("");
   fireEvent.click(screen.getByRole("button", { name: "Open dossier example" }));
-  const importing = requirePresent(admission.mock.results.at(-1)).value as ReturnType<
-    typeof api.parseOperatorDossier
-  >;
   other.unmount();
-  await act(async () => {
-    expect((await importing).ok).toBe(true);
-  });
+  render(<OperatorDossier />);
+  await digestsEnd();
+  expect(status()).toBe("no dossier");
 });
 
 it("a clock crossing expiry during an actual review hash cannot record approval", async () => {
   fixedTime();
-  const records = vi.spyOn(api, "reviewDocument");
   render(<OperatorDossier />);
   await inspect(native);
   fireEvent.click(screen.getByRole("button", { name: "Approve human review" }));
-  const pending = requirePresent(records.mock.results.at(-1)).value as ReturnType<
-    typeof api.reviewDocument
-  >;
   vi.setSystemTime(new Date("2026-10-05T00:00:00Z"));
-  await act(async () => {
-    await pending;
-  });
+  await waitFor(() =>
+    expect(actions()).toBe(
+      "Approval requested. Approval not recorded. Check source eligibility and time.",
+    ),
+  );
   expect(screen.queryByLabelText("Original human review reference")).toBeNull();
   await inspect(native);
   expect(status()).toBe("expired");
@@ -246,6 +240,7 @@ it("current expiry refuses a click before the periodic display timer catches up"
 
 it("test_operator_review_dossiers_03: downloads original native source, verifier and separately referenced review", async () => {
   fixedTime();
+  // jsdom has no object addresses and follows no link. The browser journey reads the saved files.
   const exports: Blob[] = [];
   const revoked: string[] = [];
   vi.stubGlobal(
@@ -286,4 +281,94 @@ it("test_operator_review_dossiers_03: downloads original native source, verifier
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("withdraws approval immediately and records denial across exclusive expiry", async () => {
+  fixedTime();
+  render(<OperatorDossier />);
+  await inspect(native);
+  fireEvent.click(screen.getByRole("button", { name: "Approve human review" }));
+  await waitFor(() => expect(status()).toBe("approved"));
+  expect(disabled("Export human review")).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Deny human review" }));
+  expect(disabled("Export human review")).toBe(true);
+  expect(screen.queryByLabelText("Original human review reference")).toBeNull();
+  vi.setSystemTime(new Date("2026-10-05T00:00:00Z"));
+  await waitFor(() => expect(actions()).toBe("Denial requested. Denial recorded."));
+  expect(status()).toBe("denied");
+  expect(screen.getByLabelText("Source eligibility").textContent).toContain("expired");
+  expect(disabled("Approve human review")).toBe(true);
+  expect(disabled("Deny human review")).toBe(false);
+  expect(disabled("Export human review")).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Deny human review" }));
+  await waitFor(() =>
+    expect(screen.getByLabelText("Original human review reference").textContent).toContain(
+      "2026-10-05T00:00:00Z",
+    ),
+  );
+});
+
+it("reports both choices when denial follows approval within one digest", async () => {
+  fixedTime();
+  render(<OperatorDossier />);
+  await inspect(native);
+  fireEvent.click(screen.getByRole("button", { name: "Approve human review" }));
+  fireEvent.click(screen.getByRole("button", { name: "Deny human review" }));
+  expect(disabled("Export human review")).toBe(true);
+  const shown: (string | null)[] = [];
+  const watch = new MutationObserver(() => shown.push(status()));
+  watch.observe(screen.getByRole("region", { name: "Operator review dossier" }), {
+    characterData: true,
+    childList: true,
+    subtree: true,
+  });
+  await waitFor(() => expect(status()).toBe("denied"));
+  watch.disconnect();
+  expect(shown).toContain("pending");
+  expect(shown).not.toContain("approved");
+  expect(actions()).toBe(
+    "Approval requested. Denial requested. " +
+      "Approval sealed and superseded by a later denial. Denial recorded.",
+  );
+});
+
+it("keeps a failed denial visible without restoring the earlier approval", async () => {
+  fixedTime();
+  render(<OperatorDossier />);
+  await inspect(native);
+  fireEvent.click(screen.getByRole("button", { name: "Approve human review" }));
+  await waitFor(() => expect(status()).toBe("approved"));
+  // A record holds a year of four digits. A clock beyond them makes the seal refuse the choice.
+  vi.setSystemTime(new Date("+010000-01-01T00:00:00Z"));
+  fireEvent.click(screen.getByRole("button", { name: "Deny human review" }));
+  await waitFor(() =>
+    expect(actions()).toBe(
+      "Denial requested. Denial not recorded. The review could not be sealed.",
+    ),
+  );
+  expect(disabled("Export human review")).toBe(true);
+  expect(screen.queryByLabelText("Original human review reference")).toBeNull();
+  vi.setSystemTime(new Date("2026-10-04T12:00:00Z"));
+  await waitFor(() => expect(status()).toBe("pending"));
+  fireEvent.click(screen.getByRole("button", { name: "Deny human review" }));
+  await waitFor(() => expect(status()).toBe("denied"));
+});
+
+it("keeps the denial click time when the clock steps back during hashing", async () => {
+  fixedTime();
+  render(<OperatorDossier />);
+  await inspect(native);
+  expect(screen.getByLabelText("Source eligibility").textContent).toContain("open for review");
+  fireEvent.click(screen.getByRole("button", { name: "Approve human review" }));
+  await waitFor(() => expect(status()).toBe("approved"));
+  fireEvent.click(screen.getByRole("button", { name: "Deny human review" }));
+  vi.setSystemTime(new Date("2026-10-04T11:59:59.999Z"));
+  await waitFor(() => expect(actions()).toBe("Denial requested. Denial recorded."));
+  expect(status()).toBe("not_yet_valid");
+  const reference = screen.getByLabelText("Original human review reference").textContent;
+  expect(reference).toContain("denied:");
+  expect(reference).toContain("2026-10-04T12:00:00Z");
+  expect(disabled("Export human review")).toBe(false);
+  vi.setSystemTime(new Date("2026-10-04T12:00:00Z"));
+  await waitFor(() => expect(status()).toBe("denied"));
 });

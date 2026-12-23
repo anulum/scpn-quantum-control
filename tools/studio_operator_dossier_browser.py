@@ -211,6 +211,41 @@ def _check_exports(
     observations.append("exact-native-dossier-verifier-and-separate-original-review-downloads")
 
 
+def _deny_and_export(inspector: _Inspector, raw: str) -> None:
+    """Check withdrawal in the click task and download the denial for this exact source."""
+    from playwright.sync_api import expect
+
+    from scpn_quantum_control.studio.workspace import read_json
+
+    panel = inspector.panel
+    deny = panel.get_by_role("button", name="Deny human review")
+    expect(deny).to_be_enabled()
+    # A separate Playwright assertion could run after the digest already finished.
+    withdrawn = deny.evaluate(
+        """button => {
+            const panel = button.closest('section[aria-label="Operator review dossier"]');
+            const download = [...panel.querySelectorAll('button')].find(
+                node => node.textContent.trim() === 'Export human review'
+            );
+            button.click();
+            return download.isConnected && download.disabled &&
+                !panel.querySelector('[aria-label="Original human review reference"]');
+        }"""
+    )
+    assert withdrawn is True
+    expect(panel.get_by_label("Operator review status", exact=True)).to_have_text("denied")
+    with panel.page.expect_download() as exporting:
+        panel.get_by_role("button", name="Export human review").click()
+    saved = exporting.value.path()
+    assert saved is not None
+    human = cast(dict[str, Any], read_json(Path(saved).read_text()))
+    assert human["original_export"] == raw
+    record = cast(dict[str, Any], read_json(human["review_text"]))
+    assert record["body"]["choice"] == "denied"
+    assert record["body"]["dossier_sha256"] == inspector.records[-1]["sha256"]
+    assert record["body"]["no_submit"] is True
+
+
 def _check_refusals(inspector: _Inspector, identity: str, observations: list[str]) -> None:
     """Refuse a malformed draft, deny then approve, and refuse unknown inputs.
 
@@ -238,14 +273,18 @@ def _check_refusals(inspector: _Inspector, identity: str, observations: list[str
     expect(panel.get_by_role("alert")).to_contain_text("metadata refused")
     expect(panel.get_by_label("Admitted dossier identity", exact=True)).to_have_text(identity)
     observations.append("malformed-draft-refusal-retains-immutable-source-and-review")
-    inspector.inspect("pending")
-    panel.get_by_role("button", name="Deny human review").click()
-    expect(status).to_have_text("denied")
+    raw, _ = inspector.inspect("pending")
+    expect(status).to_have_text("approved")
+    expect(panel.get_by_role("button", name="Export human review")).to_be_enabled()
+    _deny_and_export(inspector, raw)
+    observations.append("approval-withdrawn-on-click-and-denial-exported")
     approve.click()
     expect(status).to_have_text("approved")
-    inspector.inspect("unknown_price")
+    raw, _ = inspector.inspect("unknown_price")
     expect(panel.get_by_label("Original price estimate", exact=True)).to_have_text("unknown")
     expect(approve).to_be_disabled()
+    _deny_and_export(inspector, raw)
+    observations.append("unknown-price-denial-exported")
     inspector.inspect("unknown_calibration")
     expect(panel.get_by_label("Original calibration", exact=True)).to_have_text("unknown")
     _, capacity_source = inspector.inspect("declared_shot_capacity")
@@ -275,11 +314,13 @@ def _check_expiry(inspector: _Inspector, observations: list[str]) -> None:
     approve = panel.get_by_role("button", name="Approve human review")
     inspector.inspect("expired", _now(-timedelta(seconds=2)))
     expect(approve).to_be_disabled()
-    inspector.inspect("expires_soon", _now())
+    raw, _ = inspector.inspect("expires_soon", _now())
     approve.click()
     expect(status).to_have_text("approved")
     expect(status).to_have_text("expired", timeout=15000)
     expect(approve).to_be_disabled()
+    _deny_and_export(inspector, raw)
+    observations.append("wall-clock-expiry-denial-exported")
     observations.append("denial-unknown-inputs-and-actual-wall-clock-expiry-never-approve")
 
 

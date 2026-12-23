@@ -133,6 +133,9 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 - Security: the dependency audit reads every committed Python lock. Before, it read one of 24 beside those of the
   provider SDKs. The CPU build of PyTorch and wheels named by their address are looked up as well. The audits keep
   their cache in a folder of the job, because the new `platformdirs` refuses one that other users may write to.
+- Fixed: a denial in the operator dossier withdraws an earlier approval at the click. Before, the approval could still be
+  exported while the denial was recorded, and the denial was lost without a message when the source expired meanwhile.
+  A denial is also possible for a source that policy refuses or that has expired, as in the Python interface.
 
 ## [1.4.1] - 2026-12-13
 

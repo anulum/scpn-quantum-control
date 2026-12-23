@@ -1476,9 +1476,23 @@ before source creation, after exclusive expiry or for a refused source verdict.
 Review records require a calendar-valid UTC time in the original seconds format;
 records predating their source cannot substantiate approval. The browser refuses
 a non-finite current clock, and the native API rejects malformed UTC input.
-The current clock is checked again at the click and when the review hash
-finishes; the view also updates expiry while it stays open. Human review export
-contains the original reviewed export and a separate sealed review record.
+Studio checks eligibility when you click **Approve human review** and
+again when the review hash finishes. **Deny human review** is available
+from source creation, including when policy refuses the source or it has
+expired. The source eligibility and policy remain visible separately from
+the decision. A denial that crosses expiry while hashing still counts.
+
+Clicking **Deny human review** immediately withdraws the previous receipt
+from the view and disables its export. Choices are processed in click order.
+The action messages report whether each choice was recorded, superseded
+or could not be recorded. A failed denial leaves the earlier approval
+withdrawn. Inspect the source and make a new choice to record a decision.
+Editing or inspecting a draft while a decision is being processed cancels
+that decision. Keep this view open until the outcome appears.
+
+**Export human review** downloads the latest available receipt and its
+original reviewed export. It is a historical record, even if the source
+has since expired. Leaving the view discards its in-memory review.
 These controls make no provider calls or browser storage writes and expose no
 credential input.
 

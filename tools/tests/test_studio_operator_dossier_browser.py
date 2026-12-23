@@ -44,6 +44,13 @@ def test_real_dossier_verdicts_and_original_wasm(program_bundle: Path) -> None:
     assert observed["workers"] == 0
     assert observed["page_errors"] == []
     assert observed["external_requests"] == []
+    observations = observed["observations"]
+    assert isinstance(observations, list)
+    assert {
+        "approval-withdrawn-on-click-and-denial-exported",
+        "unknown-price-denial-exported",
+        "wall-clock-expiry-denial-exported",
+    }.issubset(observations)
     decisions = observed["native_dossiers"]
     assert isinstance(decisions, list) and len(decisions) >= 12
 

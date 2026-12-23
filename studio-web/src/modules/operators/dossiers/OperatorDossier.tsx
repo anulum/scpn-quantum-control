@@ -7,6 +7,7 @@
 // SCPN Quantum Control — original operator review evidence
 
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import example from "../../../../../data/studio/operator_review_dossier.json?raw";
 import { writeJson } from "../../../shared/contracts/jsonTransport";
 import { parseOperatorDossier, reviewDocument, reviewStatus } from "./operatorDossierModel";
@@ -28,9 +29,15 @@ function download(text: string, filename: string): void {
 export function OperatorDossier() {
   const [draft, setDraft] = useState(""),
     [snapshot, setSnapshot] = useState<OperatorDossierSnapshot | null>(null);
-  const [review, setReview] = useState<HumanReview | null>(null),
-    [reviewText, setReviewText] = useState<string | null>(null);
-  const [reviewedSource, setReviewedSource] = useState<OperatorDossierSnapshot | null>(null);
+  const [receipt, setReceipt] = useState<{
+    record: HumanReview;
+    text: string;
+    source: OperatorDossierSnapshot;
+  } | null>(null);
+  const review = receipt?.record ?? null;
+  const [feedback, setFeedback] = useState<string[]>([]);
+  const tail = useRef<Promise<void> | null>(null);
+  const denial = useRef(0);
   const [error, setError] = useState<string | null>(null),
     [pending, setPending] = useState(false),
     [clean, setClean] = useState(false),
@@ -72,22 +79,68 @@ export function OperatorDossier() {
     setClean(true);
     setClock(new Date());
   }
-  async function decide(source: OperatorDossierSnapshot, choice: HumanReview["choice"]) {
-    if (reviewStatus(source, null) !== "pending") return;
-    const current = ++ticket.current;
+  function decide(source: OperatorDossierSnapshot, choice: HumanReview["choice"]) {
+    const click = new Date();
+    const initial = reviewStatus(source, null, click);
+    const current = ticket.current;
+    const previous = tail.current;
+    const label = choice === "denied" ? "Denial" : "Approval";
+    const report = (message: string) => setFeedback((prior) => [...prior, label + message]);
+    if (!previous) setFeedback([]);
+    if (choice === "denied") {
+      denial.current++;
+      // Retract the previous export even for a second click in the same browser task.
+      flushSync(() => setReceipt(null));
+    }
+    const generation = denial.current;
+    if (
+      !Number.isFinite(click.getTime()) ||
+      initial === "not_yet_valid" ||
+      (choice === "approved" && initial !== "pending")
+    ) {
+      setClock(click);
+      report(" not recorded. Check source eligibility and time.");
+      return;
+    }
     const record = Object.freeze({
       dossierSha256: source.sha256,
       executionSha256: source.executionSha256,
       choice,
-      recordedAt: `${new Date().toISOString().slice(0, 19)}Z`,
+      recordedAt: `${click.toISOString().slice(0, 19)}Z`,
     });
-    const text = await reviewDocument(record);
-    if (!mounted.current || current !== ticket.current || reviewStatus(source, null) !== "pending")
-      return;
-    setReview(record);
-    setReviewText(text);
-    setReviewedSource(source);
-    setClock(new Date());
+    async function seal() {
+      try {
+        const text = await reviewDocument(record);
+        if (!mounted.current) return;
+        const now = new Date();
+        setClock(now);
+        if (current !== ticket.current) {
+          report(" not recorded. The dossier draft changed.");
+          return;
+        }
+        if (
+          choice === "approved" &&
+          (!(now.getTime() >= click.getTime()) || reviewStatus(source, null, now) !== "pending")
+        ) {
+          report(" not recorded. Check source eligibility and time.");
+          return;
+        }
+        if (generation === denial.current) setReceipt({ record, text, source });
+        report(
+          generation === denial.current
+            ? " recorded."
+            : " sealed and superseded by a later denial.",
+        );
+      } catch {
+        report(" not recorded. The review could not be sealed.");
+      }
+    }
+    report(" requested.");
+    const next = previous ? previous.then(seal) : seal();
+    tail.current = next;
+    void next.then(() => {
+      if (tail.current === next) tail.current = null;
+    });
   }
   const status =
     snapshot === null
@@ -95,8 +148,10 @@ export function OperatorDossier() {
       : !clean
         ? "draft changed"
         : reviewStatus(snapshot, review, clock);
-  const eligible =
-    snapshot !== null && clean && !pending && reviewStatus(snapshot, null, clock) === "pending";
+  const eligibility = snapshot === null ? null : reviewStatus(snapshot, null, clock);
+  const ready = snapshot !== null && clean && !pending && Number.isFinite(clock.getTime());
+  const eligible = ready && eligibility === "pending";
+  const canDeny = ready && eligibility !== "not_yet_valid";
   return (
     <section className="qsp-workspace" aria-label="Operator review dossier">
       <h3>Operator review dossier</h3>
@@ -160,7 +215,7 @@ export function OperatorDossier() {
         onClick={
           eligible && snapshot !== null
             ? () => {
-                void decide(snapshot, "approved");
+                decide(snapshot, "approved");
               }
             : undefined
         }
@@ -169,26 +224,20 @@ export function OperatorDossier() {
       </button>
       <button
         type="button"
-        disabled={!eligible}
-        onClick={
-          eligible && snapshot !== null
-            ? () => {
-                void decide(snapshot, "denied");
-              }
-            : undefined
-        }
+        disabled={!canDeny}
+        onClick={canDeny ? () => decide(snapshot, "denied") : undefined}
       >
         Deny human review
       </button>
       <button
         type="button"
-        disabled={reviewText === null || reviewedSource === null}
+        disabled={receipt === null}
         onClick={
-          reviewText === null || reviewedSource === null
+          receipt === null
             ? undefined
             : () =>
                 download(
-                  writeJson({ original_export: reviewedSource.text, review_text: reviewText }) +
+                  writeJson({ original_export: receipt.source.text, review_text: receipt.text }) +
                     "\n",
                   "operator-human-review.json",
                 )
@@ -199,6 +248,15 @@ export function OperatorDossier() {
       <p aria-label="Operator review status" role="status">
         {status}
       </p>
+      <p role="status" aria-label="Human review actions">
+        {feedback.join(" ")}
+      </p>
+      {snapshot !== null && (
+        <p role="note" aria-label="Source eligibility">
+          Source eligibility: {eligibility === "pending" ? "open for review" : eligibility}. Policy:{" "}
+          {snapshot.policy.decision.allowed ? "allowed" : "refused"}.
+        </p>
+      )}
       {error !== null && <p role="alert">{error}</p>}
       {snapshot !== null && (
         <section aria-label="Admitted operator dossier">
