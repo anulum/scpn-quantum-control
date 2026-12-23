@@ -51,11 +51,19 @@ completed result remains available. Partial results and previous observations
 stay in ordered history. Billing stays `unknown`: completion, cancellation and
 an empty response do not establish the provider's actual debit.
 
+A `HardwareRunner` keeps each durable job that it submitted until the completed
+results are in the journal. `retained_job_ids` lists the handles, also of a job
+whose handle could not be written to the journal. The local simulator has no
+service that returns a job by its handle; with it, `retrieve_job` returns the
+retained job, so `recover_job` works there too. A local job does not survive its
+process; after a restart its attempt keeps its last recorded state.
+
 The journal uses local SQLite transactions with full synchronisation and an
 explicit schema version. Keep its directory under the operator's own custody.
 Unknown journal versions refuse rather than migrate automatically. Local SDK
-sampling and transport fault tests qualify this lifecycle contract; they do not
-prove a physical provider session, execution or billing record.
+sampling, refused storage writes and a killed process qualify this lifecycle
+contract; they do not prove a physical provider session, execution or billing
+record.
 
 ## Native workload and result semantics
 

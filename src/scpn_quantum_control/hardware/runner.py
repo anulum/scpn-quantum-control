@@ -191,6 +191,7 @@ class HardwareRunner:
         self._backend: Any = None
         self._pm: Any = None
         self._calls = 0
+        self._retained_jobs: dict[str, Any] = {}
         self._backend_descriptor: QuantumBackendDescriptor | None = None
 
     def connect(self) -> None:
@@ -373,11 +374,64 @@ class HardwareRunner:
         with open(jobs_path, "w") as f:
             json.dump(entries, f, indent=2)
 
+    def retain_job(self, job: Any) -> None:
+        """Keep a submitted job until its results are stored.
+
+        The handle of a job is known here even when it could not be stored
+        elsewhere, and a job of the local simulator can be found again only
+        here, because no service returns it. The job stays in this process
+        until it is released or the runner ends; nothing of it is written to
+        disk.
+
+        Parameters
+        ----------
+        job
+            Native job that the installed SDK returned.
+
+        """
+        self._retained_jobs[str(job.job_id())] = job
+
+    def release_job(self, job_id: str) -> None:
+        """Forget a retained job whose results are stored elsewhere.
+
+        Parameters
+        ----------
+        job_id
+            Handle of a job. An unknown handle changes nothing.
+
+        """
+        self._retained_jobs.pop(job_id, None)
+
+    @property
+    def retained_job_ids(self) -> tuple[str, ...]:
+        """Handles of the retained jobs, the oldest first."""
+        return tuple(self._retained_jobs)
+
     def retrieve_job(self, job_id: str) -> Any:
-        """Retrieve a previously submitted job by ID."""
-        if self._service is None:
+        """Return a submitted job by its handle and submit nothing.
+
+        Parameters
+        ----------
+        job_id
+            Native provider handle.
+
+        Returns
+        -------
+        Any
+            The job of the connected service. Without a service, as with the
+            local simulator, the retained job.
+
+        Raises
+        ------
+        RuntimeError
+            If no service is connected and no retained job has this handle.
+
+        """
+        if self._service is not None:
+            return self._service.job(job_id)
+        if job_id not in self._retained_jobs:
             raise RuntimeError("call connect() first (hardware mode required)")
-        return self._service.job(job_id)
+        return self._retained_jobs[job_id]
 
     def run_sampler(
         self,

@@ -30,6 +30,9 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 - Fixed: the Enzyme runner chooses the newest installed plugin by version number. Before, version 9 won over version 22.
 - Fixed: the documentation-debt baseline refuses a folder without the measured scopes and an interpreter without Ruff.
   Before, both counted as zero findings.
+- Added: `HardwareRunner.retained_job_ids` lists the durable jobs whose results are not in the journal yet, also a job
+  whose handle could not be written there. `AsyncHardwareRunner.recover_job` now works with the local simulator;
+  before, it refused every local job with "hardware mode required".
 - Fixed: the local job service handles a stop signal from the moment it prints its address. Before, a signal sent right
   after that line ended it without closing its journal. Ctrl+C now lets it finish the answer it is sending, as SIGTERM
   did; before, it could cut the answer off and print a traceback.

@@ -194,7 +194,7 @@ class AsyncHardwareRunner:
 
         isa = [runner.transpile(c) for c in circuits]
 
-        sampler = Sampler(mode=runner._backend)  # noqa: SLF001
+        sampler = Sampler(mode=runner._backend)
         sampler.options.default_shots = shots
 
         job = sampler.run(isa)
@@ -207,7 +207,7 @@ class AsyncHardwareRunner:
             shots=shots,
             n_circuits=len(isa),
         )
-        runner._log_job(job_id, name)  # noqa: SLF001
+        runner._log_job(job_id, name)
         return AsyncJobHandle(
             job_id=job_id,
             runner=runner,
@@ -882,6 +882,7 @@ class AsyncHardwareRunner:
                 from .provider_job_lifecycle import store_job_results
 
                 store_job_results(handle.journal, handle.attempt_id, out)
+                handle.runner.release_job(handle.job_id)
                 from .provider_job_lifecycle import restore_job_results
 
                 return restore_job_results(handle.journal.snapshot(handle.attempt_id))

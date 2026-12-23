@@ -96,6 +96,7 @@ def submit_durable_batch(
     sampler.options.default_shots = shots
     journal.begin_submit(attempt_id)
     job = sampler.run(compiled, shots=shots)
+    runner.retain_job(job)
     journal.bind_job(attempt_id, job.job_id())
     return job
 
