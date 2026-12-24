@@ -196,6 +196,7 @@
     "advantage_language_protocol",
     "canonical_encoding",
     "ci_workflow_ownership",
+    "evidence_comparison",
     "execution_surface",
     "fisher_semantic_binding",
     "hal_semantic_binding",
