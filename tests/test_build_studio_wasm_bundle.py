@@ -20,6 +20,8 @@ import pytest
 
 from tools import build_studio_wasm_bundle as bundle_tool
 
+REPOSITORY = Path(__file__).resolve().parents[1]
+
 
 def _has_wasm_target() -> bool:
     """Return whether the installed compiler can build for WebAssembly."""
@@ -103,8 +105,13 @@ def test_kernel_crate_version_fails_closed_on_missing_version(tmp_path: Path) ->
 
 
 def _crate(folder: Path, *, locked: bool = True) -> Path:
-    """Create a real crate without dependencies that builds a WebAssembly library."""
+    """Create a real crate without dependencies that builds a WebAssembly library.
+
+    It carries the toolchain contract of the repository. Outside the checkout rustup would take the
+    default compiler of the host, which need not have the WebAssembly target.
+    """
     (folder / "src").mkdir(parents=True)
+    shutil.copyfile(REPOSITORY / "rust-toolchain.toml", folder / "rust-toolchain.toml")
     (folder / "src" / "lib.rs").write_text("", encoding="utf-8")
     (folder / "Cargo.toml").write_text(
         '[package]\nname = "tiny_kernel"\nversion = "1.2.3"\nedition = "2021"\n\n'
