@@ -96,7 +96,7 @@ def test_render_markdown_lists_counts_boundary_and_every_row() -> None:
 def test_checked_in_page_matches_renderer_output() -> None:
     """The tracked matrix page must be generated from the current renderer."""
     expected = renderer.render_markdown(renderer.build_matrix())
-    assert _PAGE.read_text(encoding="utf-8") == expected
+    assert _PAGE.read_text(encoding="utf-8") == renderer.generated_text(_PAGE, expected)
 
 
 def test_main_writes_page(tmp_path: Path) -> None:

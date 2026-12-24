@@ -39,6 +39,9 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 from phase1_mini_bench_ibm_kingston import T_STEP, build_xy_trotter_circuit  # noqa: E402
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
 TODAY = date(2026, 5, 7).isoformat()
 N_QUBITS = 4
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "data" / "phase3_entanglement_tomography"
@@ -364,6 +367,8 @@ def write_outputs(
     docs_dir: Path,
 ) -> tuple[Path, Path, Path]:
     """Write readiness JSON, CSV, and Markdown outputs."""
+    from scpn_quantum_control._generated_year import generated_text
+
     output_dir.mkdir(parents=True, exist_ok=True)
     docs_dir.mkdir(parents=True, exist_ok=True)
     json_path = output_dir / f"entanglement_tomography_readiness_{TODAY}.json"
@@ -376,7 +381,8 @@ def write_outputs(
     payload["observable_rows_sha256"] = _sha256(csv_path)
     json_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     md_path.write_text(
-        _manifest(payload, json_path=json_path, csv_path=csv_path), encoding="utf-8"
+        generated_text(md_path, _manifest(payload, json_path=json_path, csv_path=csv_path)),
+        encoding="utf-8",
     )
     return json_path, csv_path, md_path
 

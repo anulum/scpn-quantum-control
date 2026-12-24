@@ -17,6 +17,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from scpn_quantum_control._generated_year import generated_text
 from scpn_quantum_control.benchmark_harness.synchronisation import (
     synchronisation_benchmark_registry_payload,
 )
@@ -108,6 +109,7 @@ def markdown(payload: dict[str, Any]) -> str:
 def write_text(path: Path, text: str) -> str:
     """Write text and return its SHA-256 digest."""
     path.parent.mkdir(parents=True, exist_ok=True)
+    text = generated_text(path, text)
     path.write_text(text, encoding="utf-8")
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 

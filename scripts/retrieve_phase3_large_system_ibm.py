@@ -33,6 +33,7 @@ from analyse_phase3_entanglement_tomography import (
 from qiskit.quantum_info import Pauli, Statevector
 from submit_phase3_large_system_ibm import SourceSpec, build_source_circuit
 
+from scpn_quantum_control._generated_year import generated_text
 from scpn_quantum_control.hardware.runner import _extract_counts
 from scpn_quantum_control.mitigation.zne import zne_extrapolate
 
@@ -651,13 +652,16 @@ def write_analysis_outputs(
     _write_json(analysis_path, payload)
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(
-        _manifest(
-            payload,
-            raw_path=raw_path,
-            reference_path=reference_path,
-            scale_path=scale_path,
-            channel_path=channel_path,
-            analysis_path=analysis_path,
+        generated_text(
+            manifest_path,
+            _manifest(
+                payload,
+                raw_path=raw_path,
+                reference_path=reference_path,
+                scale_path=scale_path,
+                channel_path=channel_path,
+                analysis_path=analysis_path,
+            ),
         ),
         encoding="utf-8",
     )

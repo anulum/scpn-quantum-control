@@ -23,6 +23,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from scpn_quantum_control._generated_year import generated_text
 from scpn_quantum_control.stable_core import (
     normalised_stable_core_json,
     stable_core_capability_markdown,
@@ -41,6 +42,7 @@ def write_stable_core_capability_artifacts(
     *,
     json_path: Path,
     markdown_path: Path,
+    baseline: Path | None = None,
 ) -> dict[str, str]:
     """Write deterministic stable-core capability artefacts to the target paths."""
     payload = stable_core_capability_payload()
@@ -50,6 +52,9 @@ def write_stable_core_capability_artifacts(
     json_path.parent.mkdir(parents=True, exist_ok=True)
     markdown_path.parent.mkdir(parents=True, exist_ok=True)
     json_path.write_text(json_text, encoding="utf-8")
+    markdown_text = generated_text(
+        baseline if baseline is not None else markdown_path, markdown_text
+    )
     markdown_path.write_text(markdown_text, encoding="utf-8")
     return {
         "json_sha256": _sha256(json_text),
@@ -82,6 +87,7 @@ def compare_stable_core_capability_matrix(
             generated_digests = write_stable_core_capability_artifacts(
                 json_path=actual_json,
                 markdown_path=actual_markdown,
+                baseline=expected_markdown_path,
             )
             return {
                 "schema": SCHEMA_VERSION,

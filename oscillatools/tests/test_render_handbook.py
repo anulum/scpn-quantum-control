@@ -64,7 +64,9 @@ def test_handbook_render_uses_live_facade_and_benchmark_artifact() -> None:
 def test_checked_in_handbook_matches_renderer_output() -> None:
     """The tracked handbook must be generated from the current renderer."""
     artifact = renderer.load_benchmark_artifact(_BENCHMARK)
-    assert _HANDBOOK.read_text(encoding="utf-8") == renderer.render_handbook(artifact)
+    assert _HANDBOOK.read_text(encoding="utf-8") == renderer.generated_text(
+        _HANDBOOK, renderer.render_handbook(artifact)
+    )
 
 
 def test_mkdocs_nav_exposes_the_handbook() -> None:

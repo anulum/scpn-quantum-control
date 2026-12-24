@@ -16,11 +16,15 @@ import glob
 import hashlib
 import json
 import statistics
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = REPO_ROOT / "data" / "s1_feedback_loop"
@@ -190,6 +194,8 @@ def _render_markdown(summary: dict[str, Any]) -> str:
 
 def main() -> int:
     """Generate consolidated realtime-control latency benchmark artefacts."""
+    from scpn_quantum_control._generated_year import generated_text
+
     args = _parse_args()
     local_summary = _load_json(args.local_summary)
     ibm_paths = [Path(path) for path in sorted(glob.glob(args.ibm_pattern))]
@@ -228,7 +234,9 @@ def main() -> int:
     args.doc_path.parent.mkdir(parents=True, exist_ok=True)
     out_json = args.out_dir / f"realtime_control_latency_consolidated_{DATE}.json"
     out_json.write_text(json.dumps(consolidated, indent=2) + "\n", encoding="utf-8")
-    args.doc_path.write_text(_render_markdown(consolidated), encoding="utf-8")
+    args.doc_path.write_text(
+        generated_text(args.doc_path, _render_markdown(consolidated)), encoding="utf-8"
+    )
     print(f"wrote_json={out_json}")
     print(f"wrote_markdown={args.doc_path}")
     print(f"sha256_json={_sha256(out_json)}")

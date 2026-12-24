@@ -17,6 +17,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, cast
 
+from scpn_quantum_control._generated_year import generated_text
 from scpn_quantum_control.compiler import (
     EnzymeMLIRBenchmarkAttachment,
     EnzymeMLIRCompilerADBreadthArtifact,
@@ -62,8 +63,13 @@ def main() -> int:
     artifact = build_enzyme_mlir_breadth_artifact(benchmark_attachment)
     files = write_enzyme_mlir_compiler_ad_breadth_artifact(args.output_dir, artifact)
     audit_payload = _refreshed_audit_payload(artifact, benchmark_attachment)
-    AUDIT_PATH.write_text(json.dumps(audit_payload, indent=2, sort_keys=True) + "\n", "utf-8")
-    AUDIT_MARKDOWN_PATH.write_text(_render_audit_markdown(audit_payload), "utf-8")
+    AUDIT_PATH.write_text(
+        generated_text(AUDIT_PATH, json.dumps(audit_payload, indent=2, sort_keys=True) + "\n"),
+        "utf-8",
+    )
+    AUDIT_MARKDOWN_PATH.write_text(
+        generated_text(AUDIT_MARKDOWN_PATH, _render_audit_markdown(audit_payload)), "utf-8"
+    )
     print(files.json_path)
     print(files.markdown_path)
     print(AUDIT_PATH)

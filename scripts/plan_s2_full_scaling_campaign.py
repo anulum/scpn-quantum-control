@@ -21,6 +21,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
+from scpn_quantum_control._generated_year import generated_text
 from scpn_quantum_control.benchmarks.advantage_protocol import (
     ScalingBaseline,
     default_s2_scaling_protocol,
@@ -283,7 +284,8 @@ def write_outputs(
     payload["rows_sha256"] = _sha256(csv_path)
     json_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     md_path.write_text(
-        _manifest(payload, json_path=json_path, csv_path=csv_path), encoding="utf-8"
+        generated_text(md_path, _manifest(payload, json_path=json_path, csv_path=csv_path)),
+        encoding="utf-8",
     )
     return json_path, csv_path, md_path
 

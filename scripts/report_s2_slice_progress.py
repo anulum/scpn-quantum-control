@@ -15,10 +15,14 @@ import argparse
 import ast
 import csv
 import json
+import sys
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TODAY = date(2026, 5, 7).isoformat()
@@ -202,12 +206,16 @@ def write_report(
     docs_dir: Path = DOCS_DIR,
 ) -> tuple[Path, Path]:
     """Write the aggregate JSON report and markdown manifest."""
+    from scpn_quantum_control._generated_year import generated_text
+
     out_dir.mkdir(parents=True, exist_ok=True)
     docs_dir.mkdir(parents=True, exist_ok=True)
     json_path = out_dir / f"s2_slice_progress_report_{TODAY}.json"
     md_path = docs_dir / f"s2_slice_progress_report_{TODAY}.md"
     json_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    md_path.write_text(_manifest(report, json_path=json_path), encoding="utf-8")
+    md_path.write_text(
+        generated_text(md_path, _manifest(report, json_path=json_path)), encoding="utf-8"
+    )
     return json_path, md_path
 
 

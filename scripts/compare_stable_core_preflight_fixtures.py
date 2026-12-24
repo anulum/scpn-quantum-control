@@ -21,10 +21,14 @@ import hashlib
 import importlib
 import importlib.util
 import json
+import sys
 import tempfile
 from pathlib import Path
 from types import ModuleType
 from typing import Any
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_EXPECTED_JSON = REPO_ROOT / "data" / "stable_core" / "stable_core_preflight_fixtures.json"
@@ -154,8 +158,11 @@ def write_stable_core_preflight_fixtures(
     *,
     json_path: Path,
     markdown_path: Path,
+    baseline: Path | None = None,
 ) -> dict[str, str]:
     """Write deterministic stable-core preflight fixture artifacts."""
+    from scpn_quantum_control._generated_year import generated_text
+
     payload = stable_core_preflight_fixtures_payload()
     json_text = stable_core_preflight_fixtures_json(payload)
     markdown_text = stable_core_preflight_fixtures_markdown(payload)
@@ -163,6 +170,9 @@ def write_stable_core_preflight_fixtures(
     json_path.parent.mkdir(parents=True, exist_ok=True)
     markdown_path.parent.mkdir(parents=True, exist_ok=True)
     json_path.write_text(json_text, encoding="utf-8")
+    markdown_text = generated_text(
+        baseline if baseline is not None else markdown_path, markdown_text
+    )
     markdown_path.write_text(markdown_text, encoding="utf-8")
 
     return {
@@ -196,6 +206,7 @@ def compare_stable_core_preflight_fixtures(
             generated_digests = write_stable_core_preflight_fixtures(
                 json_path=actual_json,
                 markdown_path=actual_markdown,
+                baseline=expected_markdown_path,
             )
 
             return {

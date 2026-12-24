@@ -454,6 +454,7 @@
         "tests/test_frontier_generate_params.py",
         "tests/test_frontier_interface_guards.py",
         "tests/test_gauge_topology_contracts.py",
+        "tests/test_generated_year.py",
         "tests/test_geometric_control_product.py",
         "tests/test_geometric_control_product_quality_gate.py",
         "tests/test_gpu_accel.py",

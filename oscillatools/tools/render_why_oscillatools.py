@@ -34,6 +34,13 @@ from typing import Any, cast
 
 import oscillatools as kuramoto
 
+if __package__:
+    from ._header_year import generated_text
+elif __name__ == "__main__":
+    from _header_year import generated_text
+else:
+    from tools._header_year import generated_text
+
 TIER_ORDER = ("rust", "julia", "python")
 
 
@@ -291,7 +298,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         competitive_page=args.competitive_page,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(document + "\n", encoding="utf-8")
+    args.output.write_text(generated_text(args.output, document + "\n"), encoding="utf-8")
     print(f"[render] wrote {args.output}")
     return 0
 

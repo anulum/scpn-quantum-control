@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import sys
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
@@ -24,6 +25,9 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_ROWS = (
@@ -282,6 +286,8 @@ def write_manifest(
     outputs: Sequence[Path],
 ) -> None:
     """Write the reproducibility manifest for generated paper assets."""
+    from scpn_quantum_control._generated_year import generated_text
+
     lines = [
         # REUSE-IgnoreStart
         "<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->",
@@ -315,7 +321,7 @@ def write_manifest(
             "",
         ]
     )
-    path.write_text("\n".join(lines), encoding="utf-8")
+    path.write_text(generated_text(path, "\n".join(lines)), encoding="utf-8")
 
 
 def parse_args() -> argparse.Namespace:

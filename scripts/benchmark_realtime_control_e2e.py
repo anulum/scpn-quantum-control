@@ -29,6 +29,7 @@ from typing import Any
 
 import numpy as np
 
+from scpn_quantum_control._generated_year import generated_text
 from scpn_quantum_control.control.realtime_feedback import (
     RealtimeFeedbackConfig,
     RealtimeSyncFeedbackController,
@@ -381,7 +382,9 @@ def main() -> int:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(summary["rows"])
-    args.doc_path.write_text(_render_markdown(summary), encoding="utf-8")
+    args.doc_path.write_text(
+        generated_text(args.doc_path, _render_markdown(summary)), encoding="utf-8"
+    )
     print(f"wrote_json={json_path}")
     print(f"wrote_csv={csv_path}")
     print(f"wrote_markdown={args.doc_path}")

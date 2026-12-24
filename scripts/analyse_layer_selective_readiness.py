@@ -22,6 +22,7 @@ import csv
 import hashlib
 import json
 import math
+import sys
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -29,6 +30,9 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from statistics import mean
 from typing import Any
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_INPUT = (
@@ -273,6 +277,8 @@ def write_outputs(
     summary: Mapping[str, Any], *, output_dir: Path, docs_dir: Path
 ) -> tuple[Path, Path, Path]:
     """Write JSON, CSV, and manifest outputs."""
+    from scpn_quantum_control._generated_year import generated_text
+
     backend = str(summary.get("backend", "unknown")).replace(" ", "_")
     output_dir.mkdir(parents=True, exist_ok=True)
     docs_dir.mkdir(parents=True, exist_ok=True)
@@ -282,7 +288,8 @@ def write_outputs(
     json_path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     _write_csv(csv_path, summary["layout_resource_rows"])
     md_path.write_text(
-        _manifest_text(summary, json_path=json_path, csv_path=csv_path), encoding="utf-8"
+        generated_text(md_path, _manifest_text(summary, json_path=json_path, csv_path=csv_path)),
+        encoding="utf-8",
     )
     return json_path, csv_path, md_path
 

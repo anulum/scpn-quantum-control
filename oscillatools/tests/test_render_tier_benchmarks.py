@@ -177,7 +177,7 @@ def test_checked_in_tier_benchmark_matches_renderer() -> None:
 
     expected = render.render(ci, local) + "\n"
     actual = (_REPO_ROOT / "docs" / "tier_benchmarks.md").read_text(encoding="utf-8")
-    assert actual == expected
+    assert actual == render.generated_text(_REPO_ROOT / "docs" / "tier_benchmarks.md", expected)
 
 
 def test_main_writes_document(tmp_path: Path) -> None:

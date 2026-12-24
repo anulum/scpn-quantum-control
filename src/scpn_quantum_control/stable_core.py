@@ -26,6 +26,8 @@ from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 
+from scpn_quantum_control._generated_year import generated_text
+
 if TYPE_CHECKING:
     from .kuramoto_core import KuramotoProblem
 
@@ -501,6 +503,7 @@ def write_stable_core_capability_artifacts(
     json_path.parent.mkdir(parents=True, exist_ok=True)
     doc_path.parent.mkdir(parents=True, exist_ok=True)
     json_path.write_text(json_text, encoding="utf-8")
+    doc_text = generated_text(doc_path, doc_text)
     doc_path.write_text(doc_text, encoding="utf-8")
     return {
         "json_sha256": hashlib.sha256(json_text.encode("utf-8")).hexdigest(),

@@ -16,6 +16,7 @@ import csv
 import hashlib
 import json
 import math
+import sys
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -23,6 +24,9 @@ from datetime import date
 from pathlib import Path
 from statistics import mean, pstdev
 from typing import Any
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = REPO_ROOT / "data" / "phase3_guess_dla"
@@ -343,6 +347,8 @@ def _manifest(
 
 def write_outputs(summary: Mapping[str, Any]) -> tuple[Path, Path, Path, Path]:
     """Write summary, fit rows, witness rows, and manifest."""
+    from scpn_quantum_control._generated_year import generated_text
+
     summary_path = DATA_DIR / f"phase3_guess_summary_{TODAY}.json"
     fit_path = DATA_DIR / f"phase3_guess_fit_rows_{TODAY}.csv"
     witness_path = DATA_DIR / f"phase3_guess_extrapolation_rows_{TODAY}.csv"
@@ -351,7 +357,7 @@ def write_outputs(summary: Mapping[str, Any]) -> tuple[Path, Path, Path, Path]:
     _write_csv(fit_path, summary["fit_rows"])
     _write_csv(witness_path, summary["witness_rows"])
     manifest_path.write_text(
-        _manifest(summary, summary_path, fit_path, witness_path),
+        generated_text(manifest_path, _manifest(summary, summary_path, fit_path, witness_path)),
         encoding="utf-8",
     )
     return summary_path, fit_path, witness_path, manifest_path

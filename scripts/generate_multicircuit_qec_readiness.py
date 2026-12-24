@@ -36,6 +36,8 @@ from typing import Any
 import numpy as np
 from qiskit import transpile
 
+from scpn_quantum_control._generated_year import generated_text
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
@@ -555,11 +557,14 @@ def write_outputs(
     payload["resource_rows_sha256"] = _sha256(resource_path)
     json_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     md_path.write_text(
-        _manifest(
-            payload,
-            json_path=json_path,
-            decoder_path=decoder_path,
-            resource_path=resource_path,
+        generated_text(
+            md_path,
+            _manifest(
+                payload,
+                json_path=json_path,
+                decoder_path=decoder_path,
+                resource_path=resource_path,
+            ),
         ),
         encoding="utf-8",
     )

@@ -15,6 +15,7 @@ import argparse
 import csv
 import hashlib
 import json
+import sys
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from datetime import date
@@ -23,6 +24,9 @@ from statistics import mean, stdev
 from typing import Any
 
 import numpy as np
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TODAY = date(2026, 5, 20).isoformat()
@@ -486,6 +490,8 @@ def write_outputs(
     result_tag: str = TODAY,
 ) -> tuple[Path, Path, Path]:
     """Write analysis JSON, CSV, and Markdown artefacts."""
+    from scpn_quantum_control._generated_year import generated_text
+
     output_dir.mkdir(parents=True, exist_ok=True)
     docs_dir.mkdir(parents=True, exist_ok=True)
     json_path = output_dir / f"entanglement_tomography_summary_{result_tag}.json"
@@ -496,7 +502,8 @@ def write_outputs(
     payload["rows_sha256"] = _sha256(csv_path)
     json_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     md_path.write_text(
-        _manifest(payload, json_path=json_path, csv_path=csv_path), encoding="utf-8"
+        generated_text(md_path, _manifest(payload, json_path=json_path, csv_path=csv_path)),
+        encoding="utf-8",
     )
     return json_path, csv_path, md_path
 

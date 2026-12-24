@@ -29,6 +29,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
+from scpn_quantum_control._generated_year import generated_text
+
 from .differentiable_claim_ledger import REPO_ROOT
 from .differentiable_transform_algebra import (
     TransformAlgebraAudit,
@@ -347,7 +349,9 @@ def main(argv: list[str] | None = None) -> int:
         committed = json.loads(args.json_path.read_text(encoding="utf-8"))
         validation = validate_transform_support_matrix_artifact(committed)
         rendered = render_transform_support_matrix_markdown(committed)
-        markdown_current = args.markdown_path.read_text(encoding="utf-8") == rendered
+        markdown_current = args.markdown_path.read_text(encoding="utf-8") == generated_text(
+            args.markdown_path, rendered
+        )
         if validation.passed and markdown_current:
             print("transform support-matrix artefact: current")
             return 0
@@ -361,7 +365,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.write:
         args.json_path.write_text(serialised, encoding="utf-8")
         args.markdown_path.write_text(
-            render_transform_support_matrix_markdown(payload),
+            generated_text(args.markdown_path, render_transform_support_matrix_markdown(payload)),
             encoding="utf-8",
         )
         print(f"wrote {args.json_path}")

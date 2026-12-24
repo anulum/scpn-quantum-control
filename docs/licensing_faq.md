@@ -45,6 +45,10 @@ The gate checks:
 - `LICENSE`, README, core-boundary, and this FAQ for consistent public wording;
 - SPDX and commercial-licence headers on Python source, tool, and script files.
 
+A new or changed file carries the current year at the end of both copyright
+lines, and an unchanged file keeps its year. The gate accepts each year from
+2026 to the current one in UTC, when both lines name the same.
+
 The release-readiness audit also includes the same gate:
 
 ```bash

@@ -23,6 +23,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from scpn_quantum_control._generated_year import generated_text
 from scpn_quantum_control.stable_core import (
     Problem,
     build_backend,
@@ -49,6 +50,7 @@ def write_stable_core_contract_fixtures(
     *,
     json_path: Path,
     markdown_path: Path,
+    baseline: Path | None = None,
 ) -> dict[str, str]:
     """Write deterministic stable-core contract fixture artifacts."""
     payload = stable_core_contract_fixtures_payload()
@@ -58,6 +60,9 @@ def write_stable_core_contract_fixtures(
     json_path.parent.mkdir(parents=True, exist_ok=True)
     markdown_path.parent.mkdir(parents=True, exist_ok=True)
     json_path.write_text(json_text, encoding="utf-8")
+    markdown_text = generated_text(
+        baseline if baseline is not None else markdown_path, markdown_text
+    )
     markdown_path.write_text(markdown_text, encoding="utf-8")
 
     return {
@@ -389,6 +394,7 @@ def compare_stable_core_contract_fixtures(
             generated_digests = write_stable_core_contract_fixtures(
                 json_path=actual_json,
                 markdown_path=actual_markdown,
+                baseline=expected_markdown_path,
             )
             return {
                 "schema": SCHEMA_VERSION,

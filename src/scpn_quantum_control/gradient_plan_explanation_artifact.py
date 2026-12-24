@@ -27,6 +27,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
+from scpn_quantum_control._generated_year import generated_text
+
 from .differentiable_claim_ledger import REPO_ROOT
 from .phase.gradient_support_matrix import (
     GradientSupportMatrixAuditResult,
@@ -242,6 +244,8 @@ def main(argv: list[str] | None = None) -> int:
     rendered = render_gradient_plan_explanation_markdown(payload)
     json_path = _repo_path(args.json_path)
     markdown_path = _repo_path(args.markdown_path)
+    if args.write or args.check:
+        rendered = generated_text(markdown_path, rendered)
     if args.write:
         json_path.parent.mkdir(parents=True, exist_ok=True)
         markdown_path.parent.mkdir(parents=True, exist_ok=True)

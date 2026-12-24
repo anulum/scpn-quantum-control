@@ -84,7 +84,7 @@ def test_render_markdown_lists_every_group_and_symbol() -> None:
 def test_checked_in_page_matches_renderer_output() -> None:
     """The tracked capability page must be generated from the current renderer."""
     expected = snapshot_tool.render_markdown(snapshot_tool.build_snapshot())
-    assert _PAGE.read_text(encoding="utf-8") == expected
+    assert _PAGE.read_text(encoding="utf-8") == snapshot_tool.generated_text(_PAGE, expected)
 
 
 def test_main_writes_page(tmp_path: Path) -> None:

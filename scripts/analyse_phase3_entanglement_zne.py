@@ -25,6 +25,9 @@ from statistics import mean, stdev
 from types import ModuleType
 from typing import Any
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = REPO_ROOT / "scripts"
 SRC_DIR = REPO_ROOT / "src"
@@ -411,6 +414,8 @@ def write_outputs(
     result_tag: str = TODAY,
 ) -> tuple[Path, Path, Path, Path]:
     """Write ZNE JSON, scale CSV, channel CSV, and Markdown manifest."""
+    from scpn_quantum_control._generated_year import generated_text
+
     output_dir.mkdir(parents=True, exist_ok=True)
     docs_dir.mkdir(parents=True, exist_ok=True)
     json_path = output_dir / f"entanglement_zne_summary_{result_tag}.json"
@@ -424,7 +429,12 @@ def write_outputs(
     payload["channel_summary_sha256"] = _sha256(channel_path)
     json_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     md_path.write_text(
-        _manifest(payload, json_path=json_path, scale_path=scale_path, channel_path=channel_path),
+        generated_text(
+            md_path,
+            _manifest(
+                payload, json_path=json_path, scale_path=scale_path, channel_path=channel_path
+            ),
+        ),
         encoding="utf-8",
     )
     return json_path, scale_path, channel_path, md_path

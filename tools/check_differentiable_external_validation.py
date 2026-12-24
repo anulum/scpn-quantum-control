@@ -22,6 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
+from scpn_quantum_control._generated_year import generated_text
 from scpn_quantum_control.differentiable_dependency_environment_map import (
     render_differentiable_dependency_environment_map_markdown,
     run_differentiable_dependency_environment_map,
@@ -62,7 +63,10 @@ def _write_dependency_map() -> None:
     environment_map = run_differentiable_dependency_environment_map()
     MAP_PATH.write_text(json.dumps(environment_map.to_dict(), indent=2) + "\n", encoding="utf-8")
     MAP_MARKDOWN_PATH.write_text(
-        render_differentiable_dependency_environment_map_markdown(environment_map),
+        generated_text(
+            MAP_MARKDOWN_PATH,
+            render_differentiable_dependency_environment_map_markdown(environment_map),
+        ),
         encoding="utf-8",
     )
 
@@ -72,14 +76,20 @@ def refresh_manifests() -> None:
     environment = build_external_validation_environment_lock(repo_root=ROOT)
     _write_json(ENVIRONMENT_PATH, environment.to_dict())
     ENVIRONMENT_MARKDOWN_PATH.write_text(
-        render_external_validation_environment_lock_markdown(environment) + "\n",
+        generated_text(
+            ENVIRONMENT_MARKDOWN_PATH,
+            render_external_validation_environment_lock_markdown(environment) + "\n",
+        ),
         encoding="utf-8",
     )
     _write_dependency_map()
     bundle = build_external_validation_artifact_bundle(repo_root=ROOT)
     _write_json(BUNDLE_PATH, bundle.to_dict())
     BUNDLE_MARKDOWN_PATH.write_text(
-        render_external_validation_artifact_bundle_markdown(bundle) + "\n",
+        generated_text(
+            BUNDLE_MARKDOWN_PATH,
+            render_external_validation_artifact_bundle_markdown(bundle) + "\n",
+        ),
         encoding="utf-8",
     )
 
@@ -90,9 +100,10 @@ def audit_dependency_map() -> tuple[str, ...]:
     findings = list(validate_differentiable_dependency_environment_map(environment_map).errors)
     if json.loads(MAP_PATH.read_text(encoding="utf-8")) != environment_map.to_dict():
         findings.append(f"committed JSON differs from the live map: {MAP_PATH.name}")
-    if MAP_MARKDOWN_PATH.read_text(
-        encoding="utf-8"
-    ) != render_differentiable_dependency_environment_map_markdown(environment_map):
+    if MAP_MARKDOWN_PATH.read_text(encoding="utf-8") != generated_text(
+        MAP_MARKDOWN_PATH,
+        render_differentiable_dependency_environment_map_markdown(environment_map),
+    ):
         findings.append(f"committed Markdown differs from the live map: {MAP_MARKDOWN_PATH.name}")
     return tuple(findings)
 

@@ -21,6 +21,7 @@ from typing import Any
 
 import numpy as np
 
+from scpn_quantum_control._generated_year import generated_text
 from scpn_quantum_control.control.realtime_feedback import RealtimeSyncFeedbackController
 from scpn_quantum_control.hardware.feedback_capability_probe import (
     assess_feedback_backend_capability,
@@ -339,6 +340,7 @@ Operation counts:
 
 {document["claim_boundary"]}
 """
+    text = generated_text(path, text)
     path.write_text(text, encoding="utf-8")
 
 

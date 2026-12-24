@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -362,3 +363,41 @@ def test_license_readiness_cli_supports_json_and_failure_text(
     (tmp_path / "README.md").unlink()
     assert main(["--root", str(tmp_path)]) == 1
     assert "ready: False" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("instant", "concepts", "code", "accepted"),
+    [
+        ("2026-12-31T23:59:59Z", "2026", "2026", True),
+        ("2026-12-31T23:59:59Z", "2027", "2027", False),
+        ("2027-01-01T00:00:00Z", "2026", "2026", True),
+        ("2027-01-01T00:00:00Z", "2027", "2027", True),
+        ("2027-01-01T00:00:00Z", "2026", "2027", False),
+        ("2027-01-01T00:00:00Z", "2027", "2026", False),
+        ("2027-01-01T00:00:00Z", "2028", "2028", False),
+        ("2027-01-01T00:00:00Z", "2025", "2025", False),
+        ("2027-01-01T00:00:00Z", "２０２７", "２０２７", False),
+        ("2027-01-01T00:59:59+01:00", "2027", "2027", False),
+        ("2026-12-31T19:00:00-05:00", "2027", "2027", True),
+        ("2029-01-01T00:00:00Z", "2027", "2027", True),
+    ],
+)
+def test_utc_header_years(
+    tmp_path: Path, instant: str, concepts: str, code: str, accepted: bool
+) -> None:
+    """The same pair must be valid at the captured UTC instant."""
+    lines = _canonical_header("#", "Year boundary")
+    lines[2] = lines[2].replace("2026", concepts)
+    lines[3] = lines[3].replace("2026", code)
+    (tmp_path / "sample.py").write_text(
+        "#!/usr/bin/env python3\n" + "\n".join(lines), encoding="utf-8"
+    )
+    result = check_spdx_headers(tmp_path, now=datetime.fromisoformat(instant))
+    assert result.details["scanned_count"] == 1
+    assert result.valid is accepted
+
+
+def test_reject_naive_header_clock(tmp_path: Path) -> None:
+    """Local machine timezone must not determine the accepted year."""
+    with pytest.raises(ValueError, match="aware"):
+        check_spdx_headers(tmp_path, now=datetime.fromisoformat("2027-01-01T00:00:00"))

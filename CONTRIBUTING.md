@@ -484,6 +484,11 @@ A new generator with a `--check` option needs an entry in the audit or a
 pre-push gate of its own; the audit fails until it has one. The audit runs in
 CI and in the pre-push check.
 
+A generator that writes the two copyright lines passes its text to
+`generated_text` in `src/scpn_quantum_control/_generated_year.py`. A document
+whose content did not change keeps its year, and a changed one gets the current
+year in UTC. `SOURCE_DATE_EPOCH` replaces the clock for a reproducible build.
+
 ## Commit Messages
 
 Use conventional subjects:

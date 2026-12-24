@@ -151,7 +151,7 @@ def test_checked_in_page_matches_renderer() -> None:
         + "\n"
     )
     actual = (_REPO_ROOT / "docs" / "why_oscillatools.md").read_text(encoding="utf-8")
-    assert actual == expected
+    assert actual == renderer.generated_text(_REPO_ROOT / "docs" / "why_oscillatools.md", expected)
 
 
 def test_main_writes_page(tmp_path: Path) -> None:

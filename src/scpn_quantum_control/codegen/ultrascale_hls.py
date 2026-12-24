@@ -34,6 +34,8 @@ import numpy as np
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from numpy.typing import NDArray
 
+from scpn_quantum_control._generated_year import generated_text
+
 TargetSku = Literal["zu3eg", "zu9eg"]
 HLSArtifactRole = Literal["cpp_source", "cpp_testbench", "constraints_xdc"]
 
@@ -516,4 +518,6 @@ def write_bundle(bundle: HLSBundle, out_dir: str | Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     (out / "pulse_axi_stream.hpp").write_text(bundle.cpp_source, encoding="utf-8")
     (out / "pulse_axi_stream_tb.cpp").write_text(bundle.cpp_testbench, encoding="utf-8")
-    (out / "pulse_constraints.xdc").write_text(bundle.constraints_xdc, encoding="utf-8")
+    (out / "pulse_constraints.xdc").write_text(
+        generated_text(out / "pulse_constraints.xdc", bundle.constraints_xdc), encoding="utf-8"
+    )

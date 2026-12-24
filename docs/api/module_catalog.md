@@ -4,8 +4,8 @@ This static catalog makes every ordinary Python module and every public
 module-level class or function discoverable without importing optional
 provider, accelerator, or scientific dependencies.
 
-- **909 modules** across **42 package families**
-- **4901 documented public module-level symbols**
+- **910 modules** across **42 package families**
+- **4902 documented public module-level symbols**
 - **883 root-package exports** governed by the stable API surface
 
 The catalog is an inventory, not a stability or product claim. Start with
@@ -6410,6 +6410,14 @@ Shared numerical constants for scpn-quantum-control.
 [Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/_constants.py) · Public symbols: **0**
 
 No public module-level class or function is declared.
+
+### `scpn_quantum_control._generated_year`
+
+Select the ownership year at the destination boundary, before hashing or checking.
+
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/_generated_year.py) · Public symbols: **1**
+
+**Functions:** `generated_text()`
 
 ### `scpn_quantum_control._paths`
 

@@ -16,6 +16,8 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from scpn_quantum_control._generated_year import generated_text
+
 from .symmetry_sector_compiler import (
     SymmetrySectorProblem,
     plan_symmetry_sector_mitigation,
@@ -222,5 +224,6 @@ def fixture_markdown(data: dict[str, Any]) -> str:
 def write_text(path: Path, text: str) -> str:
     """Write text and return its SHA-256 digest."""
     path.parent.mkdir(parents=True, exist_ok=True)
+    text = generated_text(path, text)
     path.write_text(text, encoding="utf-8")
     return hashlib.sha256(text.encode("utf-8")).hexdigest()

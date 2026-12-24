@@ -36,6 +36,8 @@ from typing import Any
 
 from qiskit import QuantumCircuit, transpile
 
+from scpn_quantum_control._generated_year import generated_text
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
@@ -481,7 +483,8 @@ def write_outputs(
     json_path.write_text(encoded, encoding="utf-8")
     _write_csv(csv_path, rows)
     md_path.write_text(
-        _manifest(summary, json_path=json_path, csv_path=csv_path), encoding="utf-8"
+        generated_text(md_path, _manifest(summary, json_path=json_path, csv_path=csv_path)),
+        encoding="utf-8",
     )
     sha_path = json_path.with_suffix(".sha256")
     sha_path.write_text(f"{_sha256_text(encoded)}  {json_path.name}\n", encoding="utf-8")

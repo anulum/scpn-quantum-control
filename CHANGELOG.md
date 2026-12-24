@@ -160,6 +160,11 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 - Fixed: a denial in the operator dossier withdraws an earlier approval at the click. Before, the approval could still be
   exported while the denial was recorded, and the denial was lost without a message when the source expired meanwhile.
   A denial is also possible for a source that policy refuses or that has expired, as in the Python interface.
+- Fixed: the licence check accepts a header whose two copyright lines end with the same year from 2026 to the current
+  one in UTC. Before, it accepted 2026 only and would have refused every file written in 2027.
+- Fixed: generated documents carry the year of their last change. A generator keeps the year of an unchanged document
+  and writes the current year in UTC into a changed one; `SOURCE_DATE_EPOCH` replaces the clock. Before, every
+  generator wrote 2026.
 
 ## [1.4.1] - 2026-12-13
 

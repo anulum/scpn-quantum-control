@@ -12,10 +12,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -204,16 +206,28 @@ def check_required_text(project_root: Path) -> LicenseReadinessCheck:
     )
 
 
-def check_spdx_headers(project_root: Path) -> LicenseReadinessCheck:
+def _utc_year(now: datetime | None) -> int:
+    """Capture the UTC year once per check, including offset-aware test clocks."""
+    if now is None:
+        return datetime.now(UTC).year
+    if now.utcoffset() is None:
+        raise ValueError("an aware UTC instant is required")
+    return now.astimezone(UTC).year
+
+
+def check_spdx_headers(
+    project_root: Path, *, now: datetime | None = None
+) -> LicenseReadinessCheck:
     """Check tracked code and configuration files for the canonical header."""
     blockers: list[str] = []
+    current = _utc_year(now)
     scanned: list[str] = []
     for path in _iter_header_scan_files(project_root):
         rel_path = path.relative_to(project_root).as_posix()
         scanned.append(rel_path)
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
         prefix = HEADER_COMMENT_PREFIXES[path.suffix]
-        blockers.extend(_header_blockers(rel_path, lines, prefix))
+        blockers.extend(_header_blockers(rel_path, lines, prefix, current))
     return LicenseReadinessCheck(
         name="source_spdx_headers",
         valid=not blockers,
@@ -296,10 +310,17 @@ def _walk_files(project_root: Path) -> tuple[Path, ...]:
     return tuple(paths)
 
 
-def _header_blockers(relative: str, lines: list[str], prefix: str) -> tuple[str, ...]:
+def _header_blockers(
+    relative: str, lines: list[str], prefix: str, current: int
+) -> tuple[str, ...]:
     """Return deterministic canonical-header blockers for one file."""
     start = 1 if lines and lines[0].startswith("#!") else 0
-    expected = tuple(f"{prefix} {line}" for line in CANONICAL_HEADER_LINES)
+    match = re.search(r"1996–([0-9]{4}) ", lines[start + 2] if len(lines) > start + 2 else "")
+    year = match[1] if match else ""
+    valid_year = bool(year) and 2026 <= int(year) <= current
+    expected = tuple(
+        f"{prefix} {line.replace('–2026', '–' + year)}" for line in CANONICAL_HEADER_LINES
+    )
     blockers: list[str] = []
     for index, expected_line in enumerate(expected):
         line_number = start + index + 1
@@ -307,7 +328,7 @@ def _header_blockers(relative: str, lines: list[str], prefix: str) -> tuple[str,
             blockers.append(f"{relative}: missing canonical header line {index + 1}")
             continue
         observed = lines[line_number - 1]
-        if observed != expected_line:
+        if observed != expected_line or (index == 2 and not valid_year):
             blockers.append(f"{relative}: non-canonical header line {index + 1}: {observed!r}")
     description_index = start + len(expected)
     if len(lines) <= description_index:
