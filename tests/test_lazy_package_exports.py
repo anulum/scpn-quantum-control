@@ -9,9 +9,9 @@
 
 from __future__ import annotations
 
-import importlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import textwrap
@@ -77,47 +77,103 @@ def test_lazy_contract_decoder_refuses_non_object_wire(wire: bytes) -> None:
         decode_contract(wire)
 
 
-@pytest.mark.parametrize(
-    "package", DEFERRED_PACKAGES, ids=[p["module"] for p in DEFERRED_PACKAGES]
-)
-@pytest.mark.parametrize("failure", ["module", "attribute"])
-def test_failed_resolution_is_uncached_and_a_corrected_target_can_retry(
-    package: Package, failure: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Exercise the real importer against absent modules and absent attributes.
+def _run_child(
+    program: str, *arguments: str, source: Path, given: object, environment: dict[str, str]
+) -> dict[str, object]:
+    """Run a program in its own interpreter over one source tree and return its JSON answer."""
+    paths = [str(source), str(ROOT / "oscillatools/src"), environment.get("PYTHONPATH", "")]
+    result = subprocess.run(
+        [sys.executable, "-c", program, *arguments],
+        cwd=ROOT,
+        env={**environment, "PYTHONPATH": os.pathsep.join(paths)},
+        input=json.dumps(given),
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    return cast(dict[str, object], json.loads(result.stdout))
+
+
+def test_failed_resolution_is_uncached_and_a_repaired_owner_can_retry(tmp_path: Path) -> None:
+    """Damage the owner of one export per package on disk and repair it in the same process.
+
+    The packages are a complete copy of the sources. The file of an owner is first absent and
+    then empty, as after an interrupted installation, so the failures are those of the real
+    importer. The ``accel`` package is left out: it imports its owner itself, so its exports
+    cannot fail later. The child is not measured, because its copy is not the measured source.
 
     Parameters
     ----------
-    package
-        Actual package and its independently observed bindings.
-    failure
-        Missing module or missing attribute to request through the real resolver.
-    monkeypatch
-        Scoped target correction and package-cache restoration.
+    tmp_path
+        Folder of the copied sources.
 
     """
-    module = importlib.import_module(package["module"])
-    table = cast(dict[str, tuple[str, str | None]], module._PUBLIC_EXPORTS)
-    binding = next(b for b in package["bindings"] if b["name"] in table)
-    name = binding["name"]
-    original = table[name]
-    origin = importlib.import_module(original[0])
-    expected = origin if original[1] is None else getattr(origin, original[1])
-    broken = (
-        ("scpn_quantum_control.absent_module_for_import_boundary_test", original[1])
-        if failure == "module"
-        else (original[0], "absent_attribute_for_import_boundary_test")
+    copy = tmp_path / "src"
+    shutil.copytree(
+        ROOT / "src/scpn_quantum_control",
+        copy / "scpn_quantum_control",
+        ignore=shutil.ignore_patterns("__pycache__"),
     )
-    exception = ModuleNotFoundError if failure == "module" else AttributeError
-    with monkeypatch.context() as patch:
-        patch.delattr(module, name, raising=False)
-        patch.setitem(table, name, broken)
-        with pytest.raises(exception, match="absent_"):
-            getattr(module, name)
-        assert name not in vars(module)
-        patch.setitem(table, name, original)
-        assert getattr(module, name) is expected
-        assert vars(module)[name] is expected
+    program = textwrap.dedent(
+        """
+        import importlib
+        import json
+        import sys
+        from pathlib import Path
+
+        def failure(package, name):
+            importlib.invalidate_caches()
+            try:
+                getattr(package, name)
+            except (ImportError, AttributeError) as error:
+                return [type(error).__name__, str(error), name in vars(package)]
+            return None
+
+        source = Path(sys.argv[1])
+        answer = {}
+        for package_name, bindings in json.load(sys.stdin).items():
+            package = importlib.import_module(package_name)
+            assert Path(package.__file__).is_relative_to(source)
+            name, owner, attribute = next(row for row in bindings if row[1] not in sys.modules)
+            file = source / (owner.replace(".", "/") + ".py")
+            original = file.read_bytes()
+            file.unlink()
+            failures = [failure(package, name)]
+            file.touch()
+            failures.append(failure(package, name))
+            file.write_bytes(original)
+            importlib.invalidate_caches()
+            repaired = importlib.reload(sys.modules[owner])
+            value = getattr(package, name)
+            assert value is getattr(repaired, attribute)
+            assert vars(package)[name] is value
+            answer[package_name] = [owner, attribute, failures]
+        print(json.dumps(answer))
+        """
+    )
+    deferred = {
+        package["module"]: [
+            (binding["name"], binding["origin_module"], binding["origin_attribute"])
+            for binding in package["bindings"]
+            if binding["origin_attribute"] is not None
+            and (ROOT / "src" / f"{binding['origin_module'].replace('.', '/')}.py").is_file()
+        ]
+        for package in DEFERRED_PACKAGES
+        if package["module"] != "scpn_quantum_control.accel"
+    }
+    unmeasured = {key: value for key, value in os.environ.items() if "COVERAGE" not in key}
+
+    answer = _run_child(program, str(copy), source=copy, given=deferred, environment=unmeasured)
+
+    assert list(answer) == list(deferred)
+    for package_name, row in answer.items():
+        owner, attribute, failures = cast(tuple[str, str, list[list[object]]], row)
+        assert failures == [
+            ["ModuleNotFoundError", f"No module named {owner!r}", False],
+            ["AttributeError", f"module {owner!r} has no attribute {attribute!r}", False],
+        ], package_name
 
 
 def test_real_child_imports_preserve_same_named_object_exports() -> None:
@@ -126,9 +182,11 @@ def test_real_child_imports_preserve_same_named_object_exports() -> None:
         """
         import importlib
         import json
+        import sys
         from concurrent.futures import ThreadPoolExecutor
         from types import ModuleType
 
+        owners = json.load(sys.stdin)
         collisions = [
             ('scpn_quantum_control', 'differentiable_api', 'scpn_quantum_control.differentiable_api'),
             ('scpn_quantum_control', 'differentiable_benchmark_report', 'scpn_quantum_control.differentiable_benchmark_report'),
@@ -149,7 +207,7 @@ def test_real_child_imports_preserve_same_named_object_exports() -> None:
         for package_name, name, child_name in reversed(collisions):
             child = importlib.import_module(child_name)
             package = importlib.import_module(package_name)
-            origin_name, attribute = package._PUBLIC_EXPORTS[name]
+            origin_name, attribute = owners[f'{package_name}.{name}']
             expected = getattr(importlib.import_module(origin_name), attribute)
             assert isinstance(child, ModuleType)
             assert getattr(package, name) is expected, (package_name, name)
@@ -173,18 +231,15 @@ def test_real_child_imports_preserve_same_named_object_exports() -> None:
         print(json.dumps({'collisions': len(collisions), 'concurrent_accesses': len(exports)}))
         """
     )
-    environment = dict(os.environ)
-    environment["PYTHONPATH"] = os.pathsep.join(
-        [str(ROOT / "src"), str(ROOT / "oscillatools/src"), environment.get("PYTHONPATH", "")]
-    )
-    result = subprocess.run(
-        [sys.executable, "-c", source],
-        cwd=ROOT,
-        env=environment,
-        capture_output=True,
-        text=True,
-        timeout=300,
-        check=False,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert json.loads(result.stdout) == {"collisions": 15, "concurrent_accesses": 12}
+    owners = {
+        f"{package['module']}.{binding['name']}": (
+            binding["origin_module"],
+            binding["origin_attribute"],
+        )
+        for package in DEFERRED_PACKAGES
+        for binding in package["bindings"]
+    }
+
+    answer = _run_child(source, source=ROOT / "src", given=owners, environment=dict(os.environ))
+
+    assert answer == {"collisions": 15, "concurrent_accesses": 12}
