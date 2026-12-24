@@ -27,15 +27,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.prepare_s1_ibm_live_readiness import (  # noqa: E402
+from scripts.prepare_s1_ibm_live_readiness import (
     DEFAULT_CREDENTIALS_VAULT,
     load_authenticated_backend,
 )
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = REPO_ROOT / "data" / "s1_feedback_loop"
 DEFAULT_BACKENDS = ("ibm_fez", "ibm_marrakesh")
 DEFAULT_LANES = ("s1b", "s1c", "s1d", "s1e", "s1f")
@@ -268,7 +267,7 @@ def _property_or_none(props: Any, name: str, qubit: int) -> float | None:
         return None
     try:
         value = getter(int(qubit))
-    except Exception:  # pragma: no cover - defensive for provider API variance
+    except Exception:  # providers raise their own errors for a qubit they do not report
         return None
     return None if value is None else float(value)
 

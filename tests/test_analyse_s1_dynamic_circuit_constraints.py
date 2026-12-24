@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from _script_process import run_script
-from qiskit_ibm_runtime.fake_provider import FakeFez
+from qiskit_ibm_runtime.fake_provider import FakeFez, FakeManilaV2
 
 from scripts.analyse_s1_dynamic_circuit_constraints import (
     DATA_DIR,
@@ -132,3 +132,19 @@ def test_backend_without_a_recorded_run_has_no_layout_to_report() -> None:
         "available": False,
         "reason": "no physical layout recorded",
     }
+
+
+def test_backend_without_the_recorded_qubits_reports_no_values_for_them() -> None:
+    """A backend that is smaller than the recorded layout refuses its qubits; each one stays empty."""
+    summary = summarise_backend(
+        backend_name="ibm_fez", lanes=DEFAULT_LANES, data_dir=DATA_DIR, backend=FakeManilaV2()
+    )
+    layout = summary["provider"]["layout_properties"]
+
+    assert layout["available"] is True
+    assert min(layout["qubits"]) >= FakeManilaV2().num_qubits
+    absent = dict.fromkeys(map(str, layout["qubits"]))
+    assert layout["readout_error_by_qubit"] == absent
+    assert layout["t1_us_by_qubit"] == absent
+    assert layout["t2_us_by_qubit"] == absent
+    assert layout["mean_readout_error"] is None
