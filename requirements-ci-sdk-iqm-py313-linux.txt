@@ -482,43 +482,33 @@ iniconfig==2.3.1 \
     --hash=sha256:67f4b9c50da0dedf52af349e7749a80a9057a5031199791b906c3bb3ae878960 \
     --hash=sha256:9121e2c1fdb355232495be3194c8dfe87ccc2d5dee45947b78e68f499790d7a7
     # via pytest
-iqm-client==37.1.1 \
-    --hash=sha256:6fe1f95182d7fd9f9747299b49a2a0a9f5fc8f273b5ece25ba1415d3080b81e6 \
-    --hash=sha256:7c3b04e82564e3ed52b2dd4186cae0dab3934041731a4312adf7386243fb9389
+iqm-client==35.0.3 \
+    --hash=sha256:0363cd5afe5e4e4ac153e9032138f2d76e6d1d7157a3f53456b9dfa3d7c7e2be \
+    --hash=sha256:1c4de62171d6222a8ff04996fa4bde146c71c99020ef61f5204b42b45970c98e
     # via -r requirements-ci-sdk-iqm-py313-linux.in
 iqm-data-definitions==3.3.1 \
     --hash=sha256:48bbb10c941d83aa33ea923963edc13d82740e9aac1f79467469b78f49117778 \
     --hash=sha256:abf217026b2210458aa7cd51231f5bcadcc7ae97c593ccd02c0b06ee9b2e31ec
     # via
     #   iqm-exa-common
-    #   iqm-pulla
     #   iqm-pulse
     #   iqm-station-control-client
-iqm-exa-common==29.2.1 \
-    --hash=sha256:8dda650d8389bae5e4d0c8c13bcee001ac2966c7d531ecbc3350e33ac2f28113 \
-    --hash=sha256:af73207729cf3e45ccea1bab3a9ffd9b3f4d7bd09f790b9c796ae7b332f54964
+iqm-exa-common==28.0.3 \
+    --hash=sha256:24c05c6a1c1c6e72534677cafa053d448e9c89e349e5aed1ba9c73a0c2dde3e9 \
+    --hash=sha256:e639761ac013aa278237a2c2f5c9fca161ff2c2adef538e8bd60e4447d8c84db
+    # via
+    #   iqm-pulse
+    #   iqm-station-control-client
+iqm-pulse==14.0.3 \
+    --hash=sha256:39a1177f8e57b190af684f8f62e8b2a503ca75be41bd30821ebbdea8aa0772d9 \
+    --hash=sha256:4ba5e28ceede52bd3064aef1ee9587c7aff212802e7c0cf0d7d15e1478a7c431
     # via
     #   iqm-client
-    #   iqm-pulla
-    #   iqm-pulse
     #   iqm-station-control-client
-iqm-pulla==17.0.1 \
-    --hash=sha256:189d786bbe828289afc928e981a809ada72f4264676c1c614fc926c3221115ab \
-    --hash=sha256:458f637f111245f2c8f519d473f4e8bb26a5529090d41b409465181a0deb81a6
+iqm-station-control-client==13.0.3 \
+    --hash=sha256:6dcd34f54df406c27ddc15937280f0b283de7f6431d5793820cee976a620ed16 \
+    --hash=sha256:91d24c7bc6968c3e20699262e0b22cf0a03111af46425cff4aa988d4a1828da0
     # via iqm-client
-iqm-pulse==16.1.1 \
-    --hash=sha256:a28bc57b53acf781e9e9815c2cde2168b33ba75093cd61672ee8179ee5c5049b \
-    --hash=sha256:ebffe4d5090dbe8ac333f6a2af18f136475ba043340503d74b84ed6f0485caae
-    # via
-    #   iqm-client
-    #   iqm-pulla
-    #   iqm-station-control-client
-iqm-station-control-client==15.1.1 \
-    --hash=sha256:e31229b3bf90fe907a2032bdba7cfd80f889e1d04ee5edeefc0661aa818ac359 \
-    --hash=sha256:f2b24fe6a9b86309c17190810dc074f923820fe88ea1be32fbc6faa311d7b3cc
-    # via
-    #   iqm-client
-    #   iqm-pulla
 jinja2==3.1.6 \
     --hash=sha256:0137fb05990d35f1275a587e9aee6d56da821fc83491a0fb838183be43f66d6d \
     --hash=sha256:85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67
@@ -1072,10 +1062,6 @@ pygments==2.21.1 \
     --hash=sha256:25abec17e464ad42ce80606a0f2f9d9097c59868e168ec41f28620c1d74f15e6 \
     --hash=sha256:53c6f74de0141a082ac434e208b3f467b4698804b75b40e5e1570f331b04243d
     # via pytest
-pylatexenc==2.11 \
-    --hash=sha256:305a072a99ce736246049c9da05841b9d718c0f7ea8888f5f596cf15cb621053 \
-    --hash=sha256:e78e7391d6c104f1ed150e21cfaa58016cdb50aa54406a2eecb793649ffdfdd0
-    # via iqm-pulla
 pytest==9.2.0 \
     --hash=sha256:07acdcf88ec174f907dc01af70bf52d49b014bbab03faeeade31c96b18c2e588 \
     --hash=sha256:97c4f3b1f3c7414aa36465e09b8220f1d03627993bd51b1282e193753c80557b
@@ -1429,7 +1415,6 @@ scipy==1.18.1 \
     # via
     #   -r requirements-ci-sdk-iqm-py313-linux.in
     #   iqm-data-definitions
-    #   iqm-pulla
     #   iqm-pulse
     #   qiskit
     #   qiskit-aer
@@ -1438,7 +1423,6 @@ scipy-stubs==1.18.1.2 \
     --hash=sha256:fd32d79fa085b9c643619ed4a85c308325955b03a15e31505ca1923f8b75cb21
     # via
     #   iqm-data-definitions
-    #   iqm-pulla
     #   iqm-pulse
 six==1.17.0 \
     --hash=sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274 \
@@ -1496,8 +1480,6 @@ typing-extensions==4.16.0 \
     --hash=sha256:dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5
     # via
     #   grpcio
-    #   iqm-exa-common
-    #   iqm-pulse
     #   opentelemetry-api
     #   opentelemetry-exporter-otlp-proto-grpc
     #   opentelemetry-exporter-otlp-proto-http
@@ -1524,6 +1506,4 @@ urllib3==2.8.1 \
 xarray==2026.9.0 \
     --hash=sha256:6abc69694c22fa1f0fb2f357ff4e41d88beb4477ed71091f944b7dbf67ed54fe \
     --hash=sha256:fe349fa871628b1a0a5217af3fe1283a2862d5485156e6eda354fffb81c3bb7c
-    # via
-    #   iqm-exa-common
-    #   iqm-pulla
+    # via iqm-exa-common

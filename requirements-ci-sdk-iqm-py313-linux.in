@@ -18,4 +18,4 @@ qiskit-qasm3-import==0.6.0
 requests==2.34.2
 scipy>=1.13,<2
 symengine==0.16.0
-iqm-client==37.1.1
+iqm-client==35.0.3

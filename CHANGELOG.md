@@ -116,9 +116,10 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   exceptions. The locks no longer contain `orjson` and `diskcache`: `samplomatic` 0.22 and `dwave-cloud-client` 0.14.11
   replaced them with maintained forks. The hardware guide names the advisories that remain open in one of these forks.
 - Changed: every Python lock is resolved again to the newest compatible releases, among them Qiskit 2.6.3, Qiskit Aer
-  0.18.4, `qiskit-ibm-runtime` 0.50.1, JAX 0.12.2, PyTorch 2.16.0 and TensorFlow 2.22.1. The `iqm` extra admits
-  `iqm-client` 36 and 37, the `docs` extra `pymdown-extensions` 12 to 14, and the `jax` extra `flatbuffers` 26. A
-  requirement of another package holds back `cryptography`, `h5py`, `graphql-core` and some indirect dependencies.
+  0.18.4, `qiskit-ibm-runtime` 0.50.1, JAX 0.12.2, PyTorch 2.16.0 and TensorFlow 2.22.1. The `docs` extra admits
+  `pymdown-extensions` 12 to 14, and the `jax` extra `flatbuffers` 26. A requirement of another package holds back
+  `cryptography`, `h5py`, `graphql-core` and some indirect dependencies. `iqm-client` stays at 35.0.3: release 36
+  removed the run request that job submission, job recovery and the offline compiler of this package use.
   The compiler trace examples of the Studio name Qiskit 2.6.3 and were written again by the code that produces them;
   the recorded passes are unchanged.
 - Fixed: the `ibm` and `providers` extras admit `qiskit-ibm-runtime` below 0.51. From 0.52 on, `SamplerV2` prepares

@@ -18,7 +18,7 @@ SCPN Quantum Control — Differentiable external-validation environment lock
 
 | Lockfile | Role | SHA-256 | Pinned packages |
 |---|---|---|---|
-| `pyproject.toml` | Package metadata and bounded dependency ranges | `68be5b792dc5fdc20c186c0d37326d50576c9f2fbd767a26ce9baaba294e0aed` | 0 |
+| `pyproject.toml` | Package metadata and bounded dependency ranges | `cb3b42b0d43a95b45d0197a700d57e9df00c9a73996cea3c9848e93fa2e3a58b` | 0 |
 | `requirements.txt` | Runtime dependency lock input | `9e5430a8f83db5b207cdedd7c81bfe62d433d1138d0bdd81012340f8ac6e2a9e` | 11 |
 | `requirements-dev.txt` | Developer verification dependency lock input | `87e6dbb0bbc2df80b194c23f7008e7db22e62cdadaefd9fcdc82bcc101a4a712` | 35 |
 | `requirements-ci-cross-platform-smoke.txt` | Cross-platform smoke CI lockfile | `c70a9a697c2865f0cf188b923b8c382a3b41427d2ee1aa2f989028358bb6b7a6` | 17 |
