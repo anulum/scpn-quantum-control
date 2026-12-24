@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
-from typing import TypedDict, Unpack
+from typing import Any, TypedDict, Unpack, cast
 
 import numpy as np
 import pytest
@@ -211,7 +211,7 @@ def test_support_row_contract_rejects_invalid_status_and_blank_fields() -> None:
     """Reject unsupported status values and blank support-row fields."""
     with pytest.raises(ValueError, match="status"):
         # Deliberately violate the status Literal; the runtime guard must reject it.
-        ChimeraSupportRow("cap", "invalid", "evidence", "non-claim")  # type: ignore[arg-type]
+        ChimeraSupportRow("cap", cast(Any, "invalid"), "evidence", "non-claim")
     with pytest.raises(ValueError, match="capability"):
         ChimeraSupportRow(" ", "supported", "evidence", "non-claim")
     with pytest.raises(ValueError, match="evidence"):
@@ -231,10 +231,10 @@ def test_regime_evidence_contract_rejects_invalid_custody() -> None:
         _regime_evidence(trajectory_samples=True)
     with pytest.raises(ValueError, match="trajectory_samples"):
         # Deliberate fractional sample count violates the integer parameter.
-        _regime_evidence(trajectory_samples=1.5)  # type: ignore[arg-type]
+        _regime_evidence(trajectory_samples=cast(Any, 1.5))
     with pytest.raises(ValueError, match="population_mean"):
         # Deliberate one-element tuple violates the two-population contract.
-        _regime_evidence(population_mean=(1.0,))  # type: ignore[arg-type]
+        _regime_evidence(population_mean=cast(Any, (1.0,)))
     with pytest.raises(ValueError, match="population_min"):
         _regime_evidence(population_min=(1.0, np.nan))
     with pytest.raises(ValueError, match=r"population_mean values must lie in \[0, 1\]"):
