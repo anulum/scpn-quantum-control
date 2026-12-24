@@ -91,7 +91,7 @@ def test_parallel_profile_and_authoritative_coverage_contracts() -> None:
         item for item in steps if item.get("name") == "Admit complete test coverage (3.15 only)"
     )
     assert "--shards 4 --coverage-output .coverage" in union["run"]
-    assert union["run"].count("coverage combine --append --keep") == 13
+    assert union["run"].count("coverage combine --append --keep") == 14
     assert "tools/audit_coverage_policy.py" in union["run"]
     authoritative = next(
         item for item in steps if item.get("name") == "Upload coverage policy evidence (3.15 only)"
@@ -169,6 +169,15 @@ _OPTIONAL_EXTRA_UNION_RUNS = (
         "*/analysis/persistent_homology.py,*/analysis/quantum_persistent_homology.py",
         id="ripser",
     ),
+    pytest.param(
+        "enzyme-execution-coverage",
+        "Build the pinned Enzyme plugin against LLVM 18",
+        "real-Enzyme execution",
+        "scpn-qc-enzyme-execution.coverage",
+        ("tests/test_enzyme_toolchain_execution_evidence.py",),
+        "--include=*/compiler/mlir_enzyme_execution_runner.py",
+        id="enzyme",
+    ),
 )
 
 
@@ -201,7 +210,7 @@ def test_optional_extra_coverage_runs_join_the_authoritative_union(
     tests: tuple[str, ...],
     include: str,
 ) -> None:
-    """A lane that installs a pinned optional extra gates at 100% and reaches the 3.15 union."""
+    """A lane that installs a pinned optional tool gates at 100% and reaches the 3.15 union."""
     owner = yaml.safe_load(inventory.workflow_path_for_job(job_name).read_text())
     steps = owner["jobs"][job_name]["steps"]
     data_file = "${{ runner.temp }}/" + data_name
@@ -294,7 +303,7 @@ def test_live_inventory_is_complete_unique_and_bounded() -> None:
     jobs = [job for category in policy["categories"] for job in category["jobs"]]
 
     assert len(policy["categories"]) == 21
-    assert len(jobs) == len(set(jobs)) == len(policy["job_order"]) == 225
+    assert len(jobs) == len(set(jobs)) == len(policy["job_order"]) == 226
     assert set(jobs) == set(policy["job_order"])
     assert modularity.audit_ci_workflow_modularity(policy) == []
     assert modularity.main([]) == 0

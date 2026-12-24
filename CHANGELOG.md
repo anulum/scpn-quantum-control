@@ -4,6 +4,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Added: the hosted checks build the Enzyme plugin from its pinned source and differentiate real C kernels with it.
+  Before, the tests that need the plugin skipped there.
 - Security: the local credential scan (`tools/check_secrets.py`) finds a vault credential however the vault writes it:
   in backticks, quotes, brackets, bold, a table or as `name:value`. Before, it kept that punctuation in the search
   term and missed the leaked value. It also reads its default vault below the home folder, files with non-ASCII names,

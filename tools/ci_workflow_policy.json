@@ -400,6 +400,7 @@
         "program-ad-replay",
         "python-sharding-quality",
         "topology-extra-coverage",
+        "enzyme-execution-coverage",
         "cross-validation-extra",
         "oscillatools-jax-torch-tiers"
       ]
@@ -636,6 +637,7 @@
     "program-ad-replay",
     "python-sharding-quality",
     "topology-extra-coverage",
+    "enzyme-execution-coverage",
     "cross-validation-extra",
     "oscillatools-jax-torch-tiers",
     "test",

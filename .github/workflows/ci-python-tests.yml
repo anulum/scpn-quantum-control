@@ -301,6 +301,59 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  enzyme-execution-coverage:
+    # Enzyme publishes no binaries, and no image carries its LLVM plugin. This job builds the plugin from its pinned
+    # source against LLVM 18 and differentiates real kernels with it. Elsewhere these tests skip.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PYTHONPATH: ${{ github.workspace }}/src:${{ github.workspace }}/oscillatools/src:${{ github.workspace }}
+      SCPN_ENZYME_PLUGIN: ${{ github.workspace }}/enzyme-build/Enzyme/LLVMEnzyme-18.so
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: EnzymeAD/Enzyme
+          ref: 8019205947898f85c44338094e8c80dec7c3392c  # v0.0.320
+          path: enzyme-source
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.15"
+          cache: pip
+      - name: Install the 3.15 lock
+        run: python -m pip install --require-hashes -r requirements-ci-py315-linux.txt
+      - name: Build the pinned Enzyme plugin against LLVM 18
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --yes --no-install-recommends clang-18 llvm-18-dev libzstd-dev ninja-build
+          cmake -S enzyme-source/enzyme -B enzyme-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DLLVM_DIR=/usr/lib/llvm-18/lib/cmake/llvm -DENZYME_CLANG=OFF -DLLVM_EXTERNAL_LIT=/bin/true
+          cmake --build enzyme-build --target LLVMEnzyme-18
+          test -f "$SCPN_ENZYME_PLUGIN"
+          echo /usr/lib/llvm-18/bin >> "$GITHUB_PATH"
+      - name: Run real-Enzyme execution coverage
+        run: >-
+          python -m coverage run --rcfile=/dev/null --branch
+          --data-file=${{ runner.temp }}/scpn-qc-enzyme-execution.coverage
+          --include=*/compiler/mlir_enzyme_execution_runner.py
+          -m pytest -q
+          tests/test_enzyme_toolchain_execution_evidence.py
+      - name: Enforce real-Enzyme execution exact coverage
+        run: >-
+          python -m coverage report --rcfile=/dev/null
+          --data-file=${{ runner.temp }}/scpn-qc-enzyme-execution.coverage
+          --precision=2 --show-missing --fail-under=100
+          --include=*/compiler/mlir_enzyme_execution_runner.py
+      - name: Export exact-commit real-Enzyme execution coverage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: enzyme-execution-coverage-${{ github.sha }}
+          path: ${{ runner.temp }}/scpn-qc-enzyme-execution.coverage
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
   cross-validation-extra:
     # The [xvalidate] extra pins dynamiqs, which no other CI lock installs, so
     # the dynamiqs cases of the solver cross-validation skipped in every hosted
