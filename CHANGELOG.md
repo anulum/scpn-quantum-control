@@ -4,6 +4,10 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Security: the lock of the Studio portal takes `undici` 7.30.5, `markdown-it` 14.4.0, `minimatch` 11.0.22 and
+  `@isaacs/nonrecursive-glob-match` 1.1.10. The advisories name, among others, a bypass of certificate validation
+  (GHSA-fgj4-8x8v-fqhm) and texts that take seconds to parse (GHSA-fr4w-pm8g-6jv6). All four are build and
+  documentation tools; the published portal does not contain them.
 - Security: the three base locks take `httpx2` and `httpcore2` 2.18.2. In 2.18.1 a server could exhaust the memory and
   processor time of a client that streams its response (GHSA-h5wf-h55x-73m2, GHSA-wwwj-544w-g5v6). The two packages come
   with `mcp` into the development environment; the installed package does not need them.

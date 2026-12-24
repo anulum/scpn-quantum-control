@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import yaml
+from packaging.specifiers import SpecifierSet
 
 
 def _workflow(path: str) -> str:
@@ -203,12 +204,26 @@ def test_every_web_lock_is_audited_whole_and_blocks() -> None:
     assert "auditConfig" not in Path("studio-web/pnpm-workspace.yaml").read_text(encoding="utf-8")
 
 
+def test_the_web_lock_holds_no_release_that_an_override_replaces() -> None:
+    """Each override names a package of the lock, and no locked release lies in its range."""
+    workspace = yaml.safe_load(Path("studio-web/pnpm-workspace.yaml").read_text(encoding="utf-8"))
+    lock = yaml.safe_load(Path("studio-web/pnpm-lock.yaml").read_text(encoding="utf-8"))
+    assert lock["overrides"] == workspace["overrides"]
+    locked = [entry.rpartition("@") for entry in lock["packages"]]
+    for selector in workspace["overrides"]:
+        name, _, replaced = selector.rpartition("@")
+        releases = [release for package, _, release in locked if package == name]
+        assert releases, name
+        affected = SpecifierSet(replaced.replace(" ", ","))
+        assert not [release for release in releases if release in affected], name
+
+
 def test_the_typedoc_patch_goes_with_the_minimatch_override() -> None:
     """The patch applies to the locked TypeDoc release only while the override needs it."""
     workspace = yaml.safe_load(Path("studio-web/pnpm-workspace.yaml").read_text(encoding="utf-8"))
     package = json.loads(Path("studio-web/package.json").read_text(encoding="utf-8"))
     release = f"typedoc@{package['devDependencies']['typedoc']}"
-    assert workspace["overrides"] == {"minimatch@<11.0.8": "^11.0.8"}
+    assert workspace["overrides"]["minimatch@<11.0.14"] == "^11.0.14"
     assert workspace["patchedDependencies"] == {release: f"patches/{release}.patch"}
     patches = Path("studio-web/patches")
     assert [path.name for path in patches.iterdir()] == [f"{release}.patch"]

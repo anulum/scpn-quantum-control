@@ -6,9 +6,13 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control Studio — pnpm workspace configuration
 overrides:
-  # GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4, reached only through the typedoc
-  # docs generator, which still asks for minimatch 10; patched in minimatch 11.0.8.
-  'minimatch@<11.0.8': '^11.0.8'
+  # GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 and GHSA-x3pc-7mcg-p4r2, reached only
+  # through the typedoc docs generator, which still asks for minimatch 10; patched in
+  # minimatch 11.0.14.
+  'minimatch@<11.0.14': '^11.0.14'
+  # The type plugin of module federation, a build tool, pins undici 7.30.1 exactly, also
+  # in its newest release 2.9.7. GHSA-fgj4-8x8v-fqhm and others are patched in 7.30.4.
+  'undici@>=7.0.0 <7.30.4': '^7.30.4'
 patchedDependencies:
   # minimatch 11 has no matchOne. TypeDoc 0.28.20, the newest release, calls it once;
   # the patch calls the public partial match instead. Remove both entries with the first
