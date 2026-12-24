@@ -4,6 +4,9 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Security: the three base locks take `httpx2` and `httpcore2` 2.18.2. In 2.18.1 a server could exhaust the memory and
+  processor time of a client that streams its response (GHSA-h5wf-h55x-73m2, GHSA-wwwj-544w-g5v6). The two packages come
+  with `mcp` into the development environment; the installed package does not need them.
 - Fixed: `--check` of the chimera, DLA/topology, topology-kernel and quantum-reservoir evidence programs accepts files
   that were built on another processor. Before, it compared bytes, and the last digits of the numbers depend on the
   processor. Numbers now agree within `1e-10 + 1e-8 |reference|`, measured rounding errors stay below their bound, and
