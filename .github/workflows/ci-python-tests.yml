@@ -114,17 +114,23 @@ jobs:
         run: >-
           cargo build --release --locked --target wasm32-unknown-unknown
           --manifest-path scpn_quantum_engine/studio_wasm_kernel/Cargo.toml
-      # Ubuntu lets only programs with an AppArmor profile create user namespaces.
+      # Ubuntu lets only programs with an AppArmor profile create user namespaces. Newer releases bring a profile for
+      # bubblewrap; there a second one for the same program is wrong, so a profile is loaded only when the sandbox fails.
       - name: Install the namespace sandbox of the forecast replay tests
         if: matrix.python-version == '3.12'
         run: |
           sudo apt-get update -qq
           sudo apt-get install --yes --no-install-recommends bubblewrap
-          printf '%s\n' 'abi <abi/4.0>,' 'include <tunables/global>' \
-            'profile replay-bwrap /usr/bin/bwrap flags=(unconfined) {' '  userns,' '}' \
-            > "$RUNNER_TEMP/bwrap.apparmor"
-          sudo apparmor_parser --replace "$RUNNER_TEMP/bwrap.apparmor"
-          bwrap --unshare-all --ro-bind / / true
+          if ! bwrap --unshare-all --ro-bind / / true; then
+            profile=/etc/apparmor.d/bwrap-userns-restrict
+            if [ ! -f "$profile" ]; then
+              profile="$RUNNER_TEMP/bwrap.apparmor"
+              printf '%s\n' 'abi <abi/4.0>,' 'include <tunables/global>' \
+                'profile replay-bwrap /usr/bin/bwrap flags=(unconfined) {' '  userns,' '}' > "$profile"
+            fi
+            sudo apparmor_parser --replace "$profile"
+            bwrap --unshare-all --ro-bind / / true
+          fi
       - name: Run the complete admitted profile partition
         env:
           TEST_PYTHON: ${{ matrix.python-version }}
