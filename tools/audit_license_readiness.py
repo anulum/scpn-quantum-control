@@ -364,5 +364,5 @@ def main(argv: list[str] | None = None) -> int:
     return 0 if payload["ready"] else 1
 
 
-if __name__ == "__main__":  # pragma: no cover - CLI entry point
+if __name__ == "__main__":
     raise SystemExit(main())

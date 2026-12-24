@@ -21,6 +21,10 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+from bench_s2_scaling_lite import build_rows as build_s2_rows
+
 from scpn_quantum_control._generated_year import generated_text
 from scpn_quantum_control.benchmarks.advantage_protocol import (
     default_s2_scaling_protocol,
@@ -28,10 +32,6 @@ from scpn_quantum_control.benchmarks.advantage_protocol import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts"))
-
-from bench_s2_scaling_lite import build_rows as build_s2_rows  # noqa: E402
-
 TODAY = date(2026, 5, 7).isoformat()
 OUT_DIR = REPO_ROOT / "data" / "s2_advantage_scaling"
 DOCS_DIR = REPO_ROOT / "docs"

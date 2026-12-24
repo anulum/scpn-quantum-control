@@ -36,18 +36,15 @@ from typing import Any
 
 from qiskit import QuantumCircuit, transpile
 
-from scpn_quantum_control._generated_year import generated_text
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "src"))
-sys.path.insert(0, str(REPO_ROOT / "scripts"))
-
-from phase1_mini_bench_ibm_kingston import (  # noqa: E402
+from phase1_mini_bench_ibm_kingston import (
     T_STEP,
     build_xy_trotter_circuit,
     parse_vault,
 )
-from phase3_state_layout_dla_ibm import (  # noqa: E402
+from phase3_state_layout_dla_ibm import (
     _backend_status,
     _coupling_edges,
     _readout_errors,
@@ -55,8 +52,10 @@ from phase3_state_layout_dla_ibm import (  # noqa: E402
     _validate_backend,
 )
 
-from scpn_quantum_control.hardware.runner import HardwareRunner  # noqa: E402
+from scpn_quantum_control._generated_year import generated_text
+from scpn_quantum_control.hardware.runner import HardwareRunner
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
 TODAY = date(2026, 5, 7).isoformat()
 DEFAULT_BACKEND = "ibm_marrakesh"
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "data" / "phase3_layer_layout"

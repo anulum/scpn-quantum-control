@@ -36,22 +36,21 @@ from qiskit.circuit.library import efficient_su2, n_local
 from qiskit.quantum_info import Statevector
 from scipy.optimize import minimize
 
-from scpn_quantum_control._generated_year import generated_text
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "src"))
-sys.path.insert(0, str(REPO_ROOT / "scripts"))
-
-from phase1_mini_bench_ibm_kingston import (  # noqa: E402
+from phase1_mini_bench_ibm_kingston import (
     T_STEP,
     build_xy_trotter_circuit,
     prep_bitstring,
 )
 
-from scpn_quantum_control.phase.structured_ansatz import (  # noqa: E402
+from scpn_quantum_control._generated_year import generated_text
+from scpn_quantum_control.phase.structured_ansatz import (
     build_structured_ansatz,
 )
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
 TODAY = date(2026, 5, 7).isoformat()
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "data" / "phase3_vqs_alternative"
 DEFAULT_DOCS_DIR = REPO_ROOT / "docs"

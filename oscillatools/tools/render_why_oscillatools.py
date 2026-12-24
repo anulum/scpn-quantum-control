@@ -34,12 +34,9 @@ from typing import Any, cast
 
 import oscillatools as kuramoto
 
-if __package__:
-    from ._header_year import generated_text
-elif __name__ == "__main__":
-    from _header_year import generated_text
-else:
-    from tools._header_year import generated_text
+sys.path.append(str(Path(__file__).resolve().parent))
+
+from _header_year import generated_text
 
 TIER_ORDER = ("rust", "julia", "python")
 

@@ -34,14 +34,14 @@ import numpy as np
 from qiskit import QuantumCircuit
 from qiskit.quantum_info import Statevector
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from phase1_mini_bench_ibm_kingston import T_STEP, build_xy_trotter_circuit  # noqa: E402
+from phase1_mini_bench_ibm_kingston import T_STEP, build_xy_trotter_circuit
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
 TODAY = date(2026, 5, 7).isoformat()
 N_QUBITS = 4
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "data" / "phase3_entanglement_tomography"

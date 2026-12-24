@@ -31,7 +31,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Literal, cast, get_args
 
 import numpy as np
-from jinja2 import Environment, FileSystemLoader, StrictUndefined
+from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 from numpy.typing import NDArray
 
 from scpn_quantum_control._generated_year import generated_text
@@ -188,7 +188,7 @@ def quantise_q_format(values: list[float], frac_bits: int, total_bits: int) -> l
 
         if hasattr(engine, "quantise_q_format"):
             return list(engine.quantise_q_format(values, frac_bits, total_bits))
-    except ImportError:  # pragma: no cover - engine optional
+    except ImportError:
         pass
     return _python_quantise(values, frac_bits, total_bits)
 
@@ -229,8 +229,8 @@ def _environment() -> Environment:
     return Environment(
         loader=FileSystemLoader(str(_TEMPLATE_DIR)),
         undefined=StrictUndefined,
-        # Trusted repository templates render C/C++ and XDC source, not HTML.
-        autoescape=False,  # nosec B701
+        # HTML and XML templates only; the templates of this package render C++ source.
+        autoescape=select_autoescape(),
         keep_trailing_newline=True,
         trim_blocks=False,
         lstrip_blocks=False,

@@ -5,19 +5,41 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # oscillatools — shared source ownership for documentation tools
-"""Resolve the Workbench source helper only when running a documentation tool."""
+"""Give the documentation tools the ownership years of the parent checkout."""
 
-import sys
+import runpy
 from pathlib import Path
 
-_SOURCE = Path(__file__).resolve().parents[2] / "src"
-if not (_SOURCE / "scpn_quantum_control" / "_generated_year.py").is_file():
-    raise RuntimeError(
-        "Rendering oscillatools documentation requires the parent SCPN-QUANTUM-CONTROL "
-        "checkout with src/scpn_quantum_control/_generated_year.py"
-    )
-sys.path.insert(0, str(_SOURCE))
-try:
-    from scpn_quantum_control._generated_year import generated_text as generated_text
-finally:
-    sys.path.pop(0)
+_HELPER = Path(__file__).resolve().parents[2] / "src/scpn_quantum_control/_generated_year.py"
+
+
+def generated_text(path: Path, rendered: str) -> str:
+    """Return ``rendered`` with the ownership years that the document at ``path`` gets.
+
+    The helper runs from its file, so the tools need no installed parent package.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        Destination of the document; an unchanged document there keeps its years.
+    rendered : str
+        The new text of the document.
+
+    Returns
+    -------
+    str
+        The text to write to ``path`` or to compare with it.
+
+    Raises
+    ------
+    RuntimeError
+        If the parent checkout with the helper is missing.
+
+    """
+    if not _HELPER.is_file():
+        raise RuntimeError(
+            "Rendering oscillatools documentation requires the parent SCPN-QUANTUM-CONTROL "
+            f"checkout; {_HELPER} is missing"
+        )
+    text: str = runpy.run_path(str(_HELPER))["generated_text"](path, rendered)
+    return text

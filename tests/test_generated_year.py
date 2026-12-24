@@ -12,7 +12,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from _script_process import run_module
+from _reduced_environment import python_without
+from _script_process import REPOSITORY, run_module, run_script
 
 from scpn_quantum_control._generated_year import generated_text
 
@@ -117,3 +118,33 @@ def test_unknown_ownership_spelling_is_refused(tmp_path: Path, text: str) -> Non
     """An unfamiliar ownership format must never pass as an unowned document."""
     with pytest.raises(ValueError, match="paired"):
         generated_text(tmp_path / "new.md", text, now=_AFTER)
+
+
+@pytest.fixture(scope="module")
+def python_without_the_package(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Provide an interpreter whose environment does not hold this package."""
+    return python_without(tmp_path_factory.mktemp("bare") / "environment", "scpn-quantum-control")
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "generate_entanglement_tomography_readiness",
+        "generate_layer_selective_comparator_matrix",
+        "generate_multicircuit_qec_readiness",
+        "generate_native_decomposition_readiness",
+        "generate_vqs_alternative_readiness",
+    ],
+)
+def test_a_checkout_runs_its_programs_without_an_installed_package(
+    python_without_the_package: Path, program: str
+) -> None:
+    """The programs find the year helper in their own checkout, like their other imports."""
+    result = run_script(
+        Path("scripts") / f"{program}.py",
+        "--help",
+        env={**os.environ, "PYTHONPATH": str(REPOSITORY / "oscillatools" / "src")},
+        python=python_without_the_package,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "--docs-dir" in result.stdout

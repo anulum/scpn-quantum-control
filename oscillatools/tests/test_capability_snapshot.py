@@ -17,6 +17,9 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -93,3 +96,37 @@ def test_main_writes_page(tmp_path: Path) -> None:
     code = snapshot_tool.main(["--output", str(out)])
     assert code == 0
     assert "# Capability Snapshot" in out.read_text(encoding="utf-8")
+
+
+def _run_program(program: Path, output: Path) -> subprocess.CompletedProcess[str]:
+    """Run the tool as its user does, in a process of its own."""
+    return subprocess.run(
+        [sys.executable, str(program), "--output", str(output)],
+        env={**os.environ, "PYTHONPATH": str(Path(kuramoto.__file__).resolve().parents[1])},
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+
+
+def test_the_program_writes_the_checked_in_page(tmp_path: Path) -> None:
+    """Started as a program, the tool finds the shared year helper of the parent checkout."""
+    out = tmp_path / "capabilities.md"
+    shutil.copyfile(_PAGE, out)
+    completed = _run_program(_REPO_ROOT / "tools" / "capability_snapshot.py", out)
+    assert completed.returncode == 0, completed.stderr
+    assert out.read_bytes() == _PAGE.read_bytes()
+
+
+def test_a_copy_without_the_parent_checkout_is_refused(tmp_path: Path) -> None:
+    """A copy of the tools alone names the missing file and writes no page."""
+    tools = tmp_path / "oscillatools" / "tools"
+    tools.mkdir(parents=True)
+    for name in ("_header_year.py", "capability_snapshot.py"):
+        shutil.copyfile(_REPO_ROOT / "tools" / name, tools / name)
+    out = tmp_path / "capabilities.md"
+    completed = _run_program(tools / "capability_snapshot.py", out)
+    assert completed.returncode == 1
+    assert "src/scpn_quantum_control/_generated_year.py" in completed.stderr
+    assert not out.exists()

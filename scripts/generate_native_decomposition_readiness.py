@@ -35,16 +35,15 @@ from qiskit.circuit.library import PauliEvolutionGate
 from qiskit.quantum_info import Operator, SparsePauliOp, Statevector
 from qiskit.synthesis import LieTrotter
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+from phase1_mini_bench_ibm_kingston import T_STEP, prep_bitstring
+
 from scpn_quantum_control._generated_year import generated_text
+from scpn_quantum_control.phase.xy_compiler import xy_gate
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "src"))
-sys.path.insert(0, str(REPO_ROOT / "scripts"))
-
-from phase1_mini_bench_ibm_kingston import T_STEP, prep_bitstring  # noqa: E402
-
-from scpn_quantum_control.phase.xy_compiler import xy_gate  # noqa: E402
-
 TODAY = date(2026, 5, 7).isoformat()
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "data" / "phase3_native_decomposition"
 DEFAULT_DOCS_DIR = REPO_ROOT / "docs"
