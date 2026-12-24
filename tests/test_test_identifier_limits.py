@@ -36,7 +36,7 @@ def _run_probe(characters: int) -> subprocess.CompletedProcess[str]:
     )
 
 
-@pytest.mark.parametrize("payload", [_PROBE_VALUE])
+@pytest.mark.parametrize("payload", [pytest.param(_PROBE_VALUE, id=_PROBE_VALUE)])
 def test_probe_case(payload: str) -> None:
     """Carry a parameter whose length the nested sessions choose."""
     assert set(payload) == {"x"}
@@ -64,7 +64,7 @@ def test_shared_configuration_admits_a_short_identifier() -> None:
 
 
 def test_shared_configuration_refuses_an_overlong_identifier() -> None:
-    """A nested session runs no test, names the overlong case and prints no long line."""
+    """A nested session runs no test and names the overlong case by its first characters."""
     limit = limits.MAX_TEST_IDENTIFIER_CHARACTERS
     refused = _run_probe(limit + 1)
     report = refused.stdout + refused.stderr
@@ -74,7 +74,7 @@ def test_shared_configuration_refuses_an_overlong_identifier() -> None:
     assert "pytest.param(..., id=...)" in report
     assert f"{PROBE}[" in report
     assert "no tests ran" in report
-    assert max(len(line) for line in report.splitlines()) < 400
+    assert "x" * 200 not in report
 
 
 def test_the_running_session_has_no_overlong_identifier(request: pytest.FixtureRequest) -> None:

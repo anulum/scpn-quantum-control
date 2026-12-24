@@ -8,12 +8,13 @@
 """Refuse a test session that contains an overlong test identifier.
 
 pytest builds the identifier of a parametrised case from the value itself when
-the value is a string, a byte string or a number. A megabyte of source text
-passed as a parameter therefore becomes a megabyte-long identifier, and a
-verbose run prints it on one line. The hosted runner needed 17 to 22 minutes
-to pass one such line on (measured 2026-10-05, two cases): the general test
-jobs spent more than half an hour on two lines, and the container workflow
-ran into its time limit.
+the value is a string, a byte string or a number. Since release 9.2 it does so
+only up to 100 characters; an older release, or an identifier that a test
+states itself, has no limit. A megabyte of source text then becomes a
+megabyte-long identifier, and a verbose run prints it on one line. The hosted
+runner needed 17 to 22 minutes to pass one such line on (measured 2026-10-05,
+two cases): the general test jobs spent more than half an hour on two lines,
+and the container workflow ran into its time limit.
 
 The shared test configuration therefore stops collection when any identifier
 is longer than ``MAX_TEST_IDENTIFIER_CHARACTERS`` and names the cases. A case
