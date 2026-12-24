@@ -47,7 +47,7 @@ of the repository; see `LICENSE` and `LICENSES/`.
 
 Regardless of whether you appear in the adopters table, please
 cite via `CITATION.cff` (rendered at
-[citeas.org](https://api.citeas.org/product/https://github.com/anulum/scpn-quantum-control))
+[citeas.org](https://citeas.org/cite/https://github.com/anulum/scpn-quantum-control))
 or directly:
 
 ```bibtex
