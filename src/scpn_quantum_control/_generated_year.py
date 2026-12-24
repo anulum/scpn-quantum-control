@@ -40,6 +40,30 @@ def generated_text(path: Path, rendered: str, *, now: datetime | None = None) ->
     Match the first ownership pair only. Body dates, including quoted source
     headers, must be compared literally. Unowned text is passed through for
     callers that also write plain reports.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        Destination of the document. It is read and never written.
+    rendered : str
+        The new text of the document, with any end year in its ownership pair.
+    now : datetime.datetime, optional
+        Aware instant that decides the current year. The default is
+        ``SOURCE_DATE_EPOCH`` when it is set, otherwise the system clock.
+
+    Returns
+    -------
+    str
+        The text at ``path`` when only the years differ from it, the new text
+        with the current year in both lines otherwise.
+
+    Raises
+    ------
+    ValueError
+        If the instant is naive, lies before 2026 or comes from an invalid
+        ``SOURCE_DATE_EPOCH``, if the text names an owner without the known
+        pair of lines, or if ``path`` is a link or not a regular file.
+
     """
     instant = _utc_now() if now is None else now
     if instant.utcoffset() is None:

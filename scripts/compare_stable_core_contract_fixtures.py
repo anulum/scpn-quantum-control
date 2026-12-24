@@ -52,7 +52,25 @@ def write_stable_core_contract_fixtures(
     markdown_path: Path,
     baseline: Path | None = None,
 ) -> dict[str, str]:
-    """Write deterministic stable-core contract fixture artifacts."""
+    """Write deterministic stable-core contract fixture artefacts.
+
+    Parameters
+    ----------
+    json_path : pathlib.Path
+        Destination of the JSON artefact.
+    markdown_path : pathlib.Path
+        Destination of the Markdown artefact.
+    baseline : pathlib.Path, optional
+        Committed Markdown artefact whose ownership years an unchanged text
+        keeps. The default is ``markdown_path``.
+
+    Returns
+    -------
+    dict of str to str
+        SHA-256 digests of both texts under ``json_sha256`` and
+        ``markdown_sha256``.
+
+    """
     payload = stable_core_contract_fixtures_payload()
     json_text = stable_core_contract_fixtures_json(payload)
     markdown_text = stable_core_contract_fixtures_markdown(payload)

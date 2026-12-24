@@ -218,7 +218,27 @@ def _utc_year(now: datetime | None) -> int:
 def check_spdx_headers(
     project_root: Path, *, now: datetime | None = None
 ) -> LicenseReadinessCheck:
-    """Check tracked code and configuration files for the canonical header."""
+    """Check tracked code and configuration files for the canonical header.
+
+    Parameters
+    ----------
+    project_root : pathlib.Path
+        Root of the checkout to scan.
+    now : datetime.datetime, optional
+        Aware instant whose UTC year is the newest accepted end year. The
+        default is the system clock.
+
+    Returns
+    -------
+    LicenseReadinessCheck
+        The scanned files and one blocker for each header line that differs.
+
+    Raises
+    ------
+    ValueError
+        If ``now`` has no time zone.
+
+    """
     blockers: list[str] = []
     current = _utc_year(now)
     scanned: list[str] = []
