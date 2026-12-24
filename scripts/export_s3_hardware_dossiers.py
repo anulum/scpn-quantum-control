@@ -106,7 +106,8 @@ def _best_ansatz_row(ansatz_summary: dict[str, Any]) -> dict[str, Any]:
         if row.get("status") != "ok":
             raise ValueError(f"{field}.status must be ok before observable ranking")
         _require_number(row.get("energy_absolute_error"), f"{field}.energy_absolute_error")
-    return min(rows, key=lambda row: row["energy_absolute_error"])
+    best: dict[str, Any] = min(rows, key=lambda row: row["energy_absolute_error"])
+    return best
 
 
 def _schedule_values(row: dict[str, Any], field: str) -> dict[str, int | float]:

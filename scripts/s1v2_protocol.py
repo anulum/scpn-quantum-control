@@ -47,6 +47,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
+from numpy.typing import NDArray
 from qiskit import ClassicalRegister, QuantumCircuit, QuantumRegister
 from qiskit.circuit.library import PauliEvolutionGate
 from qiskit.quantum_info import SparsePauliOp
@@ -409,7 +410,7 @@ def readout_marginal(counts: Mapping[str, int], width: int) -> dict[str, int]:
     return out
 
 
-def bit_probabilities(counts: Mapping[str, int], width: int) -> np.ndarray:
+def bit_probabilities(counts: Mapping[str, int], width: int) -> NDArray[np.float64]:
     """Return ``P(bit_i = 1)`` for every bit of fixed-width counts (bit 0 rightmost)."""
     total = sum(counts.values())
     if total <= 0:
@@ -423,7 +424,7 @@ def bit_probabilities(counts: Mapping[str, int], width: int) -> np.ndarray:
     return ones / total
 
 
-def expectations(counts: Mapping[str, int], width: int) -> np.ndarray:
+def expectations(counts: Mapping[str, int], width: int) -> NDArray[np.float64]:
     """Return ``<Z_i> = 1 - 2 P(bit_i = 1)`` from fixed-width counts."""
     return 1.0 - 2.0 * bit_probabilities(counts, width)
 
@@ -435,7 +436,7 @@ def order_parameter(ex: np.ndarray, ey: np.ndarray) -> float:
 
 def readout_scale(
     cal_zero: Mapping[str, int], cal_one: Mapping[str, int], width: int
-) -> np.ndarray:
+) -> NDArray[np.float64]:
     """Return the per-qubit symmetric-readout contraction ``1 - p(1|0) - p(0|1)``.
 
     Raises

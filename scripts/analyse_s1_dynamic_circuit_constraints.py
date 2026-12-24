@@ -232,8 +232,8 @@ def _backend_layout_properties(
 ) -> dict[str, Any]:
     if physical_layout is None:
         return {"available": False, "reason": "no physical layout recorded"}
-    qubits = [*physical_layout.get("system_qubits", ()), physical_layout.get("monitor_qubit")]
-    qubits = [int(qubit) for qubit in qubits if qubit is not None]
+    recorded = [*physical_layout.get("system_qubits", ()), physical_layout.get("monitor_qubit")]
+    qubits = [int(qubit) for qubit in recorded if qubit is not None]
     props = backend.properties()
 
     readout_errors: dict[str, float | None] = {}
@@ -295,13 +295,34 @@ def _backend_timing_summary(backend: Any) -> dict[str, Any]:
     }
 
 
-def _summarise_backend(
+def summarise_backend(
     *,
     backend_name: str,
     lanes: Sequence[str],
     data_dir: Path,
     backend: Any | None,
 ) -> dict[str, Any]:
+    """Summarise the recorded runs of one backend and, when it is loaded, the backend itself.
+
+    Parameters
+    ----------
+    backend_name : str
+        Provider name of the backend, as it stands in the names of the recorded files.
+    lanes : sequence of str
+        Readout lanes to read, for example ``s1b``. A lane without a record is left out.
+    data_dir : pathlib.Path
+        Folder with the recorded files, inside the repository.
+    backend : object, optional
+        Loaded Qiskit backend that supplies timing and layout properties; ``None`` for a
+        summary of the recorded files alone.
+
+    Returns
+    -------
+    dict
+        Readout leakage of every lane and its mean, the latest repeat on the same layout and
+        what the provider reports for the qubits of that layout.
+
+    """
     readout = _readout_lane_summary(data_dir, backend_name, lanes)
     primary = _latest_primary_repeat(data_dir, backend_name)
     layout = readout.get("physical_layout") or (primary or {}).get("physical_layout")
@@ -336,7 +357,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 args.credentials_vault,
             )
         rows.append(
-            _summarise_backend(
+            summarise_backend(
                 backend_name=backend_name,
                 lanes=lanes,
                 data_dir=args.data_dir,
