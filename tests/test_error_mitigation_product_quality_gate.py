@@ -55,6 +55,7 @@ def test_ci_runs_and_aggregates_gate() -> None:
     end = workflow.index("\n\n  cloud-native-deployment-quality:", start)
     block = workflow[start:end]
     assert all(path in block for path in quality_gates.ERROR_MITIGATION_PRODUCT_QUALITY_RATCHET)
+    assert "--no-deps --require-hashes -r requirements-ci-studio-platform.txt" in block
     assert "*/mitigation/compound_mitigation.py" in block
     assert "*/mitigation/cpdr.py" in block
     assert "*/mitigation/mitiq_integration.py" in block
