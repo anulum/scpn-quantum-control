@@ -20,6 +20,7 @@ import ipaddress
 import json
 import os
 from collections.abc import Callable, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field
 from functools import partial
 from importlib import import_module
@@ -30,6 +31,10 @@ from urllib.parse import urlsplit
 
 if TYPE_CHECKING:
     from playwright.sync_api import Browser, Locator, Page, Route
+
+# Every journey gives an action 15 seconds. An assertion about the same page waits as long, not the five seconds of
+# the browser package, which a busy host exceeds while it still loads a view.
+_ASSERTION_LIMIT_MS = 15_000
 
 
 def loopback_url(value: str) -> str:
@@ -825,6 +830,21 @@ def _journey(
     return run_catalogue_journey if scenario == "capability_catalogue" else run_evidence_journey
 
 
+def _set_assertion_limit(milliseconds: int | None) -> None:
+    """Set how long every later assertion waits for the page.
+
+    Parameters
+    ----------
+    milliseconds
+        Limit of one assertion, or None for the default of the browser package.
+
+    """
+    with suppress(ModuleNotFoundError):  # the journey itself reports the missing package
+        from playwright.sync_api import expect
+
+        expect.set_options(timeout=milliseconds)
+
+
 def _dispatch(args: argparse.Namespace, evidence: dict[str, object]) -> None:
     """Validate the preview and the options, then run the selected journey.
 
@@ -845,10 +865,14 @@ def _dispatch(args: argparse.Namespace, evidence: dict[str, object]) -> None:
     evidence["base_url"] = url
     if args.axe_source is not None and args.scenario != "workbench_accessibility":
         raise ValueError("--axe-source is valid only for workbench_accessibility")
-    if args.scenario in _SOURCE_REQUIRED:
-        _run_with_source(args, url, evidence)
-    else:
-        evidence.update(_journey(args, evidence)(url))
+    _set_assertion_limit(_ASSERTION_LIMIT_MS)
+    try:
+        if args.scenario in _SOURCE_REQUIRED:
+            _run_with_source(args, url, evidence)
+        else:
+            evidence.update(_journey(args, evidence)(url))
+    finally:
+        _set_assertion_limit(None)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

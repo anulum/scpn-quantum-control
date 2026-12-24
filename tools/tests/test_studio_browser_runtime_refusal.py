@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -22,7 +23,12 @@ from urllib.request import urlopen
 import pytest
 from playwright.sync_api import Error, Page
 
-from tools.studio_browser_journey import loopback_url, run_catalogue_journey, run_evidence_journey
+from tools.studio_browser_journey import (
+    loopback_url,
+    main,
+    run_catalogue_journey,
+    run_evidence_journey,
+)
 from tools.studio_workspace_browser_journey import run_panel_refusal_journey, run_workspace_journey
 
 _CONTENT_TYPES = {
@@ -55,11 +61,15 @@ class _Faults:
     corrupt_kernel: bool
     worker_termination_delay_ms: int | None
     runtime_start_pause_ms: int
+    first_view_delay_s: float
     imports: int = 0
     kernels: int = 0
+    views: int = 0
 
     def built(self, request_path: str) -> tuple[bytes, str] | None:
-        """Read a built artifact, truncating the third program-AD kernel when declared.
+        """Read a built artifact, with the declared truncation or delay.
+
+        The third program-AD kernel arrives truncated and the first Build view late.
 
         Parameters
         ----------
@@ -83,6 +93,10 @@ class _Faults:
             self.kernels += 1
             if self.corrupt_kernel and self.kernels == 3:
                 content = b"owned transport returned a truncated real kernel"
+        if name.startswith("BuildView-") and name.endswith(".js"):
+            self.views += 1
+            if self.views == 1:
+                time.sleep(self.first_view_delay_s)
         return content, content_type
 
     def page_faults(self, content: bytes) -> bytes:
@@ -216,6 +230,7 @@ def owned_fault_host(
     corrupt_kernel: bool = False,
     worker_termination_delay_ms: int | None = 0,
     runtime_start_pause_ms: int = 0,
+    first_view_delay_s: float = 0.0,
 ) -> Iterator[str]:
     """Own a HTTP fixture serving real built bytes and explicit transport failures.
 
@@ -239,6 +254,8 @@ def owned_fault_host(
     runtime_start_pause_ms
         Pause the start of the shared runtime in the browser, without any request,
         by this many milliseconds; zero preserves the original module.
+    first_view_delay_s
+        Deliver the first requested Build view, unchanged, this many seconds late.
 
     Yields
     ------
@@ -255,6 +272,7 @@ def owned_fault_host(
         corrupt_kernel,
         worker_termination_delay_ms,
         runtime_start_pause_ms,
+        first_view_delay_s,
     )
     with _serve(type("Handler", (_FaultHandler,), {"faults": faults})) as origin:
         yield origin
@@ -363,6 +381,31 @@ def test_catalogue_journey_waits_for_delayed_native_worker_closure(
     assert isinstance(observations, list)
     assert [row["missing_kernel"] for row in observations] == [False, True, False]
     assert all(row["workers"] == 0 for row in observations)
+
+
+def test_public_dispatch_waits_for_a_view_that_arrives_late(
+    preview_directory: Path, tmp_path: Path
+) -> None:
+    """Accept an undamaged view that the host delivers after the default assertion limit.
+
+    The browser package gives an assertion five seconds. The public dispatcher gives it as long
+    as an action, so a slow delivery does not count as a fault of the page.
+
+    Parameters
+    ----------
+    preview_directory
+        Genuine original Studio build and WASM kernels.
+    tmp_path
+        Directory for the evidence file.
+
+    """
+    output = tmp_path / "late-view.json"
+    arguments = ["--scenario", "capability_catalogue", "--output", str(output), "--base-url"]
+    with owned_fault_host(preview_directory, first_view_delay_s=7.0) as origin:
+        code = main([*arguments, origin])
+    evidence = json.loads(output.read_text())
+    assert code == 0, evidence
+    assert [row["missing_kernel"] for row in evidence["observations"]] == [False, True, False]
 
 
 def test_catalogue_journey_refuses_native_worker_leak(preview_directory: Path) -> None:

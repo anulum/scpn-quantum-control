@@ -40,6 +40,9 @@ _TRAVERSAL_CHANGED = """previous => document.querySelector('[aria-label="Reprodu
 _KERNEL_ROUTE = "**/scpn_quantum_studio_wasm_kernel*.wasm*"
 # Loading a kernel or starting a worker takes long on a busy host.
 _KERNEL_START_LIMIT_MS = 60_000
+# A stage saves the whole archive and a new page reads it back. The archive grows with every stage and neither step
+# has a limit of its own in the page.
+_ARCHIVE_LIMIT_MS = 60_000
 _BARRIER_ROUTE = "**/workflow-worker-startup-barrier"
 _WORKER_ROUTE = "**/*kernelWorker*"
 _CLAIM_BOUNDARY = (
@@ -148,7 +151,7 @@ def _wait_for_entries(page: Page, statuses: list[str], state: str) -> None:
     AssertionError
         An original entry, journal state or final run control fails its assertion.
     TimeoutError
-        A real stage does not settle before its existing individual deadline.
+        A real stage does not settle within the archive limit.
 
     """
     from playwright.sync_api import expect
@@ -165,6 +168,7 @@ def _wait_for_entries(page: Page, statuses: list[str], state: str) -> None:
                 history?.querySelectorAll('li')[index]?.textContent?.includes(' · ' + status);
             }""",
             arg=[index, status],
+            timeout=_ARCHIVE_LIMIT_MS,
         )
         expect(entries.nth(index)).to_contain_text(" · " + status)
     expect(entries).to_have_count(len(statuses))
@@ -580,7 +584,9 @@ def _resume_after_reload(
     page.reload(wait_until="networkidle")
     _navigate(page, "Run")
     panel = page.get_by_role("region", name=_PANEL, exact=True)
-    expect(panel.get_by_role("button", name=_RUN, exact=True)).to_be_enabled()
+    expect(panel.get_by_role("button", name=_RUN, exact=True)).to_be_enabled(
+        timeout=_ARCHIVE_LIMIT_MS
+    )
     wait_for_worker_disposal(page)
     before_resume = page.evaluate(_STARTED)
     previous = panel.get_attribute("data-workflow-traversal")
@@ -805,7 +811,7 @@ def _view_refusals(host: _Host) -> None:
         verified = view_page.locator(".qsp-play").get_by_role("status")
         expect(
             verified.filter(has_text="verified against the committed ground truth")
-        ).to_be_visible()
+        ).to_be_visible(timeout=_ARCHIVE_LIMIT_MS)
         wait_for_worker_disposal(view_page)
         host.receipt["native_view_refusals"] = view_page.evaluate(
             "async () => (await import('/browser-tests/workflowRunner.native.tsx'))"
