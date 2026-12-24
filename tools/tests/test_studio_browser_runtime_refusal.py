@@ -23,7 +23,7 @@ import pytest
 from playwright.sync_api import Error, Page
 
 from tools.studio_browser_journey import loopback_url, run_catalogue_journey, run_evidence_journey
-from tools.studio_workspace_browser_journey import run_workspace_journey
+from tools.studio_workspace_browser_journey import run_panel_refusal_journey, run_workspace_journey
 
 _CONTENT_TYPES = {
     ".html": "text/html",
@@ -54,6 +54,7 @@ class _Faults:
     external_request: bool
     corrupt_kernel: bool
     worker_termination_delay_ms: int | None
+    runtime_start_pause_ms: int
     imports: int = 0
     kernels: int = 0
 
@@ -109,6 +110,27 @@ class _Faults:
             content += b'<script>fetch("http://127.0.0.2:54321/owned-refused-request").catch(()=>{});</script>'
         return content
 
+    def source_faults(self, request_path: str, content: bytes) -> bytes:
+        """Pause the module that starts the shared runtime when declared.
+
+        Parameters
+        ----------
+        request_path
+            Requested path of the source server.
+        content
+            Original module bytes.
+
+        Returns
+        -------
+        bytes
+            Original bytes, after a pause in the browser for the declared module.
+
+        """
+        if self.runtime_start_pause_ms and "hostAutoInit" in request_path.split("?", 1)[0]:
+            pause = f"await new Promise(resolve => setTimeout(resolve, {self.runtime_start_pause_ms}));\n"
+            return pause.encode() + content
+        return content
+
 
 class _FaultHandler(BaseHTTPRequestHandler):
     """Serve original artifacts without modifying repository files."""
@@ -127,6 +149,7 @@ class _FaultHandler(BaseHTTPRequestHandler):
             with urlopen(faults.source.rstrip("/") + self.path, timeout=10) as response:
                 content = response.read()
                 content_type = response.headers.get("Content-Type", "application/octet-stream")
+            content = faults.source_faults(self.path, content)
         else:
             served = faults.built(self.path)
             if served is None:
@@ -192,6 +215,7 @@ def owned_fault_host(
     external_request: bool = False,
     corrupt_kernel: bool = False,
     worker_termination_delay_ms: int | None = 0,
+    runtime_start_pause_ms: int = 0,
 ) -> Iterator[str]:
     """Own a HTTP fixture serving real built bytes and explicit transport failures.
 
@@ -212,6 +236,9 @@ def owned_fault_host(
     worker_termination_delay_ms
         Delay the genuine native Worker termination by this many milliseconds.
         Zero preserves the host; ``None`` withholds termination entirely.
+    runtime_start_pause_ms
+        Pause the start of the shared runtime in the browser, without any request,
+        by this many milliseconds; zero preserves the original module.
 
     Yields
     ------
@@ -227,6 +254,7 @@ def owned_fault_host(
         external_request,
         corrupt_kernel,
         worker_termination_delay_ms,
+        runtime_start_pause_ms,
     )
     with _serve(type("Handler", (_FaultHandler,), {"faults": faults})) as origin:
         yield origin
@@ -351,6 +379,31 @@ def test_catalogue_journey_refuses_native_worker_leak(preview_directory: Path) -
         pytest.raises(AssertionError),
     ):
         run_catalogue_journey(origin)
+
+
+def test_panel_refusal_journey_waits_for_a_paused_runtime_start(preview_directory: Path) -> None:
+    """Judge the original panel although the start of the runtime pauses without a request.
+
+    The source server holds undamaged inputs, so the journey must reach its own verdict on
+    the rendered panel. An import during the pause would fail before that, on the still empty
+    exports of the shared runtime.
+
+    Parameters
+    ----------
+    preview_directory
+        Actual production build required by the owned host.
+
+    """
+    supplied = os.environ.get("STUDIO_WORKSPACE_SOURCE_URL")
+    if supplied is None:
+        raise RuntimeError("Supply the owned source host in STUDIO_WORKSPACE_SOURCE_URL")
+    with (
+        owned_fault_host(
+            preview_directory, source=loopback_url(supplied), runtime_start_pause_ms=1500
+        ) as native,
+        pytest.raises(Error, match="Original panel omitted a damaged-source refusal"),
+    ):
+        run_panel_refusal_journey(native)
 
 
 @pytest.mark.parametrize(

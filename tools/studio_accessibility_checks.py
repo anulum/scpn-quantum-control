@@ -393,7 +393,9 @@ def _admit_conformance_archive(page: Page, source: str) -> tuple[Locator, str]:
     """
     from playwright.sync_api import expect
 
-    page.goto(source + "browser-tests/parameterEditor.html", wait_until="networkidle")
+    from tools.studio_workspace_browser_ui import open_native_page
+
+    open_native_page(page, source + "browser-tests/parameterEditor.html")
     corpus = (REPOSITORY / "tests/data/studio_workspace/documents.json").read_text()
     native = cast(
         dict[str, object],

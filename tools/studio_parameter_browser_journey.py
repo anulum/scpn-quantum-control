@@ -139,7 +139,9 @@ def _admit_archive(page: Page, source: str, corpus: str) -> tuple[Locator, str]:
     """
     from playwright.sync_api import expect
 
-    page.goto(source + "browser-tests/parameterEditor.html", wait_until="networkidle")
+    from tools.studio_workspace_browser_ui import open_native_page
+
+    open_native_page(page, source + "browser-tests/parameterEditor.html")
     native = cast(dict[str, object], page.evaluate(_ARCHIVE, corpus))
     original_json = cast(str, native["json"])
     workspace = page.get_by_role("region", name="Local workspace")

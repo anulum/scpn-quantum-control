@@ -169,6 +169,7 @@ def _panel_refusals(browser: Browser, source: str) -> dict[str, object]:
 
     """
     from tools.studio_workspace_browser_coverage import start_native_coverage, take_native_coverage
+    from tools.studio_workspace_browser_ui import open_native_page
 
     errors: list[str] = []
     rejected: list[str] = []
@@ -179,7 +180,7 @@ def _panel_refusals(browser: Browser, source: str) -> dict[str, object]:
         page = context.new_page()
         profiler = start_native_coverage(page)
         try:
-            page.goto(source + _SOURCE_PAGE, wait_until="networkidle")
+            open_native_page(page, source + _SOURCE_PAGE)
             observed = page.evaluate(_PANEL_CASES)
         finally:
             take_native_coverage(profiler, records, include_panel=True)
@@ -340,11 +341,12 @@ def _two_tabs(page: Page, run: _Run) -> None:
 
     """
     from tools.studio_workspace_browser_coverage import start_native_coverage, take_native_coverage
+    from tools.studio_workspace_browser_ui import open_native_page
 
     other_tab = run.context.new_page()
     tab_profiler = start_native_coverage(other_tab)
     try:
-        other_tab.goto(run.source + _SOURCE_PAGE, wait_until="networkidle")
+        open_native_page(other_tab, run.source + _SOURCE_PAGE)
         database_name = page.evaluate("() => 'workspace-two-tabs-' + crypto.randomUUID()")
         prepare = (
             f"async args => (await import('{_TABS}'))"
@@ -421,11 +423,12 @@ def _native_interval(run: _Run) -> dict[str, Any]:
 
     """
     from tools.studio_workspace_browser_coverage import start_native_coverage, take_native_coverage
+    from tools.studio_workspace_browser_ui import open_native_page
 
     page = run.context.new_page()
     profiler = start_native_coverage(page)
     try:
-        page.goto(run.source + _SOURCE_PAGE, wait_until="networkidle")
+        open_native_page(page, run.source + _SOURCE_PAGE)
         native = _native_cases(page, run)
         _check_formatting(page, run)
         _source_components(page, native, run)
@@ -451,12 +454,12 @@ def _fresh_import(run: _Run, native: dict[str, Any]) -> None:
 
     """
     from tools.studio_workspace_browser_coverage import start_native_coverage, take_native_coverage
-    from tools.studio_workspace_browser_ui import run_graph_ui
+    from tools.studio_workspace_browser_ui import open_native_page, run_graph_ui
 
     fresh_native = run.clean.new_page()
     fresh_profiler = start_native_coverage(fresh_native)
     try:
-        fresh_native.goto(run.source + _SOURCE_PAGE, wait_until="networkidle")
+        open_native_page(fresh_native, run.source + _SOURCE_PAGE)
         script = f"async json => (await import('{_STORE}')).importNativeWorkspace(json)"
         imported = cast(dict[str, object], fresh_native.evaluate(script, native["archive"]))
         run.observed["native_fresh_context_import"] = imported
@@ -510,11 +513,12 @@ def _failed_open(run: _Run) -> None:
 
     """
     from tools.studio_workspace_browser_coverage import start_native_coverage, take_native_coverage
+    from tools.studio_workspace_browser_ui import open_native_page
 
     failure_page = run.context.new_page()
     failure_profiler = start_native_coverage(failure_page)
     try:
-        failure_page.goto(run.source + _SOURCE_PAGE, wait_until="networkidle")
+        open_native_page(failure_page, run.source + _SOURCE_PAGE)
         script = (
             f"async () => (await import('{_TESTS}workspaceController.native.tsx'))"
             ".runNativeControllerFailedOpenCases()"

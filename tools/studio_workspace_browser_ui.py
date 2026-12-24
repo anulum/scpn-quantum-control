@@ -21,6 +21,25 @@ _RESTORED = "Restored exact saved workspace"
 _COMMITTED = "Workspace transaction committed"
 
 
+def open_native_page(page: Page, url: str) -> None:
+    """Open a native test page of the source server and wait until its own component is mounted.
+
+    The page starts the shared React runtime first and then mounts its component. A quiet
+    network does not prove that this has happened: the start can also pause without a request,
+    and an original module imported in that pause finds the exports of React still empty.
+
+    Parameters
+    ----------
+    page
+        Page of an owned browser context.
+    url
+        Address of the native test page on the owned source server.
+
+    """
+    page.goto(url, wait_until="networkidle")
+    page.locator("body > main").wait_for()
+
+
 def _create_and_save(workspace: Locator) -> tuple[str, str]:
     """Create an empty project, preview it and save it.
 
