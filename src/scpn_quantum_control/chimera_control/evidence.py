@@ -17,6 +17,7 @@ from typing import Literal
 
 import numpy as np
 
+from scpn_quantum_control.evidence_comparison import evidence_file_differences
 from scpn_quantum_control.topology_control.constraints import (
     CouplingGraphBounds,
     TopologyConstraintLedger,
@@ -483,22 +484,32 @@ def write_chimera_multiscale_evidence(
     markdown_path: Path,
     check: bool = False,
 ) -> tuple[Path, Path]:
-    """Write or byte-check deterministic JSON and Markdown evidence files.
+    """Write or check deterministic JSON and Markdown evidence files.
 
-    In ``check`` mode both files must already exist and match the rendered
-    bytes exactly; a mismatch raises ``RuntimeError`` and no file is changed.
-    In write mode parent directories are created and both UTF-8 files end with
-    one newline.
+    In ``check`` mode both files must already exist and agree with the build as
+    :func:`~scpn_quantum_control.evidence_comparison.evidence_file_differences`
+    defines it: numbers within the frozen float64 budget, digests of computed
+    values by their form, everything else exactly. A difference raises
+    ``RuntimeError`` and no file is changed. In write mode parent directories
+    are created and both UTF-8 files end with one newline.
     """
     json_text = json.dumps(evidence.to_dict(), indent=2, sort_keys=True) + "\n"
     markdown_text = render_chimera_multiscale_markdown(evidence)
     if check:
-        for path, expected in (
-            (json_path, json_text),
-            (markdown_path, markdown_text),
-        ):
-            if not path.exists() or path.read_text(encoding="utf-8") != expected:
-                raise RuntimeError(f"evidence drift: {path}")
+        found = evidence_file_differences(
+            json_path,
+            markdown_path,
+            json_text=json_text,
+            markdown_text=markdown_text,
+            digests=(
+                "$.chimera.trajectory_digest",
+                "$.synchronised_control.trajectory_digest",
+                "$.topology_digest",
+            ),
+            error_bounds={"$.gradient_max_abs_error": 1.0e-8},
+        )
+        if found:
+            raise RuntimeError(f"evidence drift: {'; '.join(found)}")
         return json_path, markdown_path
     json_path.parent.mkdir(parents=True, exist_ok=True)
     markdown_path.parent.mkdir(parents=True, exist_ok=True)

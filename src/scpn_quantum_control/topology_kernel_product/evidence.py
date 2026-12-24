@@ -18,6 +18,8 @@ from typing import Literal, cast
 import numpy as np
 from numpy.typing import NDArray
 
+from scpn_quantum_control.evidence_comparison import evidence_file_differences
+
 from .classifier import evaluate_kernel_ridge, fit_kernel_ridge
 from .kernels import (
     fidelity_kernel_matrix,
@@ -529,7 +531,7 @@ def write_topology_kernel_evidence(
     *,
     check: bool = False,
 ) -> tuple[Path, Path]:
-    """Write or byte-check canonical JSON and Markdown evidence.
+    """Write or check canonical JSON and Markdown evidence.
 
     Parameters
     ----------
@@ -538,9 +540,12 @@ def write_topology_kernel_evidence(
     json_path, markdown_path:
         Distinct explicit output targets.
     check:
-        When true, require both existing files to exactly equal regenerated
-        bytes and raise without writing on any difference. When false, parent
-        directories are created and only the two exact targets are replaced.
+        When true, compare both existing files with the build, as
+        :func:`~scpn_quantum_control.evidence_comparison.evidence_file_differences`
+        defines it, and raise without writing on any difference: numbers agree
+        within the frozen float64 budget, digests of computed values by their
+        form, everything else exactly. When false, parent directories are
+        created and only the two targets are replaced.
 
     Returns
     -------
@@ -552,7 +557,7 @@ def write_topology_kernel_evidence(
     ValueError
         If evidence is the wrong type or paths are equal.
     RuntimeError
-        In check mode when a file is absent or its bytes differ.
+        In check mode when a file is absent or differs from the build.
 
     """
     if not isinstance(evidence, TopologyKernelEvidence):
@@ -565,9 +570,21 @@ def write_topology_kernel_evidence(
     json_text = json.dumps(evidence.to_dict(), indent=2, sort_keys=True) + "\n"
     markdown_text = render_topology_kernel_markdown(evidence)
     if check:
-        for target, expected in ((json_target, json_text), (markdown_target, markdown_text)):
-            if not target.is_file() or target.read_text() != expected:
-                raise RuntimeError(f"evidence byte check failed: {target}")
+        found = evidence_file_differences(
+            json_target,
+            markdown_target,
+            json_text=json_text,
+            markdown_text=markdown_text,
+            digests=(
+                "$.ring_gram_digest",
+                *(
+                    f"$.evaluations.{name}.kernel_digest"
+                    for name in ("ring", "path", "complete", "zero", "classical_rbf")
+                ),
+            ),
+        )
+        if found:
+            raise RuntimeError(f"topology-kernel evidence drift: {'; '.join(found)}")
         return json_target, markdown_target
     json_target.parent.mkdir(parents=True, exist_ok=True)
     markdown_target.parent.mkdir(parents=True, exist_ok=True)

@@ -21,55 +21,7 @@ import sys
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
-
-def _within_budget(actual: float, reference: float) -> bool:
-    """Frozen float64 budget: ``|actual - reference| <= 1e-10 + 1e-8 |reference|``."""
-    return abs(actual - reference) <= 1e-10 + 1e-8 * abs(reference)
-
-
-def differences(committed: object, fresh: object, path: str = "$") -> list[str]:
-    """List where a committed payload departs from a fresh build.
-
-    Floats agree within the frozen float64 budget, since library and platform
-    numerics may differ in their last bits; counts, digests, labels and
-    decisions must be equal.
-
-    Parameters
-    ----------
-    committed
-        Decoded committed payload.
-    fresh
-        Freshly built payload.
-    path
-        Location prefix used in the messages.
-
-    Returns
-    -------
-    list[str]
-        One message per difference, empty when the payloads agree.
-
-    """
-    if isinstance(fresh, float) and isinstance(committed, int | float):
-        if isinstance(committed, bool) or not _within_budget(float(committed), fresh):
-            return [f"{path}: {committed!r} is outside the budget of {fresh!r}"]
-        return []
-    if isinstance(fresh, dict) and isinstance(committed, dict):
-        if set(fresh) != set(committed):
-            return [f"{path}: keys {sorted(committed)} != {sorted(fresh)}"]
-        return [
-            message
-            for key in sorted(fresh)
-            for message in differences(committed[key], fresh[key], f"{path}.{key}")
-        ]
-    if isinstance(fresh, list) and isinstance(committed, list):
-        if len(fresh) != len(committed):
-            return [f"{path}: length {len(committed)} != {len(fresh)}"]
-        return [
-            message
-            for index, (left, right) in enumerate(zip(committed, fresh, strict=True))
-            for message in differences(left, right, f"{path}[{index}]")
-        ]
-    return [] if committed == fresh else [f"{path}: {committed!r} != {fresh!r}"]
+from ..evidence_comparison import differences
 
 
 def serialise(payload: Mapping[str, object]) -> str:

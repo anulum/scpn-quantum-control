@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 import argparse
-import difflib
 import json
 from pathlib import Path
 
@@ -22,6 +21,7 @@ from scpn_quantum_control.applications.quantum_reservoir_product import (
     certify_reservoir_training,
     generate_synthetic_reservoir_task,
 )
+from scpn_quantum_control.evidence_comparison import evidence_file_differences
 from scpn_quantum_control.surrogates import (
     QuantumReservoirSurrogateEvidence,
     SurrogateFidelityThresholds,
@@ -31,29 +31,20 @@ from scpn_quantum_control.surrogates import (
     certify_surrogate_gradient,
     fit_gaussian_rbf_surrogate,
     propose_and_validate_surrogate_step,
+    render_quantum_reservoir_surrogate_markdown,
     write_quantum_reservoir_surrogate_evidence,
 )
 
 DEFAULT_JSON = Path("data/quantum_reservoir_surrogates/quantum_reservoir_evidence.json")
 DEFAULT_MARKDOWN = Path("data/quantum_reservoir_surrogates/quantum_reservoir_evidence.md")
-
-
-def _stale_evidence_message(path: Path, actual: str, expected: str) -> str:
-    """Return a bounded unified diff for one stale evidence artifact."""
-    difference = list(
-        difflib.unified_diff(
-            actual.splitlines(),
-            expected.splitlines(),
-            fromfile=f"committed/{path.as_posix()}",
-            tofile=f"generated/{path.as_posix()}",
-            lineterm="",
-            n=2,
-        )
-    )
-    excerpt = "\n".join(difference[:80])
-    if len(difference) > 80:
-        excerpt += f"\n... {len(difference) - 80} additional diff lines omitted"
-    return f"stale or missing evidence: {path}\n{excerpt}".rstrip()
+# The task arrays hold sines and cosines at full precision; the digests of the
+# surrogate cover values rounded to six decimals and are compared exactly.
+_COMPUTED_DIGESTS = (
+    "$.reservoir_certificates[].training_input_digest",
+    "$.reservoir_certificates[].training_target_digest",
+    "$.reservoir_certificates[].validation_input_digest",
+    "$.reservoir_certificates[].validation_target_digest",
+)
 
 
 def build_evidence() -> QuantumReservoirSurrogateEvidence:
@@ -202,20 +193,15 @@ def main() -> int:
 
     evidence = build_evidence()
     if args.check:
-        expected_json = json.dumps(evidence.to_dict(), indent=2, sort_keys=True) + "\n"
-        actual_json = args.json.read_text(encoding="utf-8") if args.json.is_file() else ""
-        if actual_json != expected_json:
-            raise SystemExit(_stale_evidence_message(args.json, actual_json, expected_json))
-        from scpn_quantum_control.surrogates import render_quantum_reservoir_surrogate_markdown
-
-        expected_markdown = render_quantum_reservoir_surrogate_markdown(evidence)
-        actual_markdown = (
-            args.markdown.read_text(encoding="utf-8") if args.markdown.is_file() else ""
+        found = evidence_file_differences(
+            args.json,
+            args.markdown,
+            json_text=json.dumps(evidence.to_dict(), indent=2, sort_keys=True) + "\n",
+            markdown_text=render_quantum_reservoir_surrogate_markdown(evidence),
+            digests=_COMPUTED_DIGESTS,
         )
-        if actual_markdown != expected_markdown:
-            raise SystemExit(
-                _stale_evidence_message(args.markdown, actual_markdown, expected_markdown)
-            )
+        if found:
+            raise SystemExit("stale or missing evidence:\n" + "\n".join(found))
         print(
             json.dumps({"check": "passed", "content_digest": evidence.to_dict()["content_digest"]})
         )

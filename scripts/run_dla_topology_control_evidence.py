@@ -6,7 +6,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — DLA/topology evidence runner
-"""Regenerate or byte-check deterministic topology-control evidence."""
+"""Regenerate or check deterministic topology-control evidence."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Build evidence and write or byte-check both canonical artefacts."""
+    """Build evidence and write or check both canonical artefacts."""
     arguments = build_parser().parse_args(argv)
     evidence = build_dla_topology_control_evidence(
         n_qubits=arguments.n_qubits,

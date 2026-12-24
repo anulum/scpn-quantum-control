@@ -5,7 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — chimera-control evidence runner
-"""Generate or byte-check deterministic chimera multiscale control evidence."""
+"""Generate or check deterministic chimera multiscale control evidence."""
 
 from __future__ import annotations
 

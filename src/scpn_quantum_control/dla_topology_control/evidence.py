@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
+from scpn_quantum_control.evidence_comparison import evidence_file_differences
 from scpn_quantum_control.topology_control import (
     CouplingGraphBounds,
     CouplingTopologyObjective,
@@ -557,7 +558,7 @@ def write_dla_topology_control_evidence(
     markdown_path: str | Path,
     check: bool = False,
 ) -> tuple[Path, Path]:
-    """Write or byte-check canonical JSON and Markdown evidence files.
+    """Write or check canonical JSON and Markdown evidence files.
 
     Parameters
     ----------
@@ -566,8 +567,11 @@ def write_dla_topology_control_evidence(
     json_path, markdown_path:
         Destination paths for sorted UTF-8 JSON and rendered Markdown.
     check:
-        If true, perform a read-only byte comparison and refuse any drift. If
-        false, create parent directories and replace both exact artefacts.
+        If true, compare both files with the build without writing, as
+        :func:`~scpn_quantum_control.evidence_comparison.evidence_file_differences`
+        defines it: numbers within the frozen float64 budget, digests of
+        computed values by their form, everything else exactly. If false, create
+        parent directories and replace both artefacts.
 
     Returns
     -------
@@ -577,26 +581,34 @@ def write_dla_topology_control_evidence(
     Raises
     ------
     RuntimeError
-        In check mode when either file is absent or differs byte-for-byte.
+        In check mode when either file is absent or differs from the build.
     OSError
         If filesystem reads, directory creation, or writes fail.
 
     """
     json_target = Path(json_path)
     markdown_target = Path(markdown_path)
-    json_bytes = (
-        json.dumps(evidence.to_dict(), indent=2, sort_keys=True, ensure_ascii=False) + "\n"
-    ).encode()
-    markdown_bytes = render_dla_topology_control_markdown(evidence).encode()
-    targets = ((json_target, json_bytes), (markdown_target, markdown_bytes))
+    json_text = json.dumps(evidence.to_dict(), indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+    markdown_text = render_dla_topology_control_markdown(evidence)
     if check:
-        for path, expected in targets:
-            if not path.exists() or path.read_bytes() != expected:
-                raise RuntimeError(f"DLA/topology evidence drift: {path}")
+        found = evidence_file_differences(
+            json_target,
+            markdown_target,
+            json_text=json_text,
+            markdown_text=markdown_text,
+            digests=("$.topology_differential_digest", "$.trace_digest"),
+            error_bounds={
+                "$.parity_gradient_max_abs_error": 1.0e-8,
+                "$.parity_jvp_max_abs_error": 1.0e-8,
+                "$.topology_jvp_max_abs_error": 1.0e-8,
+            },
+        )
+        if found:
+            raise RuntimeError(f"DLA/topology evidence drift: {'; '.join(found)}")
         return json_target, markdown_target
-    for path, content in targets:
+    for path, content in ((json_target, json_text), (markdown_target, markdown_text)):
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(content)
+        path.write_bytes(content.encode())
     return json_target, markdown_target
 
 

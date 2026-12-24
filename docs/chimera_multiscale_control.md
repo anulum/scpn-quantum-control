@@ -16,7 +16,7 @@ The public `scpn_quantum_control.chimera_control` facade supports this sequence:
 4. build a weighted objective with existing analytic gradients;
 5. propose one local, unapplied, backtracked phase step;
 6. project a local coupling candidate through the existing constraint ledger;
-7. reproduce or byte-check the committed JSON and Markdown evidence.
+7. reproduce or check the committed JSON and Markdown evidence.
 
 This is a simulator-first research surface. It does not submit jobs, use a QPU,
 contact a provider, mutate hardware, or actuate an external system.
@@ -231,12 +231,17 @@ The maximum analytic-versus-central-difference gradient error was
 `182.2484375` to `2.84217094304e-14`; the residual is floating-point round-off
 for this exact projection, not a universal zero-violation guarantee.
 
-Regenerate and byte-check the evidence locally:
+Regenerate and check the evidence locally:
 
 ```bash
 PYTHONPATH=src:oscillatools/src python scripts/run_chimera_multiscale_control_evidence.py
 PYTHONPATH=src:oscillatools/src python scripts/run_chimera_multiscale_control_evidence.py --check
 ```
+
+The check accepts files built on another processor: numbers agree within
+`1e-10 + 1e-8 |reference|`, the gradient error stays below `1e-8`, digests of
+computed trajectories and matrices are not compared, and every text, count
+and decision must be equal. The record must carry the digest of its own content.
 
 The companion
 [`50_chimera_multiscale_control.ipynb`](https://github.com/anulum/scpn-quantum-control/blob/main/notebooks/50_chimera_multiscale_control.ipynb)

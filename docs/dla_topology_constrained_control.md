@@ -24,7 +24,7 @@ The public `scpn_quantum_control.dla_topology_control` facade supports:
   proposal;
 - fixed-active-set JVP/VJP records around the production topology ledger;
 - explicit support reports that reject non-smooth or discrete branches;
-- deterministic JSON/Markdown evidence and byte checks.
+- deterministic JSON/Markdown evidence with a check mode.
 
 Every returned array is copied and read-only. Nothing is submitted, actuated,
 deployed, or applied to a circuit or device.
@@ -261,12 +261,17 @@ Evidence content digest:
 The exact JSON and rendered rows are in
 [`data/dla_topology_control/evidence.md`](https://github.com/anulum/scpn-quantum-control/blob/main/data/dla_topology_control/evidence.md).
 
-Regenerate and byte-check locally:
+Regenerate and check locally:
 
 ```bash
 PYTHONPATH=src:oscillatools/src python scripts/run_dla_topology_control_evidence.py
 PYTHONPATH=src:oscillatools/src python scripts/run_dla_topology_control_evidence.py --check
 ```
+
+The check accepts files built on another processor: numbers agree within
+`1e-10 + 1e-8 |reference|`, the derivative errors stay below `1e-8`, digests of
+computed matrices and optimiser traces are not compared, and every text, count
+and decision must be equal. The record must carry the digest of its own content.
 
 Notebook
 [`51_dla_topology_constrained_control.ipynb`](https://github.com/anulum/scpn-quantum-control/blob/main/notebooks/51_dla_topology_constrained_control.ipynb)

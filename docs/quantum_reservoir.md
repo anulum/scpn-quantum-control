@@ -107,18 +107,23 @@ evidence candidate improved the exact objective from `0.0123150159` to
 `-0.0490886919`. The acceptance flag records that exact local observation only;
 the function does not emit a co-design safety decision or apply an update.
 
-Regenerate and byte-check the evidence with:
+Regenerate and check the evidence with:
 
 ```bash
 PYTHONPATH=src python scripts/run_quantum_reservoir_surrogate_evidence.py
 PYTHONPATH=src python scripts/run_quantum_reservoir_surrogate_evidence.py --check
 ```
 
+The check accepts files built on another processor: numbers agree within
+`1e-10 + 1e-8 |reference|`, digests of the full-precision task arrays are
+not compared, and every text, count
+and decision must be equal. The record must carry the digest of its own content.
+
 Committed custody:
 
 - `data/quantum_reservoir_surrogates/quantum_reservoir_evidence.json`
 - `data/quantum_reservoir_surrogates/quantum_reservoir_evidence.md`
-- content digest `8b555933e6ec7f9b2ee3c885379ef87af11e1002ce4a2d119fa83f26507de41c`
+- content digest `2e9f2503f940425310f6b81bbead09be762697a157f467b74d0314eadeca43c2`
 
 ## Scientific basis
 

@@ -6,7 +6,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — topology-kernel product evidence runner
-"""Regenerate or byte-check deterministic topology-kernel topology-kernel evidence."""
+"""Regenerate or check deterministic topology-kernel evidence."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Build frozen evidence, then write or byte-check both artefacts."""
+    """Build frozen evidence, then write or check both artefacts."""
     arguments = build_parser().parse_args(argv)
     evidence = build_topology_kernel_evidence(
         config=TopologyKernelConfig(),

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from _evidence_records import content_digest
 
 from scpn_quantum_control.dla_topology_control.evidence import (
     TOPOLOGY_CONTROL_EVIDENCE_DATE,
@@ -89,7 +90,7 @@ def test_writer_round_trips_and_fails_closed_on_drift(
     tmp_path: Path,
     frozen_evidence: DlaTopologyControlEvidence,
 ) -> None:
-    """Write deterministic files and reject changed or missing byte custody."""
+    """Write deterministic files and reject changed or missing files."""
     json_path = tmp_path / "nested/evidence.json"
     markdown_path = tmp_path / "nested/evidence.md"
     written = write_dla_topology_control_evidence(
@@ -122,6 +123,34 @@ def test_writer_round_trips_and_fails_closed_on_drift(
             json_path=json_path,
             markdown_path=markdown_path,
             check=True,
+        )
+
+
+def test_check_accepts_another_processor_and_refuses_another_result(
+    tmp_path: Path,
+    frozen_evidence: DlaTopologyControlEvidence,
+) -> None:
+    """Last bits, run digests and rounding noise may differ; a result may not."""
+    json_path, markdown_path = tmp_path / "evidence.json", tmp_path / "evidence.md"
+
+    def commit(gradient_error: float) -> None:
+        changed = replace(
+            frozen_evidence, parity_gradient_max_abs_error=gradient_error, trace_digest="a" * 64
+        )
+        write_dla_topology_control_evidence(
+            replace(changed, content_digest=content_digest(changed.to_dict())),
+            json_path=json_path,
+            markdown_path=markdown_path,
+        )
+
+    commit(1.5 * frozen_evidence.parity_gradient_max_abs_error)
+    write_dla_topology_control_evidence(
+        frozen_evidence, json_path=json_path, markdown_path=markdown_path, check=True
+    )
+    commit(1.0e-7)
+    with pytest.raises(RuntimeError, match=r"parity_gradient_max_abs_error: 1e-07 is not"):
+        write_dla_topology_control_evidence(
+            frozen_evidence, json_path=json_path, markdown_path=markdown_path, check=True
         )
 
 

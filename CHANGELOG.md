@@ -4,8 +4,14 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Fixed: `--check` of the chimera, DLA/topology, topology-kernel and quantum-reservoir evidence programs accepts files
+  that were built on another processor. Before, it compared bytes, and the last digits of the numbers depend on the
+  processor. Numbers now agree within `1e-10 + 1e-8 |reference|`, measured rounding errors stay below their bound, and
+  every text, count and decision is equal. The record must carry the digest of its own content, and its report the
+  numbers and digests of the record. The comparison is public as `scpn_quantum_control.evidence_comparison`.
 - Added: the hosted checks build the Enzyme plugin from its pinned source and differentiate real C kernels with it.
   Before, the tests that need the plugin skipped there.
+- Fixed: the reservoir guide names the content digest of the committed evidence. Before, it named an earlier one.
 - Security: the local credential scan (`tools/check_secrets.py`) finds a vault credential however the vault writes it:
   in backticks, quotes, brackets, bold, a table or as `name:value`. Before, it kept that punctuation in the search
   term and missed the leaked value. It also reads its default vault below the home folder, files with non-ASCII names,

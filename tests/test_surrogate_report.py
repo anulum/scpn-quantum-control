@@ -18,6 +18,8 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from _evidence_records import content_digest
+from _script_process import run_script
 
 from scpn_quantum_control.surrogates import (
     QuantumReservoirSurrogateEvidence,
@@ -119,7 +121,7 @@ def test_support_row_rejects_empty_metadata() -> None:
 
 
 def test_committed_evidence_replays_through_public_runner() -> None:
-    """The public evidence CLI reproduces the committed JSON and Markdown bytes."""
+    """The public evidence CLI agrees with the committed JSON and Markdown files."""
     completed = subprocess.run(
         [
             sys.executable,
@@ -135,3 +137,37 @@ def test_committed_evidence_replays_through_public_runner() -> None:
     payload = json.loads(completed.stdout)
     assert payload["check"] == "passed"
     assert len(payload["content_digest"]) == 64
+
+
+def test_check_accepts_another_processor_and_refuses_another_result(
+    evidence: QuantumReservoirSurrogateEvidence,
+    tmp_path: Path,
+) -> None:
+    """The digest of a full-precision input may differ; a result may not."""
+    payload = evidence.to_dict()
+    markdown = render_quantum_reservoir_surrogate_markdown(evidence)
+    fresh_digest = str(payload["content_digest"])
+    certificate = cast(list[dict[str, object]], payload["reservoir_certificates"])[1]
+    certificate["training_input_digest"] = "a" * 64
+
+    def check() -> subprocess.CompletedProcess[str]:
+        payload["content_digest"] = digest = content_digest(payload)
+        (tmp_path / "evidence.json").write_text(json.dumps(payload), encoding="utf-8")
+        (tmp_path / "evidence.md").write_text(
+            markdown.replace(fresh_digest, digest), encoding="utf-8"
+        )
+        return run_script(
+            Path("scripts/run_quantum_reservoir_surrogate_evidence.py"),
+            "--check",
+            "--json",
+            tmp_path / "evidence.json",
+            "--markdown",
+            tmp_path / "evidence.md",
+        )
+
+    accepted = check()
+    assert accepted.returncode == 0, accepted.stderr
+    certificate["n_train"] = 19
+    refused = check()
+    assert refused.returncode == 1
+    assert "$.reservoir_certificates[1].n_train: 19 != 18" in refused.stderr

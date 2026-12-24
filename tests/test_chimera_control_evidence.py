@@ -15,6 +15,7 @@ from typing import TypedDict, Unpack
 
 import numpy as np
 import pytest
+from _evidence_records import content_digest
 
 from scpn_quantum_control.chimera_control.evidence import (
     CHIMERA_CONTROL_EVIDENCE_DATE,
@@ -135,7 +136,7 @@ def test_writer_round_trips_and_fails_closed_on_drift(
     tmp_path: Path,
     frozen_evidence: ChimeraMultiscaleEvidence,
 ) -> None:
-    """Write reproducible evidence and fail closed on missing or changed bytes."""
+    """Write reproducible evidence and fail closed on missing or changed files."""
     json_path = tmp_path / "nested/evidence.json"
     markdown_path = tmp_path / "nested/evidence.md"
     written = write_chimera_multiscale_evidence(
@@ -168,6 +169,41 @@ def test_writer_round_trips_and_fails_closed_on_drift(
             json_path=json_path,
             markdown_path=markdown_path,
             check=True,
+        )
+
+
+def test_check_accepts_another_processor_and_refuses_another_result(
+    tmp_path: Path,
+    frozen_evidence: ChimeraMultiscaleEvidence,
+) -> None:
+    """Last bits, run digests and rounding noise may differ; a result may not."""
+    json_path, markdown_path = tmp_path / "evidence.json", tmp_path / "evidence.md"
+
+    def commit(global_order_mean: float) -> None:
+        changed = replace(
+            frozen_evidence,
+            chimera=replace(
+                frozen_evidence.chimera,
+                global_order_mean=global_order_mean,
+                trajectory_digest="a" * 64,
+            ),
+            gradient_max_abs_error=1.5 * frozen_evidence.gradient_max_abs_error,
+        )
+        write_chimera_multiscale_evidence(
+            replace(changed, content_digest=content_digest(changed.to_dict())),
+            json_path=json_path,
+            markdown_path=markdown_path,
+        )
+
+    order = frozen_evidence.chimera.global_order_mean
+    commit(float(np.nextafter(order, 1.0)))
+    write_chimera_multiscale_evidence(
+        frozen_evidence, json_path=json_path, markdown_path=markdown_path, check=True
+    )
+    commit(order + 1e-6)
+    with pytest.raises(RuntimeError, match=r"chimera\.global_order_mean: .* outside the budget"):
+        write_chimera_multiscale_evidence(
+            frozen_evidence, json_path=json_path, markdown_path=markdown_path, check=True
         )
 
 

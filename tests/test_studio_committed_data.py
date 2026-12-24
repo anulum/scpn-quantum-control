@@ -18,49 +18,6 @@ from _script_process import run_script
 from scpn_quantum_control.studio import committed_data
 
 
-@pytest.mark.parametrize(
-    ("committed", "fresh", "expected"),
-    [
-        (0.1 + 1e-12, 0.1, []),
-        (1, 1.0, []),
-        (0.2, 0.1, ["$: 0.2 is outside the budget of 0.1"]),
-        (True, 1.0, ["$: True is outside the budget of 1.0"]),
-        ("0.1", 0.1, ["$: '0.1' != 0.1"]),
-        ({"a": 1}, {"b": 1}, ["$: keys ['a'] != ['b']"]),
-        ([1], [1, 2], ["$: length 1 != 2"]),
-        ({"a": [1, "x"]}, {"a": [1, "y"]}, ["$.a[1]: 'x' != 'y'"]),
-        ({"a": [0.5, 2]}, {"a": [0.5, 2]}, []),
-    ],
-    ids=[
-        "within-budget",
-        "integer-for-float",
-        "outside-budget",
-        "bool-for-float",
-        "text-for-float",
-        "keys",
-        "length",
-        "nested",
-        "equal",
-    ],
-)
-def test_differences_name_every_departure(
-    committed: object, fresh: object, expected: list[str]
-) -> None:
-    """Floats compare within the frozen budget; everything else exactly.
-
-    Parameters
-    ----------
-    committed
-        Committed value.
-    fresh
-        Freshly built value.
-    expected
-        Messages the comparison must produce.
-
-    """
-    assert committed_data.differences(committed, fresh) == expected
-
-
 def test_serialise_is_sorted_indented_and_keeps_unicode() -> None:
     """The committed form is stable whatever the key order of the build."""
     text = committed_data.serialise({"b": "c0←q2", "a": [1, 2]})

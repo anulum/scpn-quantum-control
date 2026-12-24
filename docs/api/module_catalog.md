@@ -4,8 +4,8 @@ This static catalog makes every ordinary Python module and every public
 module-level class or function discoverable without importing optional
 provider, accelerator, or scientific dependencies.
 
-- **908 modules** across **42 package families**
-- **4900 documented public module-level symbols**
+- **909 modules** across **42 package families**
+- **4901 documented public module-level symbols**
 - **883 root-package exports** governed by the stable API surface
 
 The catalog is an inventory, not a stability or product claim. Start with
@@ -5721,9 +5721,9 @@ Inspect dated device calibration snapshots, their drift and the plans that use t
 
 Write, print and check the committed JSON data of Studio instruments.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/studio/committed_data.py) · Public symbols: **3**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/studio/committed_data.py) · Public symbols: **2**
 
-**Functions:** `differences()`, `serialise()`, `run_committed_data_cli()`
+**Functions:** `serialise()`, `run_committed_data_cli()`
 
 ### `scpn_quantum_control.studio.compiler_trace`
 
@@ -7260,6 +7260,14 @@ Fail-closed **differentiable error-mitigation taxonomy** product.
 **Classes:** `MitigatorTaxonomyRow`, `MitigationBoundaryRow`, `PathEligibilityDecision`, `MaterialisedZneProbe`, `MaterialisedReadoutProbe`
 
 **Functions:** `list_mitigator_ids()`, `list_mitigation_boundary_ids()`, `get_mitigator()`, `get_mitigation_boundary()`, `iter_mitigators()`, `iter_mitigation_boundaries()`, `decide_mitigation_path()`, `materialise_zne_probe()`, `materialise_demo_zne_probe()`, `materialise_readout_probe()`, `studio_mitigate_claim_boundary()`, `map_error_mitigation_public_surfaces()`, `build_error_mitigation_product_registry()`, `assert_error_mitigation_product_integrity()`
+
+### `scpn_quantum_control.evidence_comparison`
+
+Compare committed evidence with a fresh build made on another processor.
+
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/evidence_comparison.py) · Public symbols: **2**
+
+**Functions:** `differences()`, `evidence_file_differences()`
 
 ### `scpn_quantum_control.execution_memory`
 

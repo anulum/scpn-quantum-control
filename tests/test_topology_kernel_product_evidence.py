@@ -17,6 +17,7 @@ from typing import Literal, cast
 
 import numpy as np
 import pytest
+from _evidence_records import content_digest
 from numpy.typing import NDArray
 
 from scpn_quantum_control.topology_kernel_product import (
@@ -151,7 +152,7 @@ def test_evidence_markdown_and_json_are_deterministic(
     evidence: TopologyKernelEvidence,
     tmp_path: Path,
 ) -> None:
-    """Render, write, and byte-check deterministic evidence companions."""
+    """Render, write, and check deterministic evidence companions."""
     markdown = render_topology_kernel_markdown(evidence)
     assert "representability, not independent generalisation" in markdown
     assert "| `ring` | 16 | 16 | 1.000000 |" in markdown
@@ -166,8 +167,32 @@ def test_evidence_markdown_and_json_are_deterministic(
         markdown_path,
     )
     markdown_path.write_text("stale")
-    with pytest.raises(RuntimeError, match="byte check failed"):
+    with pytest.raises(RuntimeError, match="topology-kernel evidence drift"):
         write_topology_kernel_evidence(evidence, json_path, markdown_path, check=True)
+
+
+def test_check_accepts_another_processor_and_refuses_another_result(
+    evidence: TopologyKernelEvidence,
+    tmp_path: Path,
+) -> None:
+    """The last bits and the kernel digests may differ; a result may not."""
+    paths = (tmp_path / "evidence.json", tmp_path / "evidence.md")
+
+    def commit(minimum_teacher_margin: float) -> None:
+        changed = replace(
+            evidence,
+            minimum_teacher_margin=minimum_teacher_margin,
+            ring=replace(evidence.ring, kernel_digest="a" * 64),
+        )
+        digest = content_digest(changed.to_dict())
+        write_topology_kernel_evidence(replace(changed, content_digest=digest), *paths)
+
+    margin = evidence.minimum_teacher_margin
+    commit(float(np.nextafter(margin, 1.0)))
+    write_topology_kernel_evidence(evidence, *paths, check=True)
+    commit(margin + 1e-6)
+    with pytest.raises(RuntimeError, match=r"minimum_teacher_margin: .* outside the budget"):
+        write_topology_kernel_evidence(evidence, *paths, check=True)
 
 
 def test_evidence_helpers_reject_wrong_types_and_equal_paths(
@@ -187,7 +212,7 @@ def test_evidence_helpers_reject_wrong_types_and_equal_paths(
         )
     with pytest.raises(ValueError):
         write_topology_kernel_evidence(evidence, tmp_path / "same", tmp_path / "same")
-    with pytest.raises(RuntimeError, match="byte check failed"):
+    with pytest.raises(RuntimeError, match="topology-kernel evidence drift"):
         write_topology_kernel_evidence(
             evidence,
             tmp_path / "missing.json",

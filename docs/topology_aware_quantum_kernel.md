@@ -21,7 +21,7 @@ remain losslessly supported. Invalid evidence is never rounded into a valid labe
 The public facade is `scpn_quantum_control.topology_kernel_product`. It builds
 exact local statevectors, fidelity Gram and cross-kernel matrices, a regularised
 kernel-ridge classifier, graph and classical controls, deterministic evidence,
-and byte-checkable custody artefacts. It performs no provider call or hardware
+and checkable custody artefacts. It performs no provider call or hardware
 execution.
 
 ## Claim boundary first
@@ -206,12 +206,17 @@ construction; they do not promote the comparison into an advantage claim.
 Evidence content digest:
 `deea53654166e4909a73d2e16e2fb4e935fc64a0a0e2f9bb97f85c9ecb664904`.
 
-Regenerate or byte-check both committed artefacts:
+Regenerate or check both committed artefacts:
 
 ```bash
 PYTHONPATH=src:oscillatools/src python scripts/run_topology_kernel_product_evidence.py
 PYTHONPATH=src:oscillatools/src python scripts/run_topology_kernel_product_evidence.py --check
 ```
+
+The check accepts files built on another processor: numbers agree within
+`1e-10 + 1e-8 |reference|`, digests of computed kernel matrices are not
+compared, and every text, count
+and decision must be equal. The record must carry the digest of its own content.
 
 The canonical payload and rendered companion live in
 [`data/topology_kernel_product/`](https://github.com/anulum/scpn-quantum-control/tree/main/data/topology_kernel_product).
