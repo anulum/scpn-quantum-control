@@ -58,6 +58,8 @@ def _configure_large_networked(play: Locator, plan: Locator) -> None:
     """
     from playwright.sync_api import expect
 
+    from tools.studio_owned_worker_journey import expect_computed_chart
+
     expect(plan).to_contain_text("shipped-kuramoto-wasm-float64")
     expect(plan).to_contain_text("allocator/object overhead excluded")
     oscillators = play.get_by_label("Oscillators N:", exact=False)
@@ -68,7 +70,7 @@ def _configure_large_networked(play: Locator, plan: Locator) -> None:
     play.get_by_label("Steps:", exact=False).press("End")
     play.get_by_label("Topology").select_option("networked")
     expect(plan).to_contain_text("networked")
-    expect(play.get_by_role("img", name=_ORDER)).to_be_visible()
+    expect_computed_chart(play)
 
 
 def _refuse_before_allocation(page: Page, play: Locator, plan: Locator) -> dict[str, object]:
@@ -134,6 +136,8 @@ def _recover_smaller(
     """
     from playwright.sync_api import expect
 
+    from tools.studio_owned_worker_journey import expect_computed_chart
+
     manifest = page.request.get(url + "deploy-manifest.json").json()
     binary_bytes = next(
         row["bytes"]
@@ -145,7 +149,7 @@ def _recover_smaller(
     expect(play.get_by_role("img", name=_ORDER)).to_have_count(0)
     smaller = play.get_by_role("button", name="Apply smaller supported configuration", exact=False)
     smaller.click()
-    expect(play.get_by_role("img", name=_ORDER)).to_be_visible()
+    expect_computed_chart(play)
     expect(plan.get_by_role("alert")).to_have_count(0)
     expect(play.get_by_label("Topology")).to_have_value("networked")
     expect(plan).to_contain_text("float64")
@@ -179,10 +183,12 @@ def _refuse_wall_clock(page: Page, play: Locator, plan: Locator) -> dict[str, ob
     """
     from playwright.sync_api import expect
 
+    from tools.studio_owned_worker_journey import expect_computed_chart
+
     play.get_by_label("Memory ceiling (KiB)").fill("4096")
     play.get_by_label("Topology").select_option("mean-field")
     expect(plan).to_contain_text("mean-field")
-    expect(play.get_by_role("img", name=_ORDER)).to_be_visible()
+    expect_computed_chart(play)
     before_deadline = page.evaluate(_ALLOCATIONS)
     workers_before_deadline = page.evaluate(_WORKERS)
     wall_clock = play.get_by_label("Wall-clock ceiling (ms; optional)")
@@ -192,7 +198,7 @@ def _refuse_wall_clock(page: Page, play: Locator, plan: Locator) -> dict[str, ob
     assert page.evaluate(_ALLOCATIONS) == before_deadline
     assert page.evaluate(_WORKERS) == workers_before_deadline
     wall_clock.fill("")
-    expect(play.get_by_role("img", name=_ORDER)).to_be_visible()
+    expect_computed_chart(play)
     return {"outcome": "unsupported-wall-clock-refused", "allocations": before_deadline}
 
 
@@ -214,9 +220,11 @@ def _walk(page: Page, url: str) -> list[dict[str, object]]:
     """
     from playwright.sync_api import expect
 
+    from tools.studio_owned_worker_journey import expect_computed_chart
+
     page.goto(url, wait_until="networkidle")
     play = page.locator(".qsp-play")
-    expect(play.get_by_role("img", name=_ORDER)).to_be_visible()
+    expect_computed_chart(play)
     cylinder = "phase-space cylinder: oscillator phases over time"
     expect(page.get_by_role("img", name=cylinder)).to_be_visible()
     plan = play.get_by_role("region", name="Resource plan")

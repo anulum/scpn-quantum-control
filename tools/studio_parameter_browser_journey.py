@@ -110,8 +110,10 @@ def _check_built(built: Page, preview: str, completed: list[str]) -> None:
     """
     from playwright.sync_api import expect
 
+    from tools.studio_owned_worker_journey import expect_computed_chart
+
     built.goto(preview, wait_until="networkidle")
-    expect(built.get_by_role("img", name="order parameter over time")).to_be_visible()
+    expect_computed_chart(built)
     verified = built.get_by_text("verified against the committed ground truth", exact=False)
     expect(verified).to_be_visible()
     built.get_by_role("link", name="Edit source parameters in Workspace").click()

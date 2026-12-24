@@ -214,11 +214,12 @@ def _ui_roundtrip(run: _Run) -> tuple[dict[str, object], Locator]:
     """
     from playwright.sync_api import expect
 
+    from tools.studio_owned_worker_journey import expect_computed_chart
     from tools.studio_workspace_browser_ui import run_empty_project_ui
 
     page = run.context.new_page()
     page.goto(run.preview, wait_until="networkidle")
-    expect(page.get_by_role("img", name="order parameter over time")).to_be_visible()
+    expect_computed_chart(page)
     ui = run_empty_project_ui(page)
     run.observed["ui_empty_project_roundtrip"] = ui
     fresh_ui = run.clean.new_page()

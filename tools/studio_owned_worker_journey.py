@@ -62,6 +62,9 @@ _OBSERVE_WORKERS = """(() => {
 })();"""
 
 
+# The playground computes the requested trajectory and then the committed reference, each in its own worker with a
+# limit of five seconds. The chart appears after both. The last five seconds leave time to start the workers.
+_COMPUTED_CHART_TIMEOUT_MS = 15_000
 _VERIFIED = "verified against the committed ground truth"
 _BOUNDARIES = ("cancel", "replacement", "route", "project", "timeout")
 _NAVIGATE_AWAY = (
@@ -181,6 +184,21 @@ class _Transport:
         self.held.clear()
 
 
+def expect_computed_chart(surface: Page | Locator) -> None:
+    """Require the playground chart within the time that the playground allows its own runs.
+
+    Parameters
+    ----------
+    surface
+        The page or the playground region that shows the chart.
+
+    """
+    from playwright.sync_api import expect
+
+    chart = surface.get_by_role("img", name="order parameter over time")
+    expect(chart).to_be_visible(timeout=_COMPUTED_CHART_TIMEOUT_MS)
+
+
 def _expect_verified(play: Locator) -> None:
     """Require the chart and its verification against the committed reference.
 
@@ -192,7 +210,7 @@ def _expect_verified(play: Locator) -> None:
     """
     from playwright.sync_api import expect
 
-    expect(play.get_by_role("img", name="order parameter over time")).to_be_visible()
+    expect_computed_chart(play)
     expect(play.get_by_text(_VERIFIED, exact=False)).to_be_visible()
 
 
