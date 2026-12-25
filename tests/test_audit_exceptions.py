@@ -26,6 +26,9 @@ from tools.audit_exceptions import (
 
 TOOL = REPOSITORY / "tools" / "audit_exceptions.py"
 PILLOW = "CVE-2026-137940"
+ANYIO = "GHSA-g36m-r6gw-cj73"
+METEORJSON = ["GHSA-qqhf-38q8-r27p", "GHSA-qrww-563p-hxwh", "GHSA-42ff-wvjr-wm4m"]
+PYDANTIC = ["GHSA-955g-x97g-8mcp", "GHSA-gj4f-r7mf-jjxh", "GHSA-3r8g-cqwr-jr29"]
 LAST_DAY = date(2027, 1, 7)
 
 
@@ -39,14 +42,18 @@ def test_only_the_named_locks_need_an_exception() -> None:
                 accepted
             )
     assert needed == {
-        "py312": [PILLOW],
-        "py313": [PILLOW],
-        "py315": [PILLOW],
+        "py312": [PILLOW, ANYIO, *METEORJSON],
+        "py313": [PILLOW, ANYIO, *METEORJSON],
+        "py315": [PILLOW, ANYIO, *METEORJSON],
         "sdk-cirq-py315": [PILLOW],
+        "sdk-dwave-py315": METEORJSON,
+        "sdk-ibm-py315": METEORJSON,
+        "sdk-iqm-py313": PYDANTIC,
         "sdk-pasqal-py315": [PILLOW],
         "sdk-quandela-py313": [PILLOW],
-        "sdk-quera-py313": [PILLOW],
-        "sdk-strangeworks-py315": ["CVE-2026-85394", "CVE-2024-23342"],
+        "sdk-quera-py313": [PILLOW, ANYIO],
+        "sdk-rigetti-py312": [ANYIO],
+        "sdk-strangeworks-py315": ["CVE-2026-85394", "CVE-2024-23342", ANYIO],
         "topology-py313": [PILLOW],
         "xvalidate-py312": [PILLOW],
     }
@@ -54,11 +61,13 @@ def test_only_the_named_locks_need_an_exception() -> None:
 
 def test_each_exception_names_one_release_a_reason_and_a_day() -> None:
     """No exception is open-ended, unexplained or valid for more than one release."""
-    assert len({item.advisory for item in EXCEPTIONS}) == len(EXCEPTIONS) == 3
+    assert len({item.advisory for item in EXCEPTIONS}) == len(EXCEPTIONS) == 10
     for item in EXCEPTIONS:
-        assert re.fullmatch(r"CVE-\d{4}-\d{4,}", item.advisory)
+        assert re.fullmatch(r"CVE-\d{4}-\d{4,}|GHSA(-[2-9cfghjmpqrvwx]{4}){3}", item.advisory)
         assert re.fullmatch(r"[a-z0-9-]+==\d+(\.\d+)+", item.pin)
-        assert item.reason.startswith("No fixed release. ")
+        assert re.match(
+            r"No fixed release\. |Fixed in [\d.]+, but iqm-client up to [\d.]+ needs ", item.reason
+        )
         assert item.review_by == LAST_DAY
 
 

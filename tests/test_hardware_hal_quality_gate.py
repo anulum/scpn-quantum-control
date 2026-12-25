@@ -345,7 +345,7 @@ def test_provider_advisory_disposition_expires_before_audit_execution(tmp_path: 
     assert (expired.returncode, expired.stdout) == (2, "")
     assert expired.stderr.endswith(
         "review these exceptions: CVE-2026-85394 (python-jose==3.5.0), "
-        "CVE-2024-23342 (ecdsa==0.19.2)\n"
+        "CVE-2024-23342 (ecdsa==0.19.2), GHSA-g36m-r6gw-cj73 (anyio==4.16.0)\n"
     )
     assert not list(tmp_path.iterdir())
 

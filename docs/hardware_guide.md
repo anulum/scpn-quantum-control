@@ -229,14 +229,24 @@ affected older version. SDK compatibility tests and advisory audits provide
 different evidence. A successful native codec does not resolve a dependency
 advisory, establish cloud authentication or prove physical hardware operation.
 
-Three upstream advisories without a fixed release have a named exception,
-reviewed on 23 December 2026 and valid through 7 January 2027. Strangeworks
+Ten upstream advisories have a named exception, reviewed on 23 and 25 December
+2026 and valid through 7 January 2027. Seven have no fixed release. Strangeworks
 needs `python-jose` (CVE-2026-85394) and `ecdsa` (CVE-2024-23342); its fixtures
 authenticate no cloud client, verify no external JWT and perform no signing, key
 generation or ECDH. Matplotlib needs `pillow` 13.0.0 (CVE-2026-137940), whose
 `ImageMath` can end the process on a crafted image; neither Matplotlib nor this
-package uses that module, but an application that does must judge it. The list is
-in `tools/audit_exceptions.py`. An exception holds only for the named release,
+package uses that module, but an application that does must judge it. `anyio`
+4.16.0 (GHSA-g36m-r6gw-cj73) runs a single path given to `run_process` or
+`open_process` through the shell; this package calls neither. The other three
+of these seven concern `meteorjson` and follow below.
+
+The last three concern `pydantic` 2.12.5 in the IQM lock (GHSA-955g-x97g-8mcp,
+GHSA-gj4f-r7mf-jjxh and GHSA-3r8g-cqwr-jr29). Releases from 2.14.2 contain the
+repairs, but `iqm-client` needs a release below 2.13, also in its version 37.1.1.
+The IQM packages declare no URL with several hosts, no `Fraction` and no
+dataclass that accepts extra data, which the three advisories need.
+
+The list is in `tools/audit_exceptions.py`. An exception holds only for the named release,
 and the audits refuse it from 8 January 2027 onward. These
 are unresolved vendor risks, not repaired vulnerabilities or qualification of
 the affected operations. Every other finding and audit failure still blocks.
@@ -247,8 +257,10 @@ exception for them. `samplomatic` 0.22 and `dwave-cloud-client` 0.14.11 use
 until 31 May 2027. `dwave-cloud-client` uses `diskcache-community` with its
 `SafeJSONDisk`, which never reads a pickle. `meteorjson` 3.13.0 has three later
 advisories of its own (GHSA-qqhf-38q8-r27p, GHSA-qrww-563p-hxwh and
-GHSA-42ff-wvjr-wm4m) without a fixed release on 23 December 2026. The Python
-advisory database does not list them, so the audit does not report them. This
+GHSA-42ff-wvjr-wm4m) without a fixed release on 25 December 2026. The Python
+advisory database lists none of the seven advisories of `anyio`, `meteorjson`
+and `pydantic`, so the audit does not report them; the exceptions keep their day
+of review. This
 package never imports `meteorjson`, and CI passes it no untrusted input; a
 deployment that serialises untrusted data through these SDKs must judge them.
 

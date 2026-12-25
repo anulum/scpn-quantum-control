@@ -13,6 +13,10 @@ the package at one version, the reason and the last day on which it holds. It
 applies only to a lock that pins exactly this version, so a new release is
 audited without it. After the last day this command fails, and the audit with it.
 
+Some advisories stand only in the repository of the package. The audit does not
+report them yet. They are listed here so that their day of review is kept, and so
+that the audit accepts them when its database takes them over.
+
 Every audit job asks this command; none names an advisory itself.
 """
 
@@ -39,7 +43,7 @@ class AuditException:
     Attributes
     ----------
     advisory
-        Identifier under which the audit reports the advisory.
+        Identifier of the advisory. The audit compares it with every name of a finding.
     pin
         The affected release as ``name==version``.
     review_by
@@ -76,6 +80,59 @@ EXCEPTIONS: Final[tuple[AuditException, ...]] = (
         date(2027, 1, 7),
         "No fixed release. The codec tests of the provider SDK neither sign nor generate a key, "
         "and they perform no ECDH.",
+    ),
+    AuditException(
+        "GHSA-g36m-r6gw-cj73",
+        "anyio==4.16.0",
+        date(2027, 1, 7),
+        "No fixed release. run_process and open_process run a single path through the shell. "
+        "This project calls neither. Of the packages that need AnyIO only the MCP client does, "
+        "and it passes a list.",
+    ),
+    AuditException(
+        "GHSA-qqhf-38q8-r27p",
+        "meteorjson==3.13.0",
+        date(2027, 1, 7),
+        "No fixed release. Serialising an object of a class made at run time keeps memory. "
+        "This project does not import MeteorJSON and hands the SDKs that use it no "
+        "such object.",
+    ),
+    AuditException(
+        "GHSA-qrww-563p-hxwh",
+        "meteorjson==3.13.0",
+        date(2027, 1, 7),
+        "No fixed release. A time zone that raises an error can end the process. "
+        "This project does not import MeteorJSON and hands the SDKs that use it no "
+        "datetime.",
+    ),
+    AuditException(
+        "GHSA-42ff-wvjr-wm4m",
+        "meteorjson==3.13.0",
+        date(2027, 1, 7),
+        "No fixed release. A NumPy datetime array can end the process. "
+        "This project does not import MeteorJSON and hands the SDKs that use it no "
+        "such array.",
+    ),
+    AuditException(
+        "GHSA-955g-x97g-8mcp",
+        "pydantic==2.12.5",
+        date(2027, 1, 7),
+        "Fixed in 2.14.0, but iqm-client up to 37.1.1 needs a release below 2.13. No IQM "
+        "package declares a URL with several hosts.",
+    ),
+    AuditException(
+        "GHSA-gj4f-r7mf-jjxh",
+        "pydantic==2.12.5",
+        date(2027, 1, 7),
+        "Fixed in 2.14.0, but iqm-client up to 37.1.1 needs a release below 2.13. No IQM "
+        "package declares a Fraction.",
+    ),
+    AuditException(
+        "GHSA-3r8g-cqwr-jr29",
+        "pydantic==2.12.5",
+        date(2027, 1, 7),
+        "Fixed in 2.14.2, but iqm-client up to 37.1.1 needs a release below 2.13. No TypedDict "
+        "or dataclass of the IQM packages accepts extra data.",
     ),
 )
 

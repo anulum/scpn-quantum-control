@@ -4,6 +4,10 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Security: seven advisories have a named exception until 7 January 2027. No release repairs `anyio` 4.16.0
+  (GHSA-g36m-r6gw-cj73) and `meteorjson` 3.13.0 (GHSA-qqhf-38q8-r27p, GHSA-qrww-563p-hxwh, GHSA-42ff-wvjr-wm4m).
+  `pydantic` 2.12.5 (GHSA-955g-x97g-8mcp, GHSA-gj4f-r7mf-jjxh, GHSA-3r8g-cqwr-jr29) stands only in the lock of the IQM
+  tests, because `iqm-client` refuses the repaired releases. This package does not use the affected functions.
 - Security: the lock of the Studio portal takes `undici` 7.30.5, `markdown-it` 14.4.0, `minimatch` 11.0.22 and
   `@isaacs/nonrecursive-glob-match` 1.1.10. The advisories name, among others, a bypass of certificate validation
   (GHSA-fgj4-8x8v-fqhm) and texts that take seconds to parse (GHSA-fr4w-pm8g-6jv6). All four are build and
