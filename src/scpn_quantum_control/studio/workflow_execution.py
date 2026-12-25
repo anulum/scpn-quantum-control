@@ -184,8 +184,10 @@ def workflow_runtime_identity(
         origin = Path(spec.origin)
         originals = (
             [origin]
-            if spec.submodule_search_locations is None or name == "scpn_quantum_engine"
-            else sorted(origin.parent.rglob("*.py")) + sorted(origin.parent.rglob("*.so"))
+            if spec.submodule_search_locations is None
+            else sorted(origin.parent.rglob("*.py"))
+            + sorted(origin.parent.rglob("*.so"))
+            + sorted(origin.parent.rglob("*.pyd"))
         )
         if len(originals) > 4096:
             raise ValueError("original native dependency source inventory exceeds bound")

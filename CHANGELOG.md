@@ -4,6 +4,9 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Fixed: a Studio workflow no longer reuses saved stages after the installed Rust engine changed. For an engine from a
+  wheel, the identity of the runtime held only the Python wrapper and not the native extension that computes. It now
+  holds every Python file and extension of the package. Journals of such an installation run their stages once more.
 - Security: seven advisories have a named exception until 7 January 2027. No release repairs `anyio` 4.16.0
   (GHSA-g36m-r6gw-cj73) and `meteorjson` 3.13.0 (GHSA-qqhf-38q8-r27p, GHSA-qrww-563p-hxwh, GHSA-42ff-wvjr-wm4m).
   `pydantic` 2.12.5 (GHSA-955g-x97g-8mcp, GHSA-gj4f-r7mf-jjxh, GHSA-3r8g-cqwr-jr29) stands only in the lock of the IQM

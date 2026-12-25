@@ -492,3 +492,43 @@ finally:
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout == ""
+
+
+def test_engine_wheel_includes_loaded_binary_in_runtime_snapshot(tmp_path: Path) -> None:
+    """A wheel wrapper and its native extension both contribute to resume identity."""
+    pytest.importorskip("scpn_quantum_engine", reason="requires the installed Rust engine")
+    repo = Path(__file__).resolve().parents[1]
+    source = tmp_path / "workflow.json"
+    source.write_text(json.dumps(definition().to_dict()), encoding="utf-8")
+    script = """
+import json
+from pathlib import Path
+import scpn_quantum_engine as engine
+from scpn_quantum_control.studio.executive_cli import build_default_registry
+from scpn_quantum_control.studio.workflow_contracts import parse_workflow
+from scpn_quantum_control.studio.workflow_execution import workflow_runtime_identity
+
+definition = parse_workflow(json.loads(Path("workflow.json").read_text(encoding="utf-8")))
+stamps = {}
+workflow_runtime_identity(build_default_registry(), definition, source_stamps=stamps)
+wrapper = Path(engine.__file__).resolve()
+native = Path(engine.scpn_quantum_engine.__file__).resolve()
+assert wrapper != native and wrapper.name == "__init__.py"
+included = {path.resolve() for path in stamps}
+assert wrapper in included
+assert native in included, native
+"""
+    env = {
+        **os.environ,
+        "PYTHONPATH": os.pathsep.join(map(str, (repo / "src", repo / "oscillatools/src"))),
+    }
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=180,
+    )
+    assert result.returncode == 0, result.stderr
