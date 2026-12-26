@@ -211,11 +211,7 @@ export async function parseWorkflowJournal(
     )
       throw new WorkflowRefusal("original attempt output digest differs");
     const evaluated = row["evaluated"];
-    if (
-      typeof evaluated !== "boolean" ||
-      (status === "complete" && !evaluated) ||
-      (status === "blocked" && evaluated)
-    )
+    if (typeof evaluated !== "boolean" || evaluated !== (status !== "blocked"))
       throw new WorkflowRefusal("attempt evaluation accounting differs");
     const previous = latest.get(`${cid}:${sid}`);
     if (previous?.status === "complete" && previous.fingerprint === row["fingerprint"])

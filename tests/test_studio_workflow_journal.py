@@ -326,3 +326,33 @@ def test_actual_completed_child_refuses_corrupted_dependency_history(fault: str)
     ):
         parse_workflow_journal(wire, definition)
     assert write_json(wire) == before
+
+
+@pytest.mark.parametrize(
+    "status",
+    ["complete", "running", "cancelled", "interrupted", "failed", "blocked", "gated"],
+)
+def test_original_attempt_charge_follows_status(status: str) -> None:
+    """Refuse a changed charge even when the declared total is adjusted to match."""
+    corpus = cast(
+        dict[str, dict[str, object]],
+        read_json((Path(__file__).parent / "data/studio_workflow/reservations.json").read_text()),
+    )
+    case = corpus[status]
+    definition = parse_workflow(case["definition"])
+    journal = parse_workflow_journal(case["journal"], definition)
+    index = cast(int, case["index"])
+    entry = journal.entries[index]
+    assert entry.status == status
+    assert entry.evaluated is (status != "blocked")
+    wire = journal.to_dict()
+    body = cast(dict[str, object], wire["body"])
+    row = cast(list[dict[str, object]], body["entries"])[index]
+    row["evaluated"] = not entry.evaluated
+    body["evaluations"] = journal.evaluations + (-1 if entry.evaluated else 1)
+    with pytest.raises(ValueError, match="attempt evaluation accounting differs"):
+        parse_workflow_journal(wire, definition)
+    body["evaluations"] = journal.evaluations
+    row["evaluated"] = int(entry.evaluated)
+    with pytest.raises(ValueError, match="attempt evaluation accounting differs"):
+        parse_workflow_journal(wire, definition)

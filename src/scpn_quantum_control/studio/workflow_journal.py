@@ -289,11 +289,7 @@ def parse_workflow_journal(payload: object, definition: WorkflowDefinition) -> W
         ):
             raise ValueError("original attempt output digest differs")
         evaluated = row["evaluated"]
-        if (
-            not isinstance(evaluated, bool)
-            or (status == "complete" and not evaluated)
-            or (status == "blocked" and evaluated)
-        ):
+        if not isinstance(evaluated, bool) or evaluated != (status != "blocked"):
             raise ValueError("attempt evaluation accounting differs")
         previous = latest.get((cid, sid))
         if (

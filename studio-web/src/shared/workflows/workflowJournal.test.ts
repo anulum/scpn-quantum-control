@@ -306,3 +306,36 @@ it.each(["extensions-object", "empty-reason", "oversized-reason", "absent-output
     await expect(parseWorkflowJournal(wire, definition)).rejects.toThrow();
   },
 );
+
+describe("original attempt reservations", () => {
+  const corpus = readJson(
+    readFileSync("../tests/data/studio_workflow/reservations.json", "utf8"),
+  ) as Record<string, { definition: unknown; journal: Record<string, unknown>; index: bigint }>;
+
+  it.each(["complete", "running", "cancelled", "interrupted", "failed", "blocked", "gated"])(
+    "rejects a changed %s charge even when its total agrees",
+    async (status) => {
+      const example = corpus[status];
+      if (!example) throw new Error("missing original checkpoint");
+      const definition = parseWorkflow(example.definition);
+      const journal = await parseWorkflowJournal(example.journal, definition);
+      const index = Number(example.index);
+      const entry = journal.entries[index];
+      expect(entry?.status).toBe(status);
+      expect(entry?.evaluated).toBe(status !== "blocked");
+      const wire = workflowJournalDocument(journal);
+      const row = rows(wire)[index];
+      if (!row || !entry) throw new Error("missing original attempt");
+      row["evaluated"] = !entry.evaluated;
+      body(wire)["evaluations"] = journal.evaluations + (entry.evaluated ? -1n : 1n);
+      await expect(parseWorkflowJournal(wire, definition)).rejects.toThrow(
+        "attempt evaluation accounting differs",
+      );
+      body(wire)["evaluations"] = journal.evaluations;
+      row["evaluated"] = entry.evaluated ? 1n : 0n;
+      await expect(parseWorkflowJournal(wire, definition)).rejects.toThrow(
+        "attempt evaluation accounting differs",
+      );
+    },
+  );
+});

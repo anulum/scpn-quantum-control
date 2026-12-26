@@ -4,6 +4,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Fixed: the Studio checks the charge of every reservation when it opens a workflow checkpoint. Only a blocked stage
+  is free of charge.
 - Fixed: `scpn_quantum_control.diff_contract_audit` can be imported before `scpn_quantum_control.diff`. The five audit
   names of `scpn_quantum_control.diff` are loaded at their first use.
 - Fixed: the Studio refuses a method comparison whose costs or permissions contradict its budgets. The report shown
