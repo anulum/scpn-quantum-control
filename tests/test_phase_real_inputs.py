@@ -8,10 +8,11 @@
 """The parameter boundary must preserve scalar kinds before dtype promotion."""
 
 import math
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 from scpn_quantum_control.phase import qnode_circuit as qc
 from scpn_quantum_control.phase import qnode_transforms as scalar
@@ -30,8 +31,9 @@ def test_parameter_kinds(
     density: bool, execute: bool, values: list[object] | tuple[object, ...]
 ) -> None:
     """Reject booleans in mixed vectors while retaining integer and float inputs."""
-    cls = qc.PhaseQNodeDensityCircuit if density else qc.PhaseQNodeCircuit
+    cls: Any = qc.PhaseQNodeDensityCircuit if density else qc.PhaseQNodeCircuit
     model = cls(1, (("ry", (0,), 0), ("ry", (0,), 1)), "Z")
+    call: Any
     if density:
         call = (
             qc.execute_phase_qnode_density_matrix
@@ -79,9 +81,9 @@ def test_downstream_binding(name: str, mixed: bool) -> None:
 
 
 @pytest.mark.parametrize("dtype", [np.float32, np.float64, np.int32])
-def test_readonly_strided_angles(dtype: type) -> None:
+def test_readonly_strided_angles(dtype: type[np.generic]) -> None:
     """Check derivatives against RY(a), RX(b) and a Z measurement."""
-    angles = np.array([1, 99, 2, 98], dtype=dtype)[::2]
+    angles: NDArray[Any] = np.array([1, 99, 2, 98], dtype=dtype)[::2]
     angles.flags.writeable = False
     admitted = read_real_array("angles", angles, width=2)
     assert not np.shares_memory(angles, admitted)
@@ -104,11 +106,11 @@ def test_readonly_strided_angles(dtype: type) -> None:
 @pytest.mark.parametrize(
     "bad", [True, np.bool_(True), np.array(True), "1", 1j, np.array(1, dtype=object), np.ma.masked]
 )
-def test_late_batch_element_refused_before_first_call(bad: object) -> None:
+def test_late_batch_element_refused_before_first_call(bad: Any) -> None:
     """An invalid leaf in a later row must prevent earlier execution."""
-    calls = []
+    calls: list[NDArray[np.float64]] = []
 
-    def objective(x: np.ndarray) -> float:
+    def objective(x: NDArray[np.float64]) -> float:
         calls.append(x.copy())
         return float(np.cos(x[0]))
 
@@ -120,7 +122,7 @@ def test_late_batch_element_refused_before_first_call(bad: object) -> None:
 @pytest.mark.parametrize(
     "values", [[1, np.array(True), 0], np.array([1, 2], dtype=object), [0.0, np.inf], [1, np.nan]]
 )
-def test_invalid_scalar_kinds(values: object) -> None:
+def test_invalid_scalar_kinds(values: Any) -> None:
     """Object arrays and nonfinite data cannot become real parameters."""
     with pytest.raises(ValueError):
         read_real_array("params", values)
@@ -150,16 +152,18 @@ def test_existing_sparse_and_unused_slots_remain_accepted() -> None:
 @pytest.mark.parametrize("method", ["grad", "value_and_grad", "hessian", "jvp", "vjp"])
 def test_reject_first_invalid_objective_value(method: str) -> None:
     """A later boolean scalar must not become a shifted expectation."""
-    calls = []
+    calls: list[NDArray[np.float64]] = []
 
-    def objective(x: np.ndarray) -> float:
+    def objective(x: NDArray[np.float64]) -> float:
         calls.append(x.copy())
         if len(calls) == 2:
             return True
         return float(np.cos(x[0]))
 
     with pytest.raises(ValueError, match="real-valued"):
-        scalar.execute_phase_qnode_transform(method, objective, [0.2], tangent=[1], cotangent=1)
+        scalar.execute_phase_qnode_transform(
+            cast(Any, method), objective, [0.2], tangent=[1], cotangent=1
+        )
     assert len(calls) == 2
 
 
@@ -173,7 +177,7 @@ def test_exact_scalar_and_matrix_contracts() -> None:
     with pytest.raises(ValueError, match="nonnegative"):
         read_real_array("direction", [1], width=True)
     with pytest.raises(ValueError, match="unsupported"):
-        read_real_array("invalid", [1], kind="tensor")
+        read_real_array("invalid", [1], kind=cast(Any, "tensor"))
     with pytest.raises(ValueError, match="real-valued"):
         read_real_array("integer", [10**400])
     with pytest.raises(ValueError, match="real-valued"):
@@ -185,7 +189,7 @@ def test_exact_scalar_and_matrix_contracts() -> None:
 def test_ragged_batch_has_stable_diagnostic_before_execution() -> None:
     """Retain NumPy's diagnosis only as the chained cause."""
 
-    def objective(x: np.ndarray) -> float:
+    def objective(x: NDArray[np.float64]) -> float:
         pytest.fail("a ragged batch must never reach the objective")
 
     with pytest.raises(ValueError) as caught:
@@ -198,9 +202,9 @@ def test_ragged_batch_has_stable_diagnostic_before_execution() -> None:
 @pytest.mark.parametrize("at", [1, 2], ids=["initial", "shifted"])
 def test_scalar_transform_rejects_coercible_results(bad: Any, at: int) -> None:
     """A scalar return contract cannot be satisfied by float conversion alone."""
-    calls = []
+    calls: list[NDArray[np.float64]] = []
 
-    def objective(x: np.ndarray) -> Any:
+    def objective(x: NDArray[np.float64]) -> Any:
         calls.append(x.copy())
         if len(calls) == at:
             return bad

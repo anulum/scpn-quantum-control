@@ -8,9 +8,12 @@
 """Compare opt-in sharing to live kernels and independent analytic derivatives."""
 
 import json
+from collections.abc import Callable
+from typing import Any, cast
 
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 from scpn_quantum_control.differentiable import Parameter, ParameterShiftRule
 from scpn_quantum_control.differentiable_parameter_contracts import (
@@ -25,18 +28,18 @@ _RULE = multi_frequency_parameter_shift_rule([1.0, 2.0], prefer="evaluations")
 @pytest.mark.parametrize("route", ["jacfwd", "jacrev", "jvp", "vjp", "hessian"])
 def test_rectangular_probes(route: str) -> None:
     """Check order, orientation, exact derivatives and independent call totals."""
-    seen = []
+    seen: list[list[float]] = []
     scratch = np.empty(3)
 
-    def objective(x):
+    def objective(x: NDArray[np.float64]) -> NDArray[np.float64]:
         seen.append(x.tolist())
         a, b = x
         scratch[:] = np.sin(a), np.cos(b), np.cos(a - b)
         return scratch
 
-    def run(**kwargs):
+    def run(**kwargs: Any) -> Any:
         if route.startswith("jac"):
-            return v.execute_phase_qnode_vector_jacobian(route, objective, _X, **kwargs)
+            return v.execute_phase_qnode_vector_jacobian(cast(Any, route), objective, _X, **kwargs)
         if route == "hessian":
             return v.execute_phase_qnode_vector_hessian(objective, _X, **kwargs)
         if route == "vjp":
@@ -73,7 +76,7 @@ def test_rectangular_probes(route: str) -> None:
 def test_mask_and_multiple_terms() -> None:
     """Keep frozen columns zero even with a multi-frequency rule."""
 
-    def harmonic(x):
+    def harmonic(x: NDArray[np.float64]) -> list[float]:
         return [np.cos(2 * x[0]), np.sin(x[0]) + np.cos(x[1])]
 
     result = v.execute_phase_qnode_vector_jacobian(
@@ -84,6 +87,7 @@ def test_mask_and_multiple_terms() -> None:
         assume_pure=True,
         parameters=[Parameter("a"), Parameter("b", trainable=False)],
     )
+    assert result.execution_counts is not None and result.jacobian is not None
     assert result.execution_counts.shifted_calls == 4
     np.testing.assert_allclose(
         result.jacobian, [[-2 * np.sin(0.25), 0], [np.cos(0.125), 0]], rtol=0, atol=1e-12
@@ -92,12 +96,12 @@ def test_mask_and_multiple_terms() -> None:
 
 @pytest.mark.parametrize("bad", [[1.0], [True, 1.0], [np.nan, 0.0]])
 @pytest.mark.parametrize("order", [1, 2])
-def test_late_failure(bad: list, order: int) -> None:
+def test_late_failure(bad: list[float], order: int) -> None:
     """The final mixed probe is checked and counted even on failure."""
-    calls = []
+    calls: list[NDArray[np.float64]] = []
     total = 5 if order == 1 else 9
 
-    def objective(x):
+    def objective(x: NDArray[np.float64]) -> Any:
         calls.append(x.copy())
         return bad if len(calls) == total else np.cos(x)
 
@@ -121,11 +125,11 @@ def test_late_failure(bad: list, order: int) -> None:
         {"backend": "hardware", "shots": 256},
     ],
 )
-def test_no_implicit_sharing(options: dict) -> None:
+def test_no_implicit_sharing(options: dict[str, Any]) -> None:
     """Keep unavailable plans blocked, reject incompatible requests before calls."""
     kwargs = {"assume_pure": True, **options}
 
-    def unexpected(x):
+    def unexpected(x: NDArray[np.float64]) -> NDArray[np.float64]:
         pytest.fail("unexpected callback")
 
     try:
@@ -138,9 +142,9 @@ def test_no_implicit_sharing(options: dict) -> None:
 
 def test_point_overflow() -> None:
     """Do not invoke the callback at a non-finite shifted coordinate."""
-    seen = []
+    seen: list[list[float]] = []
 
-    def objective(x):
+    def objective(x: NDArray[np.float64]) -> list[float]:
         seen.append(x.tolist())
         return [0.0]
 
@@ -158,7 +162,7 @@ def test_point_overflow() -> None:
 def test_finite_outputs_overflow_derivative() -> None:
     """An overflow cannot become a successful shared Jacobian."""
 
-    def large(x):
+    def large(x: NDArray[np.float64]) -> list[float]:
         return [1e308 if x[0] > 0 else -1e308]
 
     with (
@@ -171,7 +175,7 @@ def test_finite_outputs_overflow_derivative() -> None:
 @pytest.mark.parametrize(
     "method", [v.execute_phase_qnode_vector_jvp, v.execute_phase_qnode_vector_vjp]
 )
-def test_finite_matrix_product_overflow(method) -> None:
+def test_finite_matrix_product_overflow(method: Callable[..., object]) -> None:
     """Reject non-finite directional products on the shared path."""
     with pytest.raises(ValueError, match="non-finite vector derivative"):
         method(lambda x: 2.0 * np.sin(x), [0.0], [1e308], assume_pure=True)

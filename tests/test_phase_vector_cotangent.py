@@ -7,8 +7,11 @@
 # SCPN Quantum Control — vector cotangent admission before parameter shifts
 """Count actual objective calls through the public vector pullback."""
 
+from typing import Any
+
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 from scpn_quantum_control.phase.qnode_vector_transforms import (
     execute_phase_qnode_vector_jacobian,
@@ -28,11 +31,11 @@ from scpn_quantum_control.phase.qnode_vector_transforms import (
         ([1], 1),
     ],
 )
-def test_invalid_cotangent_call_budget(direction: object, budget: int) -> None:
+def test_invalid_cotangent_call_budget(direction: Any, budget: int) -> None:
     """Only width validation may require one unshifted observation."""
-    seen = []
+    seen: list[NDArray[np.float64]] = []
 
-    def objective(x: np.ndarray) -> np.ndarray:
+    def objective(x: NDArray[np.float64]) -> NDArray[np.float64]:
         seen.append(x.copy())
         return np.cos(x)
 
@@ -45,21 +48,22 @@ def test_invalid_cotangent_call_budget(direction: object, budget: int) -> None:
 
 def test_valid_vector_pullback_keeps_call_count_and_width_checks() -> None:
     """Preserve the original public evaluation schedule and analytic VJP."""
-    seen = []
+    seen: list[NDArray[np.float64]] = []
 
-    def objective(x: np.ndarray) -> np.ndarray:
+    def objective(x: NDArray[np.float64]) -> NDArray[np.float64]:
         seen.append(x.copy())
         return np.cos(x)
 
     point = [0.125, 0.5]
     result = execute_phase_qnode_vector_vjp(objective, point, [1, 2])
+    assert result.vjp is not None
     np.testing.assert_allclose(result.vjp, -np.sin(point) * [1, 2], atol=1e-12, rtol=0)
     pullback_calls = len(seen)
     seen.clear()
     execute_phase_qnode_vector_jacobian("jacfwd", objective, point)
     assert len(seen) == pullback_calls
 
-    def changing(x: np.ndarray) -> np.ndarray:
+    def changing(x: NDArray[np.float64]) -> NDArray[np.float64]:
         return np.cos(x) if np.array_equal(x, point) else np.cos(x[:1])
 
     with pytest.raises(ValueError, match="output shape"):

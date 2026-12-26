@@ -8,9 +8,12 @@
 """Check declared coordinate identity before any local phase derivative work."""
 
 import json
+from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 from scpn_quantum_control.differentiable import Parameter
 from scpn_quantum_control.phase import param_shift as ps
@@ -18,9 +21,9 @@ from scpn_quantum_control.phase import qnode_transforms as scalar
 from scpn_quantum_control.phase import qnode_vector_transforms as vector
 
 
-def _invoke(route, objective, metadata):
+def _invoke(route: Any, objective: Callable[[NDArray[np.float64]], Any], metadata: Any) -> Any:
     x = [0.125, 0.5]
-    kw = {"parameters": metadata}
+    kw: dict[str, Any] = {"parameters": metadata}
     if route == "hvp":
         return scalar.execute_phase_qnode_hessian_vector_product(objective, x, x, **kw)
     if route == "batch":
@@ -72,11 +75,11 @@ def _invoke(route, objective, metadata):
     [[Parameter("a")], [Parameter("a")] * 2, [None, object()], 42],
     ids=["short", "duplicate", "objects", "nonsequence"],
 )
-def test_metadata_precedes_callback(route, bad) -> None:
+def test_metadata_precedes_callback(route: str | tuple[str, ...], bad: object) -> None:
     """Malformed coordinates cannot spend even the base observation."""
-    seen = []
+    seen: list[NDArray[np.float64]] = []
 
-    def objective(x):
+    def objective(x: NDArray[np.float64]) -> NDArray[np.float64] | float:
         seen.append(x.copy())
         return np.cos(x) if str(route).startswith(("vector", "shared")) else float(np.cos(x.sum()))
 
@@ -91,12 +94,12 @@ def test_metadata_precedes_callback(route, bad) -> None:
 @pytest.mark.parametrize(
     "route", ["vector_vjp", "vector_jvp", "vector_jac", "batch", "vjp", "jvp"]
 )
-def test_callback_cannot_rebind_slots(route) -> None:
+def test_callback_cannot_rebind_slots(route: str) -> None:
     """Retain original order and trainability across all components and rows."""
     metadata = [Parameter("a"), Parameter("b", trainable=False)]
-    seen = []
+    seen: list[NDArray[np.float64]] = []
 
-    def objective(x):
+    def objective(x: NDArray[np.float64]) -> NDArray[np.float64] | float:
         metadata.reverse()
         seen.append(x.copy())
         return np.cos(x) if route.startswith("vector") else float(np.cos(x.sum()))
@@ -121,11 +124,12 @@ def test_blocked_plan_still_dominates_metadata() -> None:
     blocked = vector.execute_phase_qnode_vector_hessian(
         lambda x: pytest.fail("called"), [0.5], adapter="jax", parameters=[]
     )
-    assert blocked.fail_closed and blocked.execution_counts.base_calls == 0
+    assert blocked.fail_closed and blocked.execution_counts is not None
+    assert blocked.execution_counts.base_calls == 0
 
 
 @pytest.mark.parametrize("bad", [{Parameter("a"), Parameter("b")}, "ab", {"a": 0, "b": 1}])
-def test_ambiguous_container_is_not_a_slot_order(bad) -> None:
+def test_ambiguous_container_is_not_a_slot_order(bad: object) -> None:
     """Do not allow map keys, unordered sets or text to stand for slots."""
     with pytest.raises(ValueError, match="ordered sequence"):
         _invoke("hvp", lambda x: pytest.fail("called"), bad)

@@ -7,8 +7,11 @@
 # SCPN Quantum Control — Phase Parameter Shift
 """Check gradient verification on the declared trainable subspace."""
 
+from typing import Any, cast
+
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 from scpn_quantum_control.differentiable import Parameter
 from scpn_quantum_control.differentiable_parameter_contracts import (
@@ -16,16 +19,21 @@ from scpn_quantum_control.differentiable_parameter_contracts import (
 )
 from scpn_quantum_control.phase.param_shift import (
     GradientVerificationCalls,
+    GradientVerificationResult,
     verify_parameter_shift_gradient,
 )
 
 
+def _verification(result: GradientVerificationResult) -> dict[str, Any]:
+    return cast(dict[str, Any], result.to_dict()["verification"])
+
+
 @pytest.mark.parametrize("mask", [(False, False), (True, False), (False, True), (True, True)])
 @pytest.mark.parametrize("terms", [1, 2])
-def test_active_coordinates_and_counts(mask, terms) -> None:
+def test_active_coordinates_and_counts(mask: tuple[bool, bool], terms: int) -> None:
     """Trace every point, including the unshifted analytic observation."""
     x = np.array([0.125, 0.5])
-    seen = []
+    seen: list[NDArray[np.float64]] = []
     rule = (
         None
         if terms == 1
@@ -33,7 +41,7 @@ def test_active_coordinates_and_counts(mask, terms) -> None:
     )
     params = [Parameter(str(i), trainable=flag) for i, flag in enumerate(mask)]
 
-    def objective(point):
+    def objective(point: NDArray[np.float64]) -> float:
         seen.append(point.copy())
         return float(np.cos(point.sum()))
 
@@ -52,7 +60,7 @@ def test_active_coordinates_and_counts(mask, terms) -> None:
     assert len(seen) == 1 + 2 * k * (terms + 1)
     for point in seen:
         np.testing.assert_array_equal(point[~np.array(mask)], x[~np.array(mask)])
-    assert cert.to_dict()["verification"] == {
+    assert _verification(cert) == {
         "schema_version": 2,
         "active_indices": np.flatnonzero(mask).tolist(),
         "status": "passed" if k else "no_trainable_parameters",
@@ -70,19 +78,19 @@ def test_active_error_is_still_rejected() -> None:
         parameters=[Parameter("a"), Parameter("b", trainable=False)],
     )
     assert not result.passed and result.max_abs_error > 1.0
-    assert result.to_dict()["verification"]["status"] == "failed"
+    assert _verification(result)["status"] == "failed"
 
 
 def test_empty_legacy_result_is_not_a_numerical_check() -> None:
     """Preserve legacy empty compatibility and expose zero coordinates checked."""
     result = verify_parameter_shift_gradient(lambda x: 1.0, [])
     assert result.passed and result.total_evaluations == 0
-    assert result.to_dict()["verification"]["status"] == "empty"
-    assert result.to_dict()["verification"]["total_calls"] == 1
+    assert _verification(result)["status"] == "empty"
+    assert _verification(result)["total_calls"] == 1
 
 
 @pytest.mark.parametrize("params", [[Parameter("p")] * 2, [object(), object()], [Parameter("a")]])
-def test_bad_metadata_costs_nothing(params) -> None:
+def test_bad_metadata_costs_nothing(params: Any) -> None:
     """Reject ambiguous coordinates before any objective call."""
     with pytest.raises(ValueError):
         verify_parameter_shift_gradient(
@@ -91,7 +99,7 @@ def test_bad_metadata_costs_nothing(params) -> None:
 
 
 @pytest.mark.parametrize("point", [[1.0e30], [True, 0.25]])
-def test_unverifiable_points_rejected_early(point) -> None:
+def test_unverifiable_points_rejected_early(point: list[float]) -> None:
     """Reject collapsed probe coordinates and promoted flags before the base."""
     with pytest.raises(ValueError):
         verify_parameter_shift_gradient(lambda x: pytest.fail("objective called"), point)
@@ -100,7 +108,7 @@ def test_unverifiable_points_rejected_early(point) -> None:
 def test_flag_on_finite_difference_only() -> None:
     """A flag returned at a small displacement cannot certify a constant."""
 
-    def objective(point):
+    def objective(point: NDArray[np.float64]) -> float:
         return True if 0 < abs(point[0] - 0.2) < 0.001 else 1.0
 
     with pytest.raises(ValueError, match="finite-difference probes"):
