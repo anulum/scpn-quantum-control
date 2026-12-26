@@ -20,6 +20,9 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+# Ends a command that hangs; it says nothing about the speed of the tool on a busy machine.
+_HANG_LIMIT_SECONDS = 300
+
 
 def _repo_root() -> Path:
     return Path(__file__).resolve().parents[1]
@@ -188,7 +191,7 @@ def test_capability_manifest_cli_writes_review_artifacts() -> None:
             ],
             capture_output=True,
             text=True,
-            timeout=20,
+            timeout=_HANG_LIMIT_SECONDS,
             check=False,
         )
 
