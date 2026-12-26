@@ -21,7 +21,6 @@ from _script_process import run_module
 pytest.importorskip("scpn_quantum_engine", reason="Rust engine (pyo3) not installed")
 pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
 
-from scpn_quantum_control.studio import executive_differentiate  # noqa: E402
 from scpn_quantum_control.studio import gradient_debugger_artifact as artifact  # noqa: E402
 from scpn_quantum_control.studio.program_ad_replay_artifact import (  # noqa: E402
     encode_replay_input,
@@ -74,24 +73,30 @@ def test_units_carry_the_exact_wasm_replay_input_and_every_trainable_mask(root: 
         assert unit["local_runner"]["params"] == unit["program"]
 
 
-def test_build_refuses_an_engine_refusal(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A unit the engine cannot replay is refused, not committed."""
-    monkeypatch.setattr(
-        executive_differentiate,
-        "_engine_value_and_gradient",
-        lambda _ir, _values: (_ for _ in ()).throw(RuntimeError("engine refused")),
-    )
+def test_build_refuses_an_engine_refusal(root: Path) -> None:
+    """The native engine rejects a square outside the finite range."""
+    ry, _ = artifact.gradient_debugger_unit_specs()
+    program = {
+        "inputs": [["theta", 1e200]],
+        "operations": [{"op": "mul", "inputs": ["theta", "theta"], "into": "z"}],
+        "output": "z",
+    }
     with pytest.raises(ValueError, match="differentiate refused unit 'ry-z-expectation'"):
-        artifact.build_gradient_debugger_artifact(root)
+        artifact.build_gradient_debugger_artifact(root, unit_specs=[{**ry, "program": program}])
 
 
-def test_build_refuses_disagreeing_finite_differences(
-    root: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A gradient finite differences do not confirm is refused."""
-    monkeypatch.setattr(executive_differentiate, "_GRADIENT_TOLERANCE", 0.0)
-    with pytest.raises(ValueError, match="finite differences disagree"):
-        artifact.build_gradient_debugger_artifact(root)
+def test_build_refuses_disagreeing_finite_differences(root: Path) -> None:
+    """Distinct inputs produce equal rounded sums despite a derivative of one."""
+    ry, _ = artifact.gradient_debugger_unit_specs()
+    program = {
+        "inputs": [["theta", 0.5]],
+        "operations": [{"op": "add", "inputs": ["theta", "1000000000000"], "into": "z"}],
+        "output": "z",
+    }
+    with pytest.raises(
+        ValueError, match="finite differences disagree for unit 'ry-z-expectation'"
+    ):
+        artifact.build_gradient_debugger_artifact(root, unit_specs=[{**ry, "program": program}])
 
 
 def test_build_refuses_an_undeclared_plan_cell(root: Path) -> None:
@@ -147,3 +152,31 @@ def test_module_entry_point_runs_main(tmp_path: Path) -> None:
     artifact.main(["--write", "--json-path", str(target)])
     result = run_module(artifact.__name__, "--check", "--json-path", target)
     assert result.returncode == 0, result.stderr
+
+
+def test_gradient_v1_policy_matches_both_producer_and_emitted_units(root: Path) -> None:
+    """Use the browser test's fixture to catch a one-sided policy change."""
+    from scpn_quantum_control.studio.executive import ExecutiveRequest, run_action
+    from scpn_quantum_control.studio.executive_differentiate import default_registry
+
+    path = Path(__file__).parent / "data" / "studio_gradient_v1.json"
+    policy = json.loads(path.read_text(encoding="utf-8"))
+    step = policy["step"]
+    units = _units(artifact.build_gradient_debugger_artifact(root))
+    assert units
+    for unit in units.values():
+        runner = unit["local_runner"]
+        request = ExecutiveRequest(
+            verb=runner["verb"], action_id=runner["action_id"], parameters=runner["params"]
+        )
+        result = run_action(request, registry=default_registry()).result
+        assert result is not None and result.status == "succeeded"
+        assert result.outputs["finite_difference_step"] == step
+        assert result.outputs["tolerance"] == policy["tolerance"]
+        check = unit["finite_difference"]
+        assert check["step"] == step
+        assert check["tolerance"] == policy["tolerance"]
+    for case in policy["unresolved"]:
+        value = float(case["value"])
+        assert (value - step == value) == (case["name"] in {"lower", "both"})
+        assert (value + step == value) == (case["name"] in {"upper", "both"})

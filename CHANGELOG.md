@@ -4,6 +4,10 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Fixed: the gradient debugger of the Studio refuses a unit whose finite differences are not verified, do not fit its
+  parameters, use another step or tolerance, or state another largest error than their values give.
+- Added: `gradient_debugger_unit_specs` returns copies of the committed specifications, and
+  `build_gradient_debugger_artifact` accepts other ones.
 - Fixed: the verification scripts that the Studio exports compare explicitly and end with an error also under `python
   -O`.
 - Added: `GradientVerificationCalls` in `scpn_quantum_control.phase.param_shift` holds the measured calls of a

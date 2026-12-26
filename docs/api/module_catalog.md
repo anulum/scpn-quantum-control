@@ -5,7 +5,7 @@ module-level class or function discoverable without importing optional
 provider, accelerator, or scientific dependencies.
 
 - **914 modules** across **42 package families**
-- **4915 documented public module-level symbols**
+- **4916 documented public module-level symbols**
 - **883 root-package exports** governed by the stable API surface
 
 The catalog is an inventory, not a stability or product claim. Start with
@@ -5915,9 +5915,9 @@ The QUANTUM studio's federation document for STUDIO/Hub ingestion.
 
 Build, write and check the committed units the Studio gradient debugger replays.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/studio/gradient_debugger_artifact.py) · Public symbols: **2**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/studio/gradient_debugger_artifact.py) · Public symbols: **3**
 
-**Functions:** `build_gradient_debugger_artifact()`, `main()`
+**Functions:** `gradient_debugger_unit_specs()`, `build_gradient_debugger_artifact()`, `main()`
 
 ### `scpn_quantum_control.studio.kuramoto_reference`
 

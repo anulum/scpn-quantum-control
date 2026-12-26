@@ -28,6 +28,7 @@ import itertools
 import json
 import math
 from collections.abc import Callable, Mapping, Sequence
+from copy import deepcopy
 from hashlib import sha256
 from pathlib import Path
 from typing import Any, Final
@@ -211,13 +212,22 @@ def _unit(spec: Mapping[str, Any], root: Path, cells: set[str]) -> dict[str, Any
     }
 
 
-def build_gradient_debugger_artifact(root: Path = REPO_ROOT) -> dict[str, object]:
+def gradient_debugger_unit_specs() -> tuple[Mapping[str, Any], ...]:
+    """Return independent copies of the committed build specifications."""
+    return deepcopy(_UNITS)
+
+
+def build_gradient_debugger_artifact(
+    root: Path = REPO_ROOT, *, unit_specs: Sequence[Mapping[str, Any]] | None = None
+) -> dict[str, object]:
     """Build the committed gradient-debugger units from their source owners.
 
     Parameters
     ----------
     root
         Repository root holding the reference and plan artefacts.
+    unit_specs
+        Trusted build specifications. Omit to use the committed units.
 
     Returns
     -------
@@ -231,6 +241,7 @@ def build_gradient_debugger_artifact(root: Path = REPO_ROOT) -> dict[str, object
         disagree, a linked plan cell is undeclared or a reference case is absent.
 
     """
+    specs = _UNITS if unit_specs is None else unit_specs
     cells = _plan_cells(root)
     return {
         "schema": GRADIENT_DEBUGGER_SCHEMA,
@@ -240,7 +251,7 @@ def build_gradient_debugger_artifact(root: Path = REPO_ROOT) -> dict[str, object
         "differentiate_claim_boundary": DIFFERENTIATE_CLAIM_BOUNDARY,
         "plan_source": PLAN_PATH.as_posix(),
         "reference_source": REFERENCE_PATH.as_posix(),
-        "units": [_unit(spec, root, cells) for spec in _UNITS],
+        "units": [_unit(spec, root, cells) for spec in specs],
     }
 
 

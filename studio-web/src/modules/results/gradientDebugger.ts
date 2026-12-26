@@ -181,7 +181,7 @@ function unit(raw: unknown, index: number): GradientUnit {
   const finiteDifference = record(row["finite_difference"], `${field}.finite_difference`);
   const runner = record(row["local_runner"], `${field}.local_runner`);
   const cellId = row["cell_id"];
-  return {
+  const parsed: GradientUnit = {
     unitId: text(row["unit_id"], `${field}.unit_id`),
     title: text(row["title"], `${field}.title`),
     objective: text(row["objective"], `${field}.objective`),
@@ -215,6 +215,33 @@ function unit(raw: unknown, index: number): GradientUnit {
       params: runner["params"],
     },
   };
+  const check = parsed.finiteDifference;
+  const gradient = parsed.expected.gradient;
+  if (finiteDifference["verified"] !== true)
+    throw new Error(`${field}.finite_difference is not verified`);
+  if (
+    parameters.length === 0 ||
+    gradient.length !== parameters.length ||
+    check.gradient.length !== parameters.length
+  )
+    throw new Error(`${field}.gradient dimensions disagree with parameters`);
+  // Version 1 is emitted with one fixed step and absolute error budget.
+  if (check.step !== 1e-5 || check.tolerance !== 1e-6)
+    throw new Error(`${field}.finite_difference policy differs from the v1 producer`);
+  let error = 0;
+  for (const [at, parameter] of parameters.entries()) {
+    const { value } = parameter;
+    if (!(value - check.step < value && value < value + check.step))
+      throw new Error(`${field}.parameters[${at}] cannot resolve the difference step`);
+    const actual = gradient[at];
+    const reference = check.gradient[at];
+    if (actual === undefined || reference === undefined)
+      throw new Error(`${field}.gradient[${at}] is missing`);
+    error = Math.max(error, Math.abs(actual - reference));
+  }
+  if (error !== check.maxAbsError || error > check.tolerance)
+    throw new Error(`${field}.finite_difference error disagrees or exceeds tolerance`);
+  return parsed;
 }
 
 /**
