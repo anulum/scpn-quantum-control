@@ -10,6 +10,8 @@ import { File } from "node:buffer";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import captured from "../../../../data/studio/method_comparison_cases.json";
+import { canonicalDigest } from "../../shared/contracts/canonical";
+import { readJson, writeJson } from "../../shared/contracts/jsonTransport";
 import { MethodComparison } from "./MethodComparison";
 
 afterEach(cleanup);
@@ -166,5 +168,30 @@ it("keeps exact original integer seeds and selected state from a native file", a
   ).toContain("9007199254740993");
   expect(screen.getByRole("table", { name: "All retained repetitions" }).textContent).toContain(
     "-0.0",
+  );
+});
+
+it("holds the prior blocked report when a replacement contradicts its cost permission", async () => {
+  render(<MethodComparison />);
+  await inspect(captured.cases["unknown-cost"]);
+  const original = screen.getByRole("table", { name: "All-run method summaries" }).textContent;
+  const wire = readJson(captured.cases.population) as {
+    schema: string;
+    body: { comparison: { cost_comparison_allowed: boolean } };
+    extensions: object;
+    sha256: string;
+  };
+  const { schema, body, extensions } = wire;
+  body.comparison.cost_comparison_allowed = false;
+  wire.sha256 = await canonicalDigest(schema, { schema, body, extensions });
+  fireEvent.change(screen.getByLabelText("Native method comparison JSON"), {
+    target: { value: writeJson(wire) },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Read native method comparison" }));
+  const alert = await screen.findByRole("alert", { name: "Method comparison import error" });
+  expect(alert.textContent).toContain("cost_comparison_allowed");
+  expect(screen.queryByText(/Source permits comparison/)).toBeNull();
+  expect(screen.getByRole("table", { name: "All-run method summaries" }).textContent).toBe(
+    original,
   );
 });

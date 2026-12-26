@@ -156,7 +156,7 @@ export function MethodComparison() {
           <button type="button" onClick={() => download(admitted)}>
             Download original method comparison
           </button>
-          {comparison.blockers.length > 0 ? (
+          {!comparison.cost_comparison_allowed ? (
             <div role="alert" aria-label="Native comparison refusal">
               <p>Source refuses ranking:</p>
               <ul>

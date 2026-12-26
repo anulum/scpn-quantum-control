@@ -41,7 +41,7 @@ export interface MethodBudget {
   /** Original exact admitted memory ceiling. */ readonly memory_limit_bytes: bigint | null;
   /** Original total wall-time ceiling in milliseconds. */ readonly wall_limit_ms: ComparisonScalar | null;
   /** Original unallocated advisory timer; it cannot fill a cost component. */ readonly observed_wall_ms: ComparisonScalar | null;
-  /** Full upstream sum, or unavailable; never recomputed in a view. */ readonly total_cost_ms: ComparisonScalar | null;
+  /** Checked source total, preserved as reported or null. */ readonly total_cost_ms: ComparisonScalar | null;
   /** Upstream resource admission result. */ readonly within_budget: boolean;
 }
 /** Original estimator interval, distinct from repeated-run variance or a coverage proof. */
@@ -82,7 +82,7 @@ export interface MethodPopulationSummary {
   /** Upstream full population cost, including failures, or unknown. */ readonly total_cost_ms: ComparisonScalar | null;
   /** Upstream candidate-minus-reference result, only when admitted. */ readonly difference_vs_reference: ComparisonScalar | null;
 }
-/** Full source-owned comparison; the browser performs no aggregation or scientific ranking. */
+/** The browser verifies cost sums and permissions. The source owns all totals and rankings. */
 export interface NativeMethodComparison {
   /** Exact source schema version. */ readonly schema: typeof METHOD_COMPARISON_SCHEMA;
   /** Explicit original reference method. */ readonly baseline_method: string;
@@ -154,6 +154,64 @@ function strings(value: unknown): string[] {
   require(Array.isArray(value));
   return value.map((item: unknown) => text(item));
 }
+class CostMismatch extends Error {}
+
+function checkCost(valid: boolean, field: string): void {
+  if (!valid) throw new CostMismatch(field);
+}
+
+function duration(value: unknown, field: string): ComparisonScalar | null {
+  if (value === null) return null;
+  const amount = scalar(value);
+  checkCost(amount >= 0, field);
+  return amount;
+}
+
+// Sum binary64 durations as integer multiples of 2^-1074. Round the exact
+// sum once, ties to even. Native math.fsum can overflow on an intermediate
+// addition. If only the native total is missing, reject that export.
+function costSum(parts: readonly (ComparisonScalar | null)[]): number | null {
+  const view = new DataView(new ArrayBuffer(8));
+  const hidden = 1n << 52n;
+  let units = 0n;
+  for (const part of parts) {
+    if (part === null) return null;
+    view.setFloat64(0, Number(part));
+    const bits = view.getBigUint64(0);
+    const exponent = (bits >> 52n) & 2047n;
+    const fraction = bits & (hidden - 1n);
+    units += exponent === 0n ? fraction : (hidden + fraction) << (exponent - 1n);
+  }
+  const drop = Math.max(0, units.toString(2).length - 53);
+  let rounded = units >> BigInt(drop);
+  if (drop > 0) {
+    const rest = units - (rounded << BigInt(drop));
+    const half = 1n << BigInt(drop - 1);
+    if (rest > half || (rest === half && (rounded & 1n) !== 0n)) rounded++;
+  }
+  const result = Number(rounded) * 2 ** (drop - 1074);
+  return Number.isFinite(result) ? result : null;
+}
+
+function verifyBudget(budget: Record<string, unknown>): void {
+  const total = costSum(
+    ["compilation_ms", "transfer_ms", "execution_ms"].map((key) => duration(budget[key], key)),
+  );
+  checkCost(budget["total_cost_ms"] === total, "runs.budget.total_cost_ms");
+  duration(budget["observed_wall_ms"], "observed_wall_ms");
+  const wall = duration(budget["wall_limit_ms"], "wall_limit_ms");
+  const peak = budget["peak_bytes"] === null ? null : count(budget["peak_bytes"]);
+  const memory = budget["memory_limit_bytes"] === null ? null : count(budget["memory_limit_bytes"]);
+  const within =
+    total !== null &&
+    wall !== null &&
+    total <= wall &&
+    peak !== null &&
+    memory !== null &&
+    peak <= memory;
+  checkCost(budget["within_budget"] === within, "within_budget");
+}
+
 function repetition(value: unknown): Record<string, unknown> {
   const row = fields(value, [
     "run_id",
@@ -186,18 +244,7 @@ function repetition(value: unknown): Record<string, unknown> {
     "total_cost_ms",
     "within_budget",
   ]);
-  for (const key of [
-    "compilation_ms",
-    "transfer_ms",
-    "execution_ms",
-    "wall_limit_ms",
-    "observed_wall_ms",
-    "total_cost_ms",
-  ])
-    nullableScalar(budget[key]);
-  for (const key of ["peak_bytes", "memory_limit_bytes"])
-    if (budget[key] !== null) count(budget[key]);
-  require(typeof budget["within_budget"] === "boolean");
+  verifyBudget(budget);
   const status = row["status"];
   require(status === "completed" || status === "failed" || status === "missing");
   if (status === "completed") {
@@ -276,7 +323,10 @@ export async function parseMethodComparison(raw: string): Promise<MethodComparis
     require(Array.isArray(result["blockers"]));
     const blockers = result["blockers"].map((value: unknown) => text(value, 4096));
     require(result["ranking_allowed"] === (blockers.length === 0));
-    require(result["cost_comparison_allowed"] !== true || result["ranking_allowed"] === true);
+    checkCost(
+      result["cost_comparison_allowed"] === result["ranking_allowed"],
+      "cost_comparison_allowed",
+    );
     const rawRuns = result["runs"];
     require(Array.isArray(rawRuns) && rawRuns.length > 0 && rawRuns.length <= 1000);
     const runs = rawRuns.map(repetition),
@@ -324,7 +374,16 @@ export async function parseMethodComparison(raw: string): Promise<MethodComparis
           missing.length === absent.length &&
           missing.every((id, i) => id === absent[i]),
       );
-      for (const key of ["mean", "sample_variance", "total_cost_ms", "difference_vs_reference"])
+      const budgets = group.map((run) => run["budget"] as MethodBudget);
+      const total = costSum(budgets.map((budget) => budget.total_cost_ms));
+      checkCost(row["total_cost_ms"] === total, "methods.total_cost_ms");
+      if (result["cost_comparison_allowed"]) {
+        checkCost(
+          total !== null && budgets.every((budget) => budget.within_budget),
+          "cost_comparison_allowed",
+        );
+      }
+      for (const key of ["mean", "sample_variance", "difference_vs_reference"])
         nullableScalar(row[key]);
     }
     require(
@@ -348,11 +407,11 @@ export async function parseMethodComparison(raw: string): Promise<MethodComparis
         body: body as unknown as MethodComparisonArtifact["body"],
       }),
     };
-  } catch {
+  } catch (error) {
+    const detail = error instanceof CostMismatch ? ` at ${error.message}` : "";
     return {
       ok: false,
-      message:
-        "Method comparison refused; the previous admitted comparison and workspace remain unchanged.",
+      message: `Method comparison refused${detail}. The previous admitted comparison and workspace remain unchanged.`,
     };
   }
 }

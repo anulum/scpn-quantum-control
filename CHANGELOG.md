@@ -4,6 +4,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Fixed: the Studio refuses a method comparison whose costs or permissions contradict its budgets. The report shown
+  before stays.
 - Security: the locks take `python-dotenv` 1.2.5 (GHSA-3f4c-pq79-c39p). The lock of the Studio portal takes `ws`
   8.23.4 (GHSA-w7p6-25gg-jppr, GHSA-rx28-c24h-x234, GHSA-25qv-j4h4-x525, GHSA-8862-65x6-997w).
 - Changed: the Python locks take `amazon-braket-sdk` 1.129.0 with its schemas 1.33.4 and simulator 1.43.4, `boto3` and
