@@ -4,8 +4,8 @@ This static catalog makes every ordinary Python module and every public
 module-level class or function discoverable without importing optional
 provider, accelerator, or scientific dependencies.
 
-- **913 modules** across **42 package families**
-- **4913 documented public module-level symbols**
+- **914 modules** across **42 package families**
+- **4914 documented public module-level symbols**
 - **883 root-package exports** governed by the stable API surface
 
 The catalog is an inventory, not a stability or product claim. Start with
@@ -4370,6 +4370,14 @@ Admit explicit physical density matrices without repairing their values.
 [Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/phase/density_input.py) · Public symbols: **1**
 
 **Functions:** `validate_density_matrix()`
+
+### `scpn_quantum_control.phase.derivative_coordinates`
+
+Bind ordered derivative metadata before any user callback.
+
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/phase/derivative_coordinates.py) · Public symbols: **1**
+
+**Functions:** `snapshot_parameters()`
 
 ### `scpn_quantum_control.phase.differentiable_audit`
 

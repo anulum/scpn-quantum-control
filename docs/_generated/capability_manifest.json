@@ -10,10 +10,10 @@
     "public_api_exports": 883,
     "public_documentation_pages": 385,
     "python_model_classes": 1728,
-    "python_model_source_modules": 913,
+    "python_model_source_modules": 914,
     "rust_pyo3_model_wrappers": 177,
     "rust_source_modules": 53,
-    "test_files": 1705
+    "test_files": 1706
   },
   "documentation": {
     "examples": [
@@ -742,7 +742,7 @@
       {
         "package": "phase",
         "path": "src/scpn_quantum_control/phase",
-        "python_modules": 128
+        "python_modules": 129
       },
       {
         "package": "psi_field",
@@ -8308,6 +8308,7 @@
       "src/scpn_quantum_control/phase/coupling_time_series_recovery.py",
       "src/scpn_quantum_control/phase/cross_domain_transfer.py",
       "src/scpn_quantum_control/phase/density_input.py",
+      "src/scpn_quantum_control/phase/derivative_coordinates.py",
       "src/scpn_quantum_control/phase/differentiable_audit.py",
       "src/scpn_quantum_control/phase/differentiable_audit_contracts.py",
       "src/scpn_quantum_control/phase/differentiable_readiness.py",
@@ -10808,6 +10809,7 @@
       "tests/test_phase_coupling_learning.py",
       "tests/test_phase_coupling_learning_quality_gate.py",
       "tests/test_phase_coupling_time_series_recovery.py",
+      "tests/test_phase_derivative_coordinates.py",
       "tests/test_phase_diagram.py",
       "tests/test_phase_diagram_branches.py",
       "tests/test_phase_differentiable_audit.py",

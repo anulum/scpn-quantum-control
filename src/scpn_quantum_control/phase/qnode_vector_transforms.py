@@ -18,6 +18,7 @@ from numpy.typing import ArrayLike, NDArray
 
 from ..differentiable import Parameter, ParameterShiftRule
 from ..real_inputs import checked_scalar_objective, read_real_array
+from .derivative_coordinates import snapshot_parameters
 from .param_shift import parameter_shift_gradient, parameter_shift_hessian
 from .qnode_execution_counts import (
     CallMeter,
@@ -277,6 +278,7 @@ def execute_phase_qnode_vector_jacobian(
 
         validate_reuse(assume_pure, backend, adapter, shots, allow_hardware)
         validate_execution_terms(shift_terms, rule)
+        parameters = snapshot_parameters(parameters, width=values.size)
         vector_value, jacobian, evaluations = _evaluate_vector_jacobian(
             objective,
             values,
@@ -339,6 +341,7 @@ def execute_phase_qnode_vector_hessian(
             return replace(result, execution_counts=meter.finish(result.supported))
         validate_reuse(assume_pure, backend, adapter, shots, allow_hardware)
         validate_execution_terms(shift_terms, rule, hessian=True)
+        parameters = snapshot_parameters(parameters, width=values.size)
         vector_value = _as_vector_output("objective(params)", meter.base(objective, values.copy()))
         if assume_pure:
             hessian_tensor = shared_derivative(
@@ -423,6 +426,7 @@ def execute_phase_qnode_vector_jvp(
             return replace(result, execution_counts=meter.finish(result.supported))
         validate_reuse(assume_pure, backend, adapter, shots, allow_hardware)
         validate_execution_terms(shift_terms, rule)
+        parameters = snapshot_parameters(parameters, width=values.size)
         vector_value, jacobian, evaluations = _evaluate_vector_jacobian(
             objective,
             values,
@@ -490,6 +494,7 @@ def execute_phase_qnode_vector_vjp(
             return replace(result, execution_counts=meter.finish(result.supported))
         validate_reuse(assume_pure, backend, adapter, shots, allow_hardware)
         validate_execution_terms(shift_terms, rule)
+        parameters = snapshot_parameters(parameters, width=values.size)
         cotangent_vector = _as_parameter_vector("cotangent", cotangent)
         if not cotangent_vector.size:
             raise ValueError("cotangent must not be empty")
@@ -559,6 +564,7 @@ def execute_phase_qnode_vmap_grad(
             return replace(result, execution_counts=meter.finish(result.supported))
 
         validate_execution_terms(shift_terms, rule)
+        parameters = snapshot_parameters(parameters, width=batch.shape[1])
         values: list[float] = []
         gradients: list[FloatArray] = []
         evaluate = checked_scalar_objective(objective)

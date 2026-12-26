@@ -4,6 +4,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Fixed: local Phase QNode derivatives copy the ordered parameter metadata before the first call. They refuse
+  duplicate names, malformed entries, unordered containers and mismatched widths. Hessians cover the full input space.
 - Fixed: gradient verification probes only trainable parameters, reports a request without one as unverified and
   states the measured calls beside the nominal budget.
 - Added: `assume_pure=True` lets native statevector Jacobians, JVPs, VJPs and vector Hessians share the shifted

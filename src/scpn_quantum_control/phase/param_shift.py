@@ -36,6 +36,7 @@ from ..differentiable import (
 from ..differentiable_transform_helpers import _normalise_parameters
 from ..hardware.classical import classical_exact_diag
 from ..real_inputs import read_real_array
+from .derivative_coordinates import snapshot_parameters
 from .gradient_backend import (
     QuantumGradientPlan,
     plan_quantum_gradient_backend,
@@ -516,8 +517,7 @@ def _validate_parameter_count(
     *,
     width: int,
 ) -> None:
-    if parameters is not None and len(tuple(parameters)) != width:
-        raise ValueError(f"parameters must contain {width} entries")
+    snapshot_parameters(parameters, width=width)
 
 
 def _second_order_diagonal_coefficient(rule: ParameterShiftRule) -> float:
@@ -669,7 +669,7 @@ def parameter_shift_gradient(
     return _core_parameter_shift_gradient(
         objective,
         values,
-        parameters=parameters,
+        parameters=snapshot_parameters(parameters),
         rule=rule,
     )
 
@@ -773,9 +773,7 @@ def verify_parameter_shift_gradient(
     if abs_tol is None or rel_tol is None:
         raise ValueError("absolute_tolerance and relative_tolerance must be provided")
 
-    snapshot = None if parameters is None else tuple(parameters)
-    if snapshot is not None and any(not isinstance(p, Parameter) for p in snapshot):
-        raise ValueError("parameters must contain Parameter entries")
+    snapshot = snapshot_parameters(parameters, width=values_vector.size)
     metadata = _normalise_parameters(values_vector, snapshot)
     active = tuple(i for i, p in enumerate(metadata) if p.trainable)
     resolved = _resolve_parameter_shift_rule(shift, rule=rule)

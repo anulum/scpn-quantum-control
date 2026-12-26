@@ -21,6 +21,7 @@ from scpn_quantum_control.phase.qnode_transform_contract_bindings import (
 )
 
 from ..real_inputs import checked_scalar_objective
+from .derivative_coordinates import snapshot_parameters
 from .qnode_execution_counts import CallMeter, validate_execution_terms
 
 _Result = TypeVar("_Result")
@@ -67,6 +68,8 @@ def execute_phase_qnode_transform(
     validate_execution_terms(
         shift_terms, rule, hessian=plan.transforms in {("hessian",), ("grad", "grad")}
     )
+    if plan.transforms != ("vmap", "grad"):
+        parameters = snapshot_parameters(parameters, width=values.size)
     if plan.transforms == ("grad",):
         gradient = _bindings.gradient()(
             _meter.kernel(objective), values, parameters=parameters, rule=rule
@@ -219,6 +222,7 @@ def execute_phase_qnode_hessian_vector_product(
     if plan.fail_closed:
         return _bindings.blocked()("hessian_vector_product", plan, values)
     validate_execution_terms(shift_terms, rule, hessian=True)
+    parameters = snapshot_parameters(parameters, width=values.size)
     hessian = _bindings.hessian()(
         _meter.kernel(objective), values, parameters=parameters, rule=rule
     )
