@@ -4,6 +4,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Changed: vector pullbacks check the cotangent before they evaluate shifted points. Only the check of its width can
+  need one base evaluation.
 - Changed: the circuit and transform inputs of the Phase QNode refuse booleans before the conversion to numbers. A
   scalar objective returns a finite real scalar at every evaluation: booleans, numeric text and one-element vectors
   are refused, zero-dimensional real arrays are accepted.

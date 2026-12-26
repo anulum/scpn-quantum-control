@@ -13,7 +13,7 @@
     "python_model_source_modules": 911,
     "rust_pyo3_model_wrappers": 177,
     "rust_source_modules": 53,
-    "test_files": 1701
+    "test_files": 1702
   },
   "documentation": {
     "examples": [
@@ -10945,6 +10945,7 @@
       "tests/test_phase_trainability_quality_gate.py",
       "tests/test_phase_transform_nesting.py",
       "tests/test_phase_transverse_order.py",
+      "tests/test_phase_vector_cotangent.py",
       "tests/test_phase_vqe.py",
       "tests/test_physics_accuracy.py",
       "tests/test_physics_first_tutorial.py",

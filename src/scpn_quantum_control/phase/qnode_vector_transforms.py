@@ -169,8 +169,13 @@ def _evaluate_vector_jacobian(
     parameters: Sequence[Parameter] | None,
     rule: ParameterShiftRule | None,
     shift_terms: int,
+    checked_base: FloatArray | None = None,
 ) -> tuple[FloatArray, FloatArray, int]:
-    vector_value = _as_vector_output("objective(params)", objective(params.copy()))
+    vector_value = (
+        _as_vector_output("objective(params)", objective(params.copy()))
+        if checked_base is None
+        else checked_base
+    )
     rows: list[FloatArray] = []
     for output_index in range(vector_value.size):
 
@@ -396,17 +401,19 @@ def execute_phase_qnode_vector_vjp(
     label = ".".join(plan.transforms)
     if plan.fail_closed:
         return _blocked_result(label, plan, params=values)
+    cotangent_vector = _as_parameter_vector("cotangent", cotangent)
+    if not cotangent_vector.size:
+        raise ValueError("cotangent must not be empty")
+    base = _as_vector_output("objective(params)", objective(values.copy()))
+    if cotangent_vector.shape != base.shape:
+        raise ValueError(f"cotangent must have shape {base.shape}, got {cotangent_vector.shape}")
     vector_value, jacobian, evaluations = _evaluate_vector_jacobian(
         objective,
         values,
         parameters=parameters,
         rule=rule,
         shift_terms=plan.support_plan.backend_plan.shift_terms,
-    )
-    cotangent_vector = _as_parameter_vector(
-        "cotangent",
-        cotangent,
-        width=jacobian.shape[0],
+        checked_base=base,
     )
     return _supported_result(
         label,

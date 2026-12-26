@@ -6517,7 +6517,7 @@
           "as_of": "committed declarations carry no observation time",
           "validity_domain": "the input states no validity scope"
         },
-        "source_digest": "a0e1efd265ea1ade48ed8112d20dbcfae27290d87cb9e6a9cf297e6d3e17fbfd",
+        "source_digest": "10c1d93c37bc3f19c524fc69a25d126a338010b35fb47bfb6fd27d5c3ecc76cc",
         "source_ref": "src/scpn_quantum_control/phase/qnode_vector_transforms.py",
         "status": "current",
         "validity_domain": null
@@ -6591,7 +6591,7 @@
           "as_of": "committed declarations carry no observation time",
           "validity_domain": "the input states no validity scope"
         },
-        "source_digest": "90af7a92ea7dc7b07734d5dd4c1f2117d9f6f9693ee8f0acd5dc827af57337ed",
+        "source_digest": "d8efad8af37ede672543cea0ff8e9c03b52f7b6a4fffb8bb972061808894eaf3",
         "source_ref": "README.md",
         "status": "current",
         "validity_domain": null
@@ -7579,8 +7579,8 @@
       }
     ],
     "schema": "quantum_atlas_snapshot.v1",
-    "source_commit": "6bb089017108d031cc29fb8306d42a18495de0d0",
+    "source_commit": "f6898de35c886d205b186bb20feb28fae2075907",
     "tombstones": []
   },
-  "snapshot_digest": "8a35c30ab8a86c36af469087a279bb3be3e468abba31415135631c3a298dd49f"
+  "snapshot_digest": "c648ade9c82caec23eb35f1d937263a4cc1a3a51a8e507bf08646703cd989dcf"
 }
