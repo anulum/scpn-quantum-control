@@ -796,10 +796,10 @@ def verify_parameter_shift_gradient(
     resolved = _resolve_parameter_shift_rule(shift, rule=rule)
     steps = (fd_step, *(float(delta) for delta, _ in resolved.terms))
     for i in active:
-        center = float(values_vector[i])
+        centre = float(values_vector[i])
         for delta in steps:
-            left, right = center - delta, center + delta
-            if not (np.isfinite(left) and np.isfinite(right) and left < center < right):
+            left, right = centre - delta, centre + delta
+            if not (np.isfinite(left) and np.isfinite(right) and left < centre < right):
                 raise ValueError(f"verification requires distinct finite probes at index {i}")
     analytic_calls = 0
     difference_calls = 0
