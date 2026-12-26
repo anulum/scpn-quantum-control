@@ -29,7 +29,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, Final
 
@@ -56,8 +56,15 @@ EXIT_REQUEST_ERROR: Final[int] = 2
 EXIT_GATED: Final[int] = 3
 
 
-def build_default_registry() -> ActionRegistry:
+def build_default_registry(
+    *, report_engine_error: Callable[[str], None] | None = None
+) -> ActionRegistry:
     """Return a registry with every shipped executive handler registered.
+
+    Parameters
+    ----------
+    report_engine_error
+        Optional recipient of differentiate engine diagnostics outside the sealed record.
 
     Returns
     -------
@@ -72,7 +79,7 @@ def build_default_registry() -> ActionRegistry:
     registry.register(AnalyseActionHandler())
     registry.register(BenchmarkActionHandler())
     registry.register(CompileActionHandler())
-    registry.register(DifferentiateActionHandler())
+    registry.register(DifferentiateActionHandler(report_engine_error=report_engine_error))
     registry.register(ExecuteActionHandler())
     registry.register(MitigateActionHandler())
     registry.register(ReplayActionHandler())
@@ -160,7 +167,8 @@ def run(argv: Sequence[str] | None = None) -> int:
 
     """
     ns = _parse_args(sys.argv[1:] if argv is None else argv)
-    registry = build_default_registry()
+    engine_errors: list[str] = []
+    registry = build_default_registry(report_engine_error=engine_errors.append)
     try:
         parameters = _load_parameters(ns.params, ns.params_file)
         request = ExecutiveRequest(
@@ -185,6 +193,12 @@ def run(argv: Sequence[str] | None = None) -> int:
         return EXIT_GATED
     if record.result.status == "failed":
         print(f"scpn-studio-run: failed: {record.result.error}", file=sys.stderr)
+        if engine_errors:
+            print(
+                f"scpn-studio-run: engine [{engine_errors[0]}]: install or reinstall "
+                "a compatible scpn-quantum-engine>=0.3.0 wheel in this Python environment",
+                file=sys.stderr,
+            )
         return EXIT_FAILED
     if ns.script_dir is not None:
         target = _write_script(record, ns.script_dir)

@@ -28,7 +28,7 @@ differentiation.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Final
 
 from .executive import (
@@ -209,17 +209,39 @@ def build_effect_ir(program: _NormalisedProgram) -> tuple[str, tuple[str, ...], 
     return json.dumps(ir, sort_keys=True, separators=(",", ":")), parameter_targets, values
 
 
-def _engine_value_and_gradient(ir: str, values: Sequence[float]) -> dict[str, Any]:
+def _import_failure(exc: ImportError) -> str:
+    if not isinstance(exc, ModuleNotFoundError) or exc.name != "scpn_quantum_engine":
+        return "load"
+    from importlib.metadata import PackageNotFoundError, distribution
+
+    try:
+        distribution("scpn-quantum-engine")
+    except PackageNotFoundError:
+        return "missing"
+    return "incomplete"
+
+
+def _engine_value_and_gradient(
+    ir: str, values: Sequence[float], report: Callable[[str], None] | None = None
+) -> dict[str, Any]:
     # No Python fallback: the record states that the compiled engine produced
     # the value and gradient, so a missing engine fails the action closed.
     try:
         import scpn_quantum_engine as engine
     except ImportError as exc:
+        if report is not None:
+            report(_import_failure(exc))
         raise RuntimeError(
             "the differentiate verb requires the compiled scpn_quantum_engine extension"
         ) from exc
 
-    raw = engine.program_ad_effect_ir_interpret_value_and_gradient(ir, list(values))
+    try:
+        evaluate = engine.program_ad_effect_ir_interpret_value_and_gradient
+    except AttributeError:
+        if report is not None:
+            report("symbol")
+        raise
+    raw = evaluate(ir, list(values))
     result: dict[str, Any] = json.loads(raw)
     if not result.get("supported") or result.get("value") is None:
         raise ValueError(f"program is not a supported bounded rational replay: {result}")
@@ -253,6 +275,9 @@ def _finite_difference_gradient(ir: str, values: Sequence[float]) -> list[float]
 
 class DifferentiateActionHandler(ActionHandler):
     """Executive handler for the read-only ``differentiate`` verb."""
+
+    def __init__(self, *, report_engine_error: Callable[[str], None] | None = None) -> None:
+        self._report_engine_error = report_engine_error
 
     @property
     def verb(self) -> str:
@@ -314,7 +339,7 @@ class DifferentiateActionHandler(ActionHandler):
         """
         program: _NormalisedProgram = dict(plan.parameters)
         ir, parameter_targets, values = build_effect_ir(program)
-        interpreted = _engine_value_and_gradient(ir, values)
+        interpreted = _engine_value_and_gradient(ir, values, self._report_engine_error)
         gradient = [float(component) for component in interpreted["gradient"]]
         finite_difference = _finite_difference_gradient(ir, values)
         max_abs_error = max(

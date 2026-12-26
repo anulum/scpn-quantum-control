@@ -4,6 +4,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Added: `scpn-studio-run differentiate` names on its error output whether the native engine is missing, incomplete,
+  cannot be loaded or lacks the function. The sealed record is unchanged.
 - Fixed: the differentiate action refuses a coordinate whose finite-difference step gives the same number.
 - Fixed: the gradient debugger of the Studio refuses a unit whose finite differences are not verified, do not fit its
   parameters, use another step or tolerance, or state another largest error than their values give.

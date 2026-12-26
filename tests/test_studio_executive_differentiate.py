@@ -12,6 +12,10 @@ from __future__ import annotations
 import ast
 import json
 import math
+import os
+import subprocess
+import tomllib
+from importlib.metadata import distribution
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -355,24 +359,82 @@ def test_a_program_that_leaves_the_range_of_numbers_fails_with_the_reason_of_the
     assert record.script is None
 
 
-def test_without_the_compiled_engine_the_action_fails_and_names_it(tmp_path: Path) -> None:
-    """An environment without the engine gives no value and no script."""
+@pytest.fixture(scope="module")
+def engine_free_python(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """One interpreter without the wheel, with separate per-process import roots."""
+    return python_without(tmp_path_factory.mktemp("reduced") / "env", "scpn-quantum-engine")
+
+
+@pytest.mark.parametrize("reason", ["missing", "incomplete", "load", "symbol"])
+def test_without_the_compiled_engine_the_action_fails_and_names_it(
+    tmp_path: Path, engine_free_python: Path, reason: str
+) -> None:
+    """Compare the sealed CLI failure against the same action without a CLI listener."""
+    repo = Path(__file__).resolve().parents[1]
+    dist = distribution("scpn-quantum-engine")
+    if reason == "incomplete":
+        metadata = next(p for p in dist.files or () if p.name == "METADATA")
+        (tmp_path / metadata.parent).mkdir()
+        (tmp_path / metadata).write_bytes(metadata.read_binary())
+    if reason in {"load", "symbol"}:
+        package = tmp_path / "scpn_quantum_engine"
+        package.mkdir()
+        if reason == "load":
+            wrapper = Path(str(dist.locate_file("scpn_quantum_engine/__init__.py")))
+            (package / "__init__.py").write_bytes(wrapper.read_bytes())
+    env = repository_environment()
+    # An installed wheel has no repository guard ahead of its package.
+    env["PYTHONPATH"] = os.pathsep.join(str(repo / part) for part in ("src", "oscillatools/src"))
+    params = json.dumps(_BILINEAR)
+    direct = subprocess.run(
+        [
+            engine_free_python,
+            "-c",
+            """
+import json, sys
+from scpn_quantum_control.studio.executive import ExecutiveRequest, run_action
+from scpn_quantum_control.studio.executive_differentiate import default_registry
+request = ExecutiveRequest("differentiate", "no-engine", json.loads(sys.argv[1]))
+print(json.dumps(run_action(request, registry=default_registry()).to_dict()))
+""",
+            params,
+        ],
+        env=env,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=300,
+    )
     completed = run_command(
         "scpn_quantum_control.studio.executive_cli:main",
         DIFFERENTIATE_VERB,
         "--action-id",
         "no-engine",
         "--params",
-        json.dumps(_BILINEAR),
-        python=python_without(tmp_path / "env", "scpn-quantum-engine"),
-        env=repository_environment(),
-    )
-    message = (
-        "RuntimeError: the differentiate verb requires the compiled scpn_quantum_engine extension"
+        params,
+        python=engine_free_python,
+        env=env,
+        cwd=tmp_path,
     )
     assert completed.returncode == EXIT_FAILED, completed.stderr
-    assert completed.stderr == f"scpn-studio-run: failed: {message}\n"
     record = json.loads(completed.stdout)
+    assert record == json.loads(direct.stdout)
+    message = record["result"]["error"]
+    if reason == "symbol":
+        assert message.startswith("AttributeError:")
+        assert "program_ad_effect_ir_interpret_value_and_gradient" in message
+    else:
+        assert message == (
+            "RuntimeError: the differentiate verb requires the compiled scpn_quantum_engine extension"
+        )
+    project = tomllib.loads((repo / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    (requirement,) = project["optional-dependencies"]["rust"]
+    assert completed.stderr == (
+        f"scpn-studio-run: failed: {message}\n"
+        f"scpn-studio-run: engine [{reason}]: install or reinstall "
+        f"a compatible {requirement} wheel in this Python environment\n"
+    )
     assert record["result"] == {"status": "failed", "outputs": {}, "error": message}
     assert record["script"] is None
 
