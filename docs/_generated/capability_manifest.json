@@ -13,7 +13,7 @@
     "python_model_source_modules": 913,
     "rust_pyo3_model_wrappers": 177,
     "rust_source_modules": 53,
-    "test_files": 1704
+    "test_files": 1705
   },
   "documentation": {
     "examples": [
@@ -10843,6 +10843,7 @@
       "tests/test_phase_jax_qnode_statevector_edges.py",
       "tests/test_phase_jax_qnode_transforms.py",
       "tests/test_phase_jax_qnode_transforms_integration.py",
+      "tests/test_phase_mask_verification.py",
       "tests/test_phase_model_training_evidence.py",
       "tests/test_phase_natural_gradient.py",
       "tests/test_phase_objective_audit.py",

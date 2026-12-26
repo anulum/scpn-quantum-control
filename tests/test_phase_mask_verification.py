@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SCPN Quantum Control — Phase Parameter Shift
+"""Check gradient verification on the declared trainable subspace."""
+
+import numpy as np
+import pytest
+
+from scpn_quantum_control.differentiable import Parameter
+from scpn_quantum_control.differentiable_parameter_contracts import (
+    multi_frequency_parameter_shift_rule,
+)
+from scpn_quantum_control.phase.param_shift import verify_parameter_shift_gradient
+
+
+@pytest.mark.parametrize("mask", [(False, False), (True, False), (False, True), (True, True)])
+@pytest.mark.parametrize("terms", [1, 2])
+def test_active_coordinates_and_counts(mask, terms) -> None:
+    """Trace every point, including the unshifted analytic observation."""
+    x = np.array([0.125, 0.5])
+    seen = []
+    rule = (
+        None
+        if terms == 1
+        else multi_frequency_parameter_shift_rule([1.0, 2.0], prefer="evaluations")
+    )
+    params = [Parameter(str(i), trainable=flag) for i, flag in enumerate(mask)]
+
+    def objective(point):
+        seen.append(point.copy())
+        return float(np.cos(point.sum()))
+
+    cert = verify_parameter_shift_gradient(objective, x, parameters=params, rule=rule)
+    k = sum(mask)
+    assert cert.passed == bool(k)
+    expected = -np.sin(x.sum()) * np.array(mask)
+    np.testing.assert_allclose(cert.analytic_gradient, expected, atol=1e-12, rtol=0)
+    np.testing.assert_allclose(cert.finite_difference_gradient, expected, atol=1e-9, rtol=0)
+    assert cert.total_evaluations == 8
+    assert len(seen) == 1 + 2 * k * (terms + 1)
+    for point in seen:
+        np.testing.assert_array_equal(point[~np.array(mask)], x[~np.array(mask)])
+    assert cert.to_dict()["verification"] == {
+        "schema_version": 2,
+        "active_indices": np.flatnonzero(mask).tolist(),
+        "status": "passed" if k else "no_trainable_parameters",
+        "analytic_calls": 1 + 2 * k * terms,
+        "finite_difference_calls": 2 * k,
+        "total_calls": len(seen),
+    }
+
+
+def test_active_error_is_still_rejected() -> None:
+    """An unsupported frequency cannot pass because another coordinate is frozen."""
+    result = verify_parameter_shift_gradient(
+        lambda x: float(np.sin(2 * x[0]) + x[1]),
+        [0.125, 0.5],
+        parameters=[Parameter("a"), Parameter("b", trainable=False)],
+    )
+    assert not result.passed and result.max_abs_error > 1.0
+    assert result.to_dict()["verification"]["status"] == "failed"
+
+
+def test_empty_legacy_result_is_not_a_numerical_check() -> None:
+    """Preserve legacy empty compatibility and expose zero coordinates checked."""
+    result = verify_parameter_shift_gradient(lambda x: 1.0, [])
+    assert result.passed and result.total_evaluations == 0
+    assert result.to_dict()["verification"]["status"] == "empty"
+    assert result.to_dict()["verification"]["total_calls"] == 1
+
+
+@pytest.mark.parametrize("params", [[Parameter("p")] * 2, [object(), object()], [Parameter("a")]])
+def test_bad_metadata_costs_nothing(params) -> None:
+    """Reject ambiguous coordinates before any objective call."""
+    with pytest.raises(ValueError):
+        verify_parameter_shift_gradient(
+            lambda x: pytest.fail("objective called"), [0.2, 0.3], parameters=params
+        )
+
+
+@pytest.mark.parametrize("point", [[1.0e30], [True, 0.25]])
+def test_unverifiable_points_rejected_early(point) -> None:
+    """Reject collapsed probe coordinates and promoted flags before the base."""
+    with pytest.raises(ValueError):
+        verify_parameter_shift_gradient(lambda x: pytest.fail("objective called"), point)
+
+
+def test_flag_on_finite_difference_only() -> None:
+    """A flag returned at a small displacement cannot certify a constant."""
+
+    def objective(point):
+        return True if 0 < abs(point[0] - 0.2) < 0.001 else 1.0
+
+    with pytest.raises(ValueError, match="finite-difference probes"):
+        verify_parameter_shift_gradient(objective, [0.2])

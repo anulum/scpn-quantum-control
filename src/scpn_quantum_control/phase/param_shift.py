@@ -33,7 +33,9 @@ from ..differentiable import (
 from ..differentiable import (
     parameter_shift_gradient_with_uncertainty as _core_parameter_shift_gradient_with_uncertainty,
 )
+from ..differentiable_transform_helpers import _normalise_parameters
 from ..hardware.classical import classical_exact_diag
+from ..real_inputs import read_real_array
 from .gradient_backend import (
     QuantumGradientPlan,
     plan_quantum_gradient_backend,
@@ -190,6 +192,13 @@ class GenericParameterShiftEvaluationPlan:
 
 
 @dataclass(frozen=True)
+class _VerificationCalls:
+    active_indices: tuple[int, ...]
+    analytic_calls: int
+    finite_difference_calls: int
+
+
+@dataclass(frozen=True)
 class GradientVerificationResult:
     """Finite-difference agreement certificate for parameter-shift gradients."""
 
@@ -205,15 +214,16 @@ class GradientVerificationResult:
     finite_difference_gradient: FloatArray
     parameter_shift_evaluations: int
     finite_difference_evaluations: int
+    verification: _VerificationCalls | None = None
 
     @property
     def total_evaluations(self) -> int:
-        """Objective evaluations spent on verification."""
+        """Legacy nominal 4N budget. Read verification for measured callback counts."""
         return self.parameter_shift_evaluations + self.finite_difference_evaluations
 
     def to_dict(self) -> dict[str, object]:
         """Return JSON-serialisable gradient verification evidence."""
-        return {
+        payload: dict[str, object] = {
             "method": self.method,
             "passed": self.passed,
             "max_abs_error": self.max_abs_error,
@@ -228,6 +238,20 @@ class GradientVerificationResult:
             "finite_difference_evaluations": self.finite_difference_evaluations,
             "total_evaluations": self.total_evaluations,
         }
+        if self.verification is not None:
+            receipt = self.verification
+            status = "passed" if self.passed else "failed"
+            if not receipt.active_indices:
+                status = "no_trainable_parameters" if self.parameters.size else "empty"
+            payload["verification"] = {
+                "schema_version": 2,
+                "active_indices": list(receipt.active_indices),
+                "status": status,
+                "analytic_calls": receipt.analytic_calls,
+                "finite_difference_calls": receipt.finite_difference_calls,
+                "total_calls": receipt.analytic_calls + receipt.finite_difference_calls,
+            }
+        return payload
 
 
 @dataclass(frozen=True)
@@ -367,9 +391,10 @@ def _finite_difference_gradient(
     values: FloatArray,
     *,
     step: float,
+    active_indices: tuple[int, ...],
 ) -> FloatArray:
     gradient = np.zeros_like(values, dtype=np.float64)
-    for index in range(values.size):
+    for index in active_indices:
         plus = values.copy()
         minus = values.copy()
         plus[index] += step
@@ -727,9 +752,12 @@ def verify_parameter_shift_gradient(
     This helper is designed for notebooks, CI conformance checks, and provider
     adapter smoke tests. It does not claim finite differences are a production
     gradient method; they are used as an independent local diagnostic for small,
-    smooth objectives.
+    smooth objectives. Compare only trainable coordinates. A nonempty
+    all-frozen input cannot certify a derivative. Empty vectors preserve their
+    legacy pass flag with status empty. The historical cost fields are nominal.
+    The verification receipt counts actual attempts on completed runs.
     """
-    values_vector = _as_finite_vector("values", values)
+    values_vector = read_real_array("values", values)
     fd_step = _validate_positive_threshold(
         "finite_difference_step",
         finite_difference_step,
@@ -745,17 +773,46 @@ def verify_parameter_shift_gradient(
     if abs_tol is None or rel_tol is None:
         raise ValueError("absolute_tolerance and relative_tolerance must be provided")
 
+    snapshot = None if parameters is None else tuple(parameters)
+    if snapshot is not None and any(not isinstance(p, Parameter) for p in snapshot):
+        raise ValueError("parameters must contain Parameter entries")
+    metadata = _normalise_parameters(values_vector, snapshot)
+    active = tuple(i for i, p in enumerate(metadata) if p.trainable)
+    resolved = _resolve_parameter_shift_rule(shift, rule=rule)
+    steps = (fd_step, *(float(delta) for delta, _ in resolved.terms))
+    for i in active:
+        center = float(values_vector[i])
+        for delta in steps:
+            left, right = center - delta, center + delta
+            if not (np.isfinite(left) and np.isfinite(right) and left < center < right):
+                raise ValueError(f"verification requires distinct finite probes at index {i}")
+    analytic_calls = 0
+    difference_calls = 0
+
+    def analytic_probe(point: FloatArray) -> float:
+        nonlocal analytic_calls
+        analytic_calls += 1
+        return objective(point)
+
+    def difference_probe(point: FloatArray) -> float:
+        nonlocal difference_calls
+        difference_calls += 1
+        return float(
+            read_real_array("finite-difference probes", objective(point), kind="scalar").item()
+        )
+
     analytic = parameter_shift_gradient(
-        objective,
+        analytic_probe,
         values_vector,
         shift=shift,
-        parameters=parameters,
+        parameters=metadata,
         rule=rule,
     )
     finite_difference = _finite_difference_gradient(
-        objective,
+        difference_probe,
         values_vector,
         step=fd_step,
+        active_indices=active,
     )
     abs_errors = np.abs(analytic - finite_difference)
     denominator = np.maximum(
@@ -767,7 +824,8 @@ def verify_parameter_shift_gradient(
     return GradientVerificationResult(
         method="parameter_shift_vs_central_finite_difference",
         passed=bool(
-            np.allclose(
+            (bool(active) or not values_vector.size)
+            and np.allclose(
                 analytic,
                 finite_difference,
                 atol=abs_tol,
@@ -784,6 +842,7 @@ def verify_parameter_shift_gradient(
         finite_difference_gradient=finite_difference.astype(np.float64, copy=True),
         parameter_shift_evaluations=2 * values_vector.size,
         finite_difference_evaluations=2 * values_vector.size,
+        verification=_VerificationCalls(active, analytic_calls, difference_calls),
     )
 
 

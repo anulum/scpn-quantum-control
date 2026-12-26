@@ -4,6 +4,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Fixed: gradient verification probes only trainable parameters, reports a request without one as unverified and
+  states the measured calls beside the nominal budget.
 - Added: `assume_pure=True` lets native statevector Jacobians, JVPs, VJPs and vector Hessians share the shifted
   evaluations of a deterministic objective without side effects. The default schedule is unchanged.
 - Added: results of local Phase QNode transforms hold versioned counts of base and shifted calls. A failed run
