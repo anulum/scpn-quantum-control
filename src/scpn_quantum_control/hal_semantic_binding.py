@@ -12,9 +12,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, Final
 
+from .canonical_encoding import same_json_value
 from .hardware.hal import QuantumJobResult
 from .native_semantic_binding import validate_native_source_record
-from .stable_core_product import same_json_value
 
 HAL_METADATA_CLAIM_BOUNDARY: Final = (
     "provider-neutral HAL result metadata bound to an actual typed job and unchanged "

@@ -834,60 +834,6 @@ def canonical_json_bytes(payload: Mapping[str, Any]) -> bytes:
     return text.encode("utf-8")
 
 
-def has_json_object_keys(value: object) -> bool:
-    """Check object keys before JSON serialisation can convert them to text.
-
-    Parameters
-    ----------
-    value
-        Evidence containing mappings, lists, tuples or scalar values.
-
-    Returns
-    -------
-    bool
-        Whether all reachable mapping keys are strings. Scalar encodability
-        is checked separately by the canonical encoder.
-
-    """
-    try:
-        if isinstance(value, Mapping):
-            return all(
-                isinstance(key, str) and has_json_object_keys(item) for key, item in value.items()
-            )
-        if isinstance(value, (list, tuple)):
-            return all(has_json_object_keys(item) for item in value)
-    except RecursionError:
-        return False
-    return True
-
-
-def same_json_value(declared: object, expected: object) -> bool:
-    """Compare JSON evidence without Python's boolean and numeric coercions.
-
-    Parameters
-    ----------
-    declared, expected
-        Values from the companion and its source. A common envelope allows
-        scalars and arrays to use the same encoding as full records.
-
-    Returns
-    -------
-    bool
-        Whether both values have only string keys and identical canonical JSON
-        bytes. A tuple equals a list with the same elements. The encodings of
-        0.0 and -0.0 differ. Unencodable values compare unequal.
-
-    """
-    try:
-        if not has_json_object_keys(declared) or not has_json_object_keys(expected):
-            return False
-        return canonical_json_bytes({"value": declared}) == canonical_json_bytes(
-            {"value": expected}
-        )
-    except (TypeError, ValueError, RecursionError):
-        return False
-
-
 def digest_stable_core_payload(payload: Mapping[str, Any]) -> str:
     """Return SHA-256 hex digest of canonical JSON for a payload.
 
@@ -1254,9 +1200,7 @@ __all__ = [
     "build_demo_experiment",
     "build_stable_core_product_registry",
     "canonical_json_bytes",
-    "has_json_object_keys",
     "index_stable_core_contracts",
-    "same_json_value",
     "deserialise_backend",
     "deserialise_experiment",
     "deserialise_problem",

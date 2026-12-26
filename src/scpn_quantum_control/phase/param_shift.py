@@ -417,10 +417,15 @@ def _finite_difference_gradient(
         minus = values.copy()
         plus[index] += step
         minus[index] -= step
-        plus_value = float(objective(plus))
-        minus_value = float(objective(minus))
-        if not np.isfinite(plus_value) or not np.isfinite(minus_value):
-            raise ValueError("objective must return finite scalars for finite-difference probes")
+        plus_value, minus_value = (
+            read_real_array(
+                "finite-difference probes",
+                objective(point),
+                kind="scalar",
+                invalid_message="objective must return finite scalars for finite-difference probes",
+            ).item()
+            for point in (plus, minus)
+        )
         gradient[index] = (plus_value - minus_value) / (2.0 * step)
     return gradient
 
@@ -812,9 +817,7 @@ def verify_parameter_shift_gradient(
     def difference_probe(point: FloatArray) -> float:
         nonlocal difference_calls
         difference_calls += 1
-        return float(
-            read_real_array("finite-difference probes", objective(point), kind="scalar").item()
-        )
+        return objective(point)
 
     analytic = parameter_shift_gradient(
         analytic_probe,

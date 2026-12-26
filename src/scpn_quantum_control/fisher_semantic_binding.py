@@ -12,9 +12,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, Final
 
+from .canonical_encoding import same_json_value
 from .native_semantic_binding import validate_native_source_record
 from .phase.qnode_circuit_contracts import PhaseQNodeClassicalFisherResult
-from .stable_core_product import same_json_value
 
 FISHER_RESULT_CLAIM_BOUNDARY: Final = (
     "local statevector computational-basis Fisher reference and finite-shot "

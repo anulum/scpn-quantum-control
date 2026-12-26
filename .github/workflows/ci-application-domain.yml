@@ -755,7 +755,9 @@ jobs:
           --data-file=.coverage.phase-qnode-vector
           --branch
           -m pytest -q
+          tests/test_phase_qnode_shared_probes.py
           tests/test_phase_qnode_vector_transforms.py
+          tests/test_phase_vector_cotangent.py
       - name: Enforce Phase-QNode vector exact coverage
         run: >-
           python -m coverage report

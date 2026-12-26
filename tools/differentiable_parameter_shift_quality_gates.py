@@ -32,6 +32,7 @@ DIFFERENTIABLE_PARAMETER_SHIFT_COVERAGE_COHORT = [
     "tests/test_param_shift_contracts.py",
     "tests/test_phase_gradient_backend.py",
     "tests/test_phase_gradient_training.py",
+    "tests/test_phase_mask_verification.py",
     "tests/test_phase_param_shift.py",
     "tests/test_stochastic_gradient_failure_policy.py",
     "tests/test_quantum_gradient_estimators.py",

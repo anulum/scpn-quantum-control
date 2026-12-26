@@ -133,3 +133,60 @@ def canonical_digest(schema: str, body: object) -> str:
 
     """
     return hashlib.sha256(canonical_bytes(schema, body)).hexdigest()
+
+
+def _json_bytes(value: object) -> bytes:
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    ).encode("utf-8")
+
+
+def has_json_object_keys(value: object) -> bool:
+    """Check object keys before JSON serialisation can convert them to text.
+
+    Parameters
+    ----------
+    value
+        Evidence containing mappings, lists, tuples or scalar values.
+
+    Returns
+    -------
+    bool
+        Whether all reachable mapping keys are strings. Scalar encodability
+        is checked separately by the canonical encoder.
+
+    """
+    try:
+        if isinstance(value, Mapping):
+            return all(
+                isinstance(key, str) and has_json_object_keys(item) for key, item in value.items()
+            )
+        if isinstance(value, (list, tuple)):
+            return all(has_json_object_keys(item) for item in value)
+    except RecursionError:
+        return False
+    return True
+
+
+def same_json_value(declared: object, expected: object) -> bool:
+    """Compare JSON evidence without Python's boolean and numeric coercions.
+
+    Parameters
+    ----------
+    declared, expected
+        Values from the companion and its source.
+
+    Returns
+    -------
+    bool
+        Whether both values have only string keys and identical canonical JSON
+        bytes. A tuple equals a list with the same elements. The encodings of
+        0.0 and -0.0 differ. Unencodable values compare unequal.
+
+    """
+    try:
+        if not has_json_object_keys(declared) or not has_json_object_keys(expected):
+            return False
+        return _json_bytes(declared) == _json_bytes(expected)
+    except (TypeError, ValueError, RecursionError):
+        return False

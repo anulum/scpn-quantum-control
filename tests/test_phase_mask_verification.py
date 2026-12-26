@@ -7,6 +7,7 @@
 # SCPN Quantum Control — Phase Parameter Shift
 """Check gradient verification on the declared trainable subspace."""
 
+from dataclasses import replace
 from typing import Any, cast
 
 import numpy as np
@@ -121,3 +122,25 @@ def test_unrepresentable_difference_step_precedes_objective() -> None:
         verify_parameter_shift_gradient(
             lambda x: pytest.fail("objective called"), [1.0], finite_difference_step=1e-30
         )
+
+
+def test_a_certificate_without_a_receipt_reports_no_measured_calls() -> None:
+    """An older certificate keeps its nominal counts and claims no measurement."""
+    measured = verify_parameter_shift_gradient(lambda x: float(np.sin(x[0])), [0.2])
+    older = replace(measured, verification=None).to_dict()
+    expected = measured.to_dict()
+    del expected["verification"]
+    assert older == expected
+    assert older["total_evaluations"] == 4
+
+
+@pytest.mark.parametrize("wrong", [float("inf"), float("nan"), "1.0"])
+@pytest.mark.parametrize("side", [-1.0, 1.0])
+def test_a_difference_probe_without_a_finite_number_is_refused(side: float, wrong: Any) -> None:
+    """The refusal is the same for both sides of the coordinate."""
+
+    def objective(point: NDArray[np.float64]) -> Any:
+        return wrong if 0 < side * (point[0] - 0.2) < 0.001 else float(np.sin(point[0]))
+
+    with pytest.raises(ValueError, match="finite scalars for finite-difference probes"):
+        verify_parameter_shift_gradient(objective, [0.2])

@@ -30,6 +30,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final, Literal, cast
 
+from .canonical_encoding import has_json_object_keys, same_json_value
 from .semantic_operations import (
     AggregationDecision,
     CapturedSemanticRecord,
@@ -48,10 +49,8 @@ from .stable_core_product import (
     deserialise_result,
     digest_stable_core_payload,
     experiment_from_dict,
-    has_json_object_keys,
     problem_from_dict,
     result_from_dict,
-    same_json_value,
 )
 
 SEMANTIC_COMPANION_FAMILY: Final = "scientific_semantics"

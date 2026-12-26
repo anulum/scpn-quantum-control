@@ -19,12 +19,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final, Literal, cast
 
+from .canonical_encoding import same_json_value
 from .differentiable_parameter_contracts import Parameter
 from .differentiable_result_contracts import GradientResult, StochasticGradientResult
 from .hardware.hal import BackendProfile, QuantumJobRef, QuantumJobResult, QuantumWorkload
 from .phase.qnode_circuit_contracts import PhaseQNodeClassicalFisherResult
 from .program_ad_registry import PrimitiveContract
-from .stable_core_product import canonical_json_bytes, digest_stable_core_payload, same_json_value
+from .stable_core_product import canonical_json_bytes, digest_stable_core_payload
 
 NativeSource = (
     PrimitiveContract

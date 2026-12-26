@@ -6553,9 +6553,9 @@ Fail-closed **campaign harness productisation** surface.
 
 Encode typed JSON values for producers and consumers in the contracts layer.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/canonical_encoding.py) · Public symbols: **2**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/canonical_encoding.py) · Public symbols: **4**
 
-**Functions:** `canonical_bytes()`, `canonical_digest()`
+**Functions:** `canonical_bytes()`, `canonical_digest()`, `has_json_object_keys()`, `same_json_value()`
 
 ### `scpn_quantum_control.ci_workflow_ownership`
 
@@ -8195,11 +8195,11 @@ Backend preflight checks for stable core experiments.
 
 Fail-closed **stable_core experiment model** product surface.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/stable_core_product.py) · Public symbols: **34**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/stable_core_product.py) · Public symbols: **32**
 
 **Classes:** `StableCoreContractRow`, `StableCoreRoundTripResult`
 
-**Functions:** `index_stable_core_contracts()`, `list_stable_core_contract_ids()`, `get_stable_core_contract()`, `iter_stable_core_contracts()`, `schema_version_policy()`, `validate_model_schema_version()`, `problem_from_dict()`, `backend_from_dict()`, `experiment_from_dict()`, `result_from_dict()`, `wrap_model_envelope()`, `unwrap_model_envelope()`, `canonical_json_bytes()`, `has_json_object_keys()`, `same_json_value()`, `digest_stable_core_payload()`, `serialise_problem()`, `serialise_backend()`, `serialise_experiment()`, `serialise_result()`, `deserialise_problem()`, `deserialise_backend()`, `deserialise_experiment()`, `read_experiment_with_semantics()`, `deserialise_result()`, `read_result_with_semantics()`, `round_trip_problem()`, `round_trip_experiment()`, `build_demo_experiment()`, `map_stable_core_public_surfaces()`, `build_stable_core_product_registry()`, `assert_stable_core_product_integrity()`
+**Functions:** `index_stable_core_contracts()`, `list_stable_core_contract_ids()`, `get_stable_core_contract()`, `iter_stable_core_contracts()`, `schema_version_policy()`, `validate_model_schema_version()`, `problem_from_dict()`, `backend_from_dict()`, `experiment_from_dict()`, `result_from_dict()`, `wrap_model_envelope()`, `unwrap_model_envelope()`, `canonical_json_bytes()`, `digest_stable_core_payload()`, `serialise_problem()`, `serialise_backend()`, `serialise_experiment()`, `serialise_result()`, `deserialise_problem()`, `deserialise_backend()`, `deserialise_experiment()`, `read_experiment_with_semantics()`, `deserialise_result()`, `read_result_with_semantics()`, `round_trip_problem()`, `round_trip_experiment()`, `build_demo_experiment()`, `map_stable_core_public_surfaces()`, `build_stable_core_product_registry()`, `assert_stable_core_product_integrity()`
 
 ### `scpn_quantum_control.stochastic_estimators_product`
 

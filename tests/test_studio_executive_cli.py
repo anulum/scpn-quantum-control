@@ -10,12 +10,14 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
+from _reduced_environment import python_without, repository_environment
 from _script_process import run_command
 
 pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
@@ -188,6 +190,32 @@ def test_cli_failed_execution_returns_failure_exit(capsys: pytest.CaptureFixture
     record = json.loads(captured.out)
     assert record["result"]["status"] == "failed"
     assert "failed: ValueError: frequency_angle must be finite" in captured.err
+
+
+def test_cli_names_an_engine_that_is_not_installed(tmp_path: Path) -> None:
+    """A real interpreter without the engine wheel fails the action and says what to install."""
+    repository = Path(__file__).resolve().parents[1]
+    # The repository root holds a guard package of the same name; an installed product does not.
+    sources = os.pathsep.join(str(repository / part) for part in ("src", "oscillatools/src"))
+    program = {
+        "inputs": [["x", 3.0], ["y", 5.0]],
+        "operations": [{"op": "mul", "inputs": ["x", "y"], "into": "f"}],
+        "output": "f",
+    }
+    completed = run_command(
+        "scpn_quantum_control.studio.executive_cli:main",
+        "differentiate",
+        "--action-id",
+        "no-engine",
+        "--params",
+        json.dumps(program),
+        python=python_without(tmp_path / "environment", "scpn-quantum-engine"),
+        env={**repository_environment(), "PYTHONPATH": sources},
+        cwd=tmp_path,
+    )
+    assert completed.returncode == EXIT_FAILED, completed.stderr
+    assert json.loads(completed.stdout)["result"]["status"] == "failed"
+    assert "scpn-studio-run: engine [missing]: install or reinstall" in completed.stderr
 
 
 # --------------------------------------------------------------------------- #

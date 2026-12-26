@@ -100,6 +100,7 @@
     "kuramoto",
     "logging_setup",
     "native_replay_admission",
+    "real_inputs",
     "scientific_design",
     "source_admission",
     "stable_core",
@@ -773,6 +774,7 @@
     "xy_kuramoto.py"
    ],
    "qnode": [
+    "derivative_coordinates.py",
     "differentiable_audit_contracts.py",
     "differentiable_readiness.py",
     "generalised_parameter_shift.py",
@@ -810,8 +812,10 @@
     "qnode_circuit_execution.py",
     "qnode_circuit_support.py",
     "qnode_count_mapping.py",
+    "qnode_execution_counts.py",
     "qnode_framework_parity.py",
     "qnode_provider_transforms.py",
+    "qnode_shared_probes.py",
     "qnode_tape.py",
     "qnode_transform_algorithms.py",
     "qnode_transform_bindings.py",

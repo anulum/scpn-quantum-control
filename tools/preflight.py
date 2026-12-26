@@ -933,7 +933,9 @@ MLIR_LEAF_COVERAGE_COHORT = [
 ]
 
 PHASE_QNODE_VECTOR_COVERAGE_COHORT = [
+    "tests/test_phase_qnode_shared_probes.py",
     "tests/test_phase_qnode_vector_transforms.py",
+    "tests/test_phase_vector_cotangent.py",
 ]
 
 WHOLE_PROGRAM_TRACE_VALUE_QUALITY_RATCHET = (

@@ -1,6 +1,6 @@
 {
   "SPDX-License-Identifier": "AGPL-3.0-or-later",
-  "content_digest": "e39b4652001177836ab51260d5a988e89e52cbc76ed24bcc7502d79318823cba",
+  "content_digest": "f8db05b8967720567ebad0800a2c02883e9ffac9faadfcc4f3ede23fd7a95479",
   "counts": {
     "module_docstring_gaps": 0,
     "notebooks": 109,
