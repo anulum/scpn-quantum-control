@@ -27,8 +27,8 @@ set -euo pipefail
 
 # Pinned GitHub Actions runner release.
 # Verified: https://api.github.com/repos/actions/runner/releases/latest
-RUNNER_VERSION="2.335.1"
-RUNNER_SHA256="4ef2f25285f0ae4477f1fe1e346db76d2f3ebf03824e2ddd1973a2819bf6c8cf"
+RUNNER_VERSION="2.339.1"
+RUNNER_SHA256="54f810059f43463d2caf9d57fec2fc04fab8f57fd207c6d77be57ff7f07ba11f"
 
 REPO="anulum/scpn-quantum-control"
 RUNNER_NAME="scpn-isolated-bench-01"

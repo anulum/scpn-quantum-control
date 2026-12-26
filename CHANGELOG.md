@@ -4,6 +4,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Changed: `scripts/provision_isolated_benchmark_runner.sh` installs GitHub Actions runner 2.339.1.
 - Changed: seven test files of the Phase QNode inputs, counts and coordinates are part of the strictly typed tests.
 - Added: `index_stable_core_contracts` in `scpn_quantum_control.stable_core_product` keys contract rows by identifier
   and refuses an empty catalogue, a blank identifier and a repeated one.

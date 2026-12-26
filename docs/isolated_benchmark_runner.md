@@ -33,8 +33,8 @@ scripts/provision_isolated_benchmark_runner.sh \
     --reserved-core 0
 ```
 
-The script pins GitHub Actions runner `v2.335.1`
-(`sha256:4ef2f25285f0ae4477f1fe1e346db76d2f3ebf03824e2ddd1973a2819bf6c8cf`,
+The script pins GitHub Actions runner `v2.339.1`
+(`sha256:54f810059f43463d2caf9d57fec2fc04fab8f57fd207c6d77be57ff7f07ba11f`,
 verified at the releases API), downloads and SHA-256-verifies the archive,
 requests a short-lived registration token through the authenticated `gh` CLI,
 configures the runner with the `self-hosted,linux,isolated-benchmark` labels,
