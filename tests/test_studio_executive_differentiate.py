@@ -375,3 +375,47 @@ def test_without_the_compiled_engine_the_action_fails_and_names_it(tmp_path: Pat
     record = json.loads(completed.stdout)
     assert record["result"] == {"status": "failed", "outputs": {}, "error": message}
     assert record["script"] is None
+
+
+@pytest.mark.parametrize("backend", ["python", "rust"])
+@pytest.mark.parametrize(
+    "case",
+    json.loads(
+        (Path(__file__).parent / "data" / "studio_gradient_v1.json").read_text(encoding="utf-8")
+    )["unresolved"],
+    ids=lambda case: case["name"],
+)
+def test_unresolved_difference_fails_without_evidence(backend: str, case: dict[str, Any]) -> None:
+    """A small true derivative can fit the tolerance despite a collapsed offset."""
+    program = _program(
+        [
+            {"op": "mul", "inputs": ["u", "0.0000001"], "into": "small"},
+            {"op": "add", "inputs": ["bias", "small"], "into": "f"},
+        ],
+        "f",
+        inputs=[["bias", 0.5], ["u", case["value"]]],
+    )
+    request = _request(program, backend=backend)
+    registry = default_registry()
+    assert preview_action(request, registry=registry).backend == backend
+    record = run_action(request, registry=registry)
+    assert record.result.status == "failed"
+    assert record.result.error == (
+        "ValueError: finite difference at coordinate 1 requires distinct ordered lower, centre and upper values"
+    )
+    assert record.result.outputs == {}
+    assert record.script is None
+
+
+def test_resolved_step_can_still_disagree_numerically() -> None:
+    """Cancellation in the output remains a measurable disagreement."""
+    program = _program(
+        [{"op": "add", "inputs": ["x", "1000000000000"], "into": "f"}],
+        "f",
+        inputs=[["x", 0.5]],
+    )
+    record = run_action(_request(program), registry=default_registry())
+    assert record.result.status == "succeeded"
+    assert record.result.outputs["gradient"] == [1.0]
+    assert record.result.outputs["finite_difference_gradient"] == [0.0]
+    assert record.result.outputs["verified"] is False

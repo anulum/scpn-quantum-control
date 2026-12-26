@@ -180,3 +180,11 @@ def test_gradient_v1_policy_matches_both_producer_and_emitted_units(root: Path) 
         value = float(case["value"])
         assert (value - step == value) == (case["name"] in {"lower", "both"})
         assert (value + step == value) == (case["name"] in {"upper", "both"})
+
+
+def test_build_refuses_collapsed_ry_offsets(root: Path) -> None:
+    """Both offsets round to theta and the action refuses the unit."""
+    ry, _ = artifact.gradient_debugger_unit_specs()
+    program = {**ry["program"], "inputs": [["theta", 1e12]]}
+    with pytest.raises(ValueError, match="differentiate refused unit 'ry-z-expectation'"):
+        artifact.build_gradient_debugger_artifact(root, unit_specs=[{**ry, "program": program}])

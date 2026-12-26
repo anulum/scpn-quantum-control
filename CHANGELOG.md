@@ -4,6 +4,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Fixed: the differentiate action refuses a coordinate whose finite-difference step gives the same number.
 - Fixed: the gradient debugger of the Studio refuses a unit whose finite differences are not verified, do not fit its
   parameters, use another step or tolerance, or state another largest error than their values give.
 - Added: `gradient_debugger_unit_specs` returns copies of the committed specifications, and

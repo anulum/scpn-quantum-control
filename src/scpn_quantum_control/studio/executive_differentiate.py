@@ -231,6 +231,13 @@ def _engine_value(ir: str, values: Sequence[float]) -> float:
 
 
 def _finite_difference_gradient(ir: str, values: Sequence[float]) -> list[float]:
+    # Validate all coordinates before sampling either side of any one of them.
+    for index, centre in enumerate(values):
+        if not centre - _FINITE_DIFFERENCE_STEP < centre < centre + _FINITE_DIFFERENCE_STEP:
+            raise ValueError(
+                f"finite difference at coordinate {index} requires distinct ordered "
+                "lower, centre and upper values"
+            )
     gradient: list[float] = []
     for index in range(len(values)):
         plus = list(values)
