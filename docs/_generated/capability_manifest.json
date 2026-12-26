@@ -13,7 +13,7 @@
     "python_model_source_modules": 914,
     "rust_pyo3_model_wrappers": 177,
     "rust_source_modules": 53,
-    "test_files": 1706
+    "test_files": 1707
   },
   "documentation": {
     "examples": [
@@ -10548,6 +10548,7 @@
       "tests/test_implicit_kkt_sensitivities.py",
       "tests/test_import_cost_budget.py",
       "tests/test_independent_conformance_oracles.py",
+      "tests/test_install_commands_name_known_packages.py",
       "tests/test_integration.py",
       "tests/test_integration_pipeline.py",
       "tests/test_internal_corpus_markers.py",

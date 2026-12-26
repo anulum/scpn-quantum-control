@@ -1259,6 +1259,7 @@
         "tests/test_identity_robustness_quality_gate.py",
         "tests/test_implicit_kkt_sensitivities.py",
         "tests/test_independent_conformance_oracles.py",
+        "tests/test_install_commands_name_known_packages.py",
         "tests/test_internal_corpus_markers.py",
         "tests/test_inverse_problem_identifiability.py",
         "tests/test_inverse_problem_quality_gate.py",

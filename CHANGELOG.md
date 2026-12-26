@@ -31,6 +31,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   tools/enforce_main_branch_policy.py install` adds a native push hook that also sees deletions and several references
   in one push, and keeps existing hooks. The setup guide installs the commit-message and push hooks.
 - The internal to-do policy guard fails with status 2 when Git cannot name the tracked files of a checkout.
+- A test refuses install commands in the texts and declared dependencies whose package is neither on the registry nor
+  fixed in a lock. The roadmap no longer holds such a command.
 
 ### Added
 

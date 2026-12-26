@@ -494,8 +494,9 @@ would let that user opt in without the SCPN research baggage.
 
 ### Acceptance
 
-`pip install quantum-kuramoto` installs without pulling any
-SCPN-specific module. `import quantum_kuramoto; print(dir(...))`
+The second package installs without pulling any SCPN-specific
+module. Its name is not registered on PyPI, so there is nothing to
+install yet. `import quantum_kuramoto; print(dir(...))`
 surfaces the documented public API (Kuramoto solver, VQE, Trotter,
 HardwareRunner, accel dispatcher). The existing
 `scpn_quantum_control` package continues to work unchanged for
