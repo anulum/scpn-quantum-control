@@ -116,6 +116,7 @@ assert rt.digest_sha256
 | API | Contract |
 |---|---|
 | `list_stable_core_contract_ids()` | Return contract identifiers in stable catalogue order. |
+| `index_stable_core_contracts(rows)` | Return rows by identifier; refuse an empty catalogue, blank and repeated identifiers. |
 | `get_stable_core_contract(contract_id)` | Resolve one identifier and reject blank or unknown values. |
 | `iter_stable_core_contracts(kind=...)` | Return the complete catalogue or an immutable kind-filtered view. |
 | `map_stable_core_public_surfaces()` | Emit deterministic rows linking each contract to its ambient public symbol. |

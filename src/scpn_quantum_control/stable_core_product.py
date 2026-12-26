@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
@@ -295,10 +295,29 @@ _CANONICAL_CONTRACTS: Final[tuple[StableCoreContractRow, ...]] = (
 )
 
 
-def _catalogue_map() -> dict[str, StableCoreContractRow]:
-    """Return contract_id → row map; refuse blanks/duplicates."""
+def index_stable_core_contracts(
+    rows: Iterable[StableCoreContractRow],
+) -> dict[str, StableCoreContractRow]:
+    """Return the rows keyed by their contract identifier.
+
+    Parameters
+    ----------
+    rows
+        Contract rows in catalogue order.
+
+    Returns
+    -------
+    dict[str, StableCoreContractRow]
+        Rows by identifier, in the given order.
+
+    Raises
+    ------
+    RuntimeError
+        If there is no row, an identifier is blank or two rows share one.
+
+    """
     mapping: dict[str, StableCoreContractRow] = {}
-    for row in _CANONICAL_CONTRACTS:
+    for row in rows:
         key = row.contract_id.strip()
         if not key:
             raise RuntimeError("stable_core product catalogue contains blank contract_id")
@@ -310,7 +329,9 @@ def _catalogue_map() -> dict[str, StableCoreContractRow]:
     return mapping
 
 
-_CONTRACT_BY_ID: Final[Mapping[str, StableCoreContractRow]] = _catalogue_map()
+_CONTRACT_BY_ID: Final[Mapping[str, StableCoreContractRow]] = index_stable_core_contracts(
+    _CANONICAL_CONTRACTS
+)
 
 
 def list_stable_core_contract_ids() -> tuple[str, ...]:
@@ -1234,6 +1255,7 @@ __all__ = [
     "build_stable_core_product_registry",
     "canonical_json_bytes",
     "has_json_object_keys",
+    "index_stable_core_contracts",
     "same_json_value",
     "deserialise_backend",
     "deserialise_experiment",

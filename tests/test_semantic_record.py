@@ -16,14 +16,16 @@ executed cases, so a refusal is observed rather than asserted about a plan.
 from __future__ import annotations
 
 import copy
+import importlib
 import json
-from collections.abc import Mapping
+import sys
+from collections.abc import Callable, Mapping
 from pathlib import Path
+from types import FrameType
 from typing import Any, Final
 
 import pytest
 
-from scpn_quantum_control import semantic_record as semantic_owner
 from scpn_quantum_control import stable_core_product as scp
 from scpn_quantum_control.differentiable import value_and_grad
 from scpn_quantum_control.native_semantic_binding import (
@@ -42,6 +44,7 @@ from scpn_quantum_control.semantic_record import (
     MeasuredField,
     ProducerObservation,
     ScientificSemantics,
+    SemanticBinding,
     SemanticRecordError,
     SemanticRefusal,
     aggregate_fidelity_components,
@@ -72,6 +75,23 @@ REFUSAL_CASES: Final = {
     "effective_setting_contradicts_request_refused": "effective_contradicts_source",
 }
 """Single-fault corpus fixture to the exact refusal code it must produce."""
+
+
+def _count_measurements(action: Callable[[], SemanticBinding]) -> tuple[SemanticBinding, int]:
+    """Run ``action`` and count how often it measures the producer."""
+    calls = 0
+
+    def profile(frame: FrameType, event: str, _argument: object) -> None:
+        nonlocal calls
+        calls += event == "call" and frame.f_code is observe_producer.__code__
+
+    previous = sys.getprofile()
+    sys.setprofile(profile)
+    try:
+        return action(), calls
+    finally:
+        sys.setprofile(previous)
+
 
 ACCEPTING_CASES: Final = (
     "companion_positive_base",
@@ -610,26 +630,27 @@ class TestProducerObservation:
             observe_producer(raw_record, binding)
 
     def test_external_adapter_path_cannot_trigger_import(
-        self,
-        raw_record: dict[str, Any],
-        companion: dict[str, Any],
-        monkeypatch: pytest.MonkeyPatch,
+        self, raw_record: dict[str, Any], companion: dict[str, Any], tmp_path: Path
     ) -> None:
         """Untrusted companion text cannot direct a module import."""
-        import builtins
-
-        binding = dict(companion["source_binding"])
-        binding["adapter"] = "untrusted_adapter_module.run"
-        original_import = builtins.__import__
-
-        def guarded_import(name: str, *args: Any, **kwargs: Any) -> Any:
-            if name == "untrusted_adapter_module":
-                raise AssertionError("untrusted import was attempted")
-            return original_import(name, *args, **kwargs)
-
-        monkeypatch.setattr(builtins, "__import__", guarded_import)
-        with pytest.raises(SemanticRecordError, match="not admitted"):
-            observe_producer(raw_record, binding)
+        name = "untrusted_adapter_module"
+        imported = tmp_path / "imported"
+        (tmp_path / f"{name}.py").write_text(
+            f"from pathlib import Path\nPath({str(imported)!r}).touch()\nrun = dict\n",
+            encoding="utf-8",
+        )
+        binding = {**companion["source_binding"], "adapter": f"{name}.run"}
+        sys.path.insert(0, str(tmp_path))
+        try:
+            with pytest.raises(SemanticRecordError, match="not admitted"):
+                observe_producer(raw_record, binding)
+            assert not imported.exists()
+            # The module was within reach: an import finds it and leaves its trace.
+            importlib.import_module(name)
+            assert imported.exists()
+        finally:
+            sys.path.remove(str(tmp_path))
+            sys.modules.pop(name, None)
 
 
 class TestScientificSemantics:
@@ -960,22 +981,20 @@ class TestQualification:
         assert not outcome.qualified
 
     def test_supplied_observation_is_used_without_reinvoking_the_adapter(
-        self,
-        raw_record: dict[str, Any],
-        companion: dict[str, Any],
-        monkeypatch: pytest.MonkeyPatch,
+        self, raw_record: dict[str, Any], companion: dict[str, Any]
     ) -> None:
         """An exact pre-measured observation bounds repeated qualification work."""
         observation = observe_producer(raw_record, companion["source_binding"])
 
-        def forbidden_remeasurement(*_args: object, **_kwargs: object) -> ProducerObservation:
-            raise AssertionError("matching cached observation must not rerun the adapter")
+        supplied, repeated = _count_measurements(
+            lambda: validate_semantic_binding(companion, raw_record, observation=observation)
+        )
+        measured, needed = _count_measurements(
+            lambda: validate_semantic_binding(companion, raw_record)
+        )
 
-        monkeypatch.setattr(semantic_owner, "observe_producer", forbidden_remeasurement)
-
-        outcome = validate_semantic_binding(companion, raw_record, observation=observation)
-
-        assert outcome.qualified
+        assert supplied.qualified and measured.qualified
+        assert (repeated, needed) == (0, 1)
 
     @pytest.mark.parametrize("damage", ["invalid_body", "future_major"])
     def test_stale_observation_cannot_qualify_unreadable_raw_record(

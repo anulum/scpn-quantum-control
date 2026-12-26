@@ -4,6 +4,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Added: `index_stable_core_contracts` in `scpn_quantum_control.stable_core_product` keys contract rows by identifier
+  and refuses an empty catalogue, a blank identifier and a repeated one.
 - Changed: `scpn-studio-run` reads its parameter source and writes its script without assertions.
 - Added: `scpn-studio-run differentiate` names on its error output whether the native engine is missing, incomplete,
   cannot be loaded or lacks the function. The sealed record is unchanged.

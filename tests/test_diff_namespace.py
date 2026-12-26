@@ -14,12 +14,14 @@ import hashlib
 import importlib
 import json
 import runpy
-from importlib.metadata import PackageNotFoundError
+import subprocess
 from pathlib import Path
+from types import FunctionType
 from typing import Any, cast
 
 import numpy as np
 import pytest
+from _reduced_environment import python_without, repository_environment
 from _script_process import run_program
 from numpy.typing import NDArray
 
@@ -309,18 +311,29 @@ def test_differentiable_circuit_runtime_provenance_guard() -> None:
         _ = circuit.diagnostics
 
 
-def test_differentiable_circuit_version_fallback(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Default provenance records editable-local when package metadata is absent."""
+def test_differentiable_circuit_version_without_package_metadata(tmp_path: Path) -> None:
+    """An interpreter without the installed package records editable-local."""
+    program = """
+from importlib.metadata import PackageNotFoundError, version
 
-    def _missing_version(_: str) -> str:
-        raise PackageNotFoundError
+from scpn_quantum_control import diff
 
-    monkeypatch.setattr(diff, "version", _missing_version)
-    circuit = diff.differentiable_circuit(_scalar_objective, name="editable_local")
-
-    assert circuit.diagnostics.estimator_provenance.package_version == "editable-local"
+try:
+    version("scpn-quantum-control")
+except PackageNotFoundError:
+    circuit = diff.differentiable_circuit(lambda values: float(values[0]), name="local")
+    print(circuit.diagnostics.estimator_provenance.package_version)
+"""
+    result = subprocess.run(
+        [python_without(tmp_path / "environment", "scpn-quantum-control"), "-c", program],
+        env=repository_environment(),
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "editable-local\n"
 
 
 def test_differentiable_circuit_fails_closed_for_unsupported_hardware_route() -> None:
@@ -367,12 +380,11 @@ def test_jit_explanation_accepts_circuit_targets_and_compiled_records() -> None:
     compiled.require_compiled()
 
 
-def test_serialization_labels_callable_without_module(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Serialization keeps a stable label when a callable has no module name."""
-    monkeypatch.setattr(_scalar_objective, "__module__", "")
-    circuit = diff.differentiable_circuit(_scalar_objective, name="moduleless_callable")
+def test_serialization_labels_callable_without_module() -> None:
+    """A function built from code outside a module keeps its own name as the label."""
+    objective = FunctionType(_scalar_objective.__code__, {}, "_scalar_objective")
+    assert not objective.__module__
+    circuit = diff.differentiable_circuit(objective, name="moduleless_callable")
 
     assert circuit.to_dict()["objective"] == "_scalar_objective"
 

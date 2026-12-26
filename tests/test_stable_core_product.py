@@ -19,6 +19,7 @@ import pytest
 import scpn_quantum_control.stable_core_product as stable_core_product
 from scpn_quantum_control.stable_core import (
     build_backend,
+    build_experiment,
     build_problem,
     build_result,
     classical_reference_backend,
@@ -41,6 +42,7 @@ from scpn_quantum_control.stable_core_product import (
     digest_stable_core_payload,
     experiment_from_dict,
     get_stable_core_contract,
+    index_stable_core_contracts,
     iter_stable_core_contracts,
     list_stable_core_contract_ids,
     map_stable_core_public_surfaces,
@@ -683,10 +685,8 @@ def test_serialise_type_guards() -> None:
         canonical_json_bytes(cast(Any, [1, 2]))
 
 
-def test_catalogue_map_runtime_guards(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Reject empty, blank, and duplicate internal catalogue definitions."""
-    from scpn_quantum_control import stable_core_product as mod
-
+def test_contract_index_refuses_an_unusable_catalogue() -> None:
+    """An empty catalogue, a blank identifier and a repeated one are refused."""
     good = get_stable_core_contract("problem_contract")
     blank = StableCoreContractRow(
         contract_id="tmp",
@@ -697,21 +697,17 @@ def test_catalogue_map_runtime_guards(monkeypatch: pytest.MonkeyPatch) -> None:
         symbol_name="X",
     )
     object.__setattr__(blank, "contract_id", "  ")
-    monkeypatch.setattr(mod, "_CANONICAL_CONTRACTS", (blank,))
     with pytest.raises(RuntimeError, match="blank contract_id"):
-        mod._catalogue_map()
-
-    a = get_stable_core_contract("problem_contract")
-    monkeypatch.setattr(mod, "_CANONICAL_CONTRACTS", (a, a))
+        index_stable_core_contracts((good, blank))
     with pytest.raises(RuntimeError, match="duplicate contract_id"):
-        mod._catalogue_map()
-
-    monkeypatch.setattr(mod, "_CANONICAL_CONTRACTS", ())
+        index_stable_core_contracts((good, good))
     with pytest.raises(RuntimeError, match="non-empty"):
-        mod._catalogue_map()
+        index_stable_core_contracts(())
 
-    monkeypatch.setattr(mod, "_CANONICAL_CONTRACTS", (good,))
-    assert mod._catalogue_map()[good.contract_id].contract_id == good.contract_id
+    rows = tuple(iter_stable_core_contracts())
+    index = index_stable_core_contracts(rows)
+    assert tuple(index) == list_stable_core_contract_ids()
+    assert tuple(index.values()) == rows
 
 
 def test_to_dict_on_contract_row() -> None:
@@ -911,43 +907,24 @@ def test_envelope_kind_and_body_edges() -> None:
         )
 
 
-def test_round_trip_detects_field_loss(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Fail closed when a rebuilt model loses fields during round-trip."""
-    from scpn_quantum_control import stable_core_product as mod
+def test_round_trip_detects_an_altered_identifier() -> None:
+    """The reader trims identifiers, so a padded one does not survive the round trip."""
+    problem = build_problem(problem_id="p ", coupling_matrix=((0.0,),), omega=(0.0,))
+    assert deserialise_problem(serialise_problem(problem)).problem_id == "p"
+    with pytest.raises(ValueError, match="problem round-trip lost or altered"):
+        round_trip_problem(problem)
 
-    problem = build_problem(
-        problem_id="p",
-        coupling_matrix=((0.0,),),
-        omega=(0.0,),
+    demo = build_demo_experiment()
+    experiment = build_experiment(
+        experiment_id=" padded",
+        problem=demo.problem,
+        backend=demo.backend,
+        objective=demo.objective,
+        seed=demo.seed,
     )
-    experiment = build_demo_experiment()
-
-    def broken_problem_deserialise(envelope: Any) -> Any:
-        # Return a different problem so field-loss detection fires.
-        return build_problem(
-            problem_id="other",
-            coupling_matrix=((0.0,),),
-            omega=(1.0,),
-        )
-
-    monkeypatch.setattr(mod, "deserialise_problem", broken_problem_deserialise)
-    with pytest.raises(ValueError, match="round-trip lost or altered"):
-        mod.round_trip_problem(problem)
-
-    from scpn_quantum_control.stable_core import build_experiment as be
-
-    def broken_exp(envelope: Any) -> Any:
-        return be(
-            experiment_id="different-id",
-            problem=experiment.problem,
-            backend=experiment.backend,
-            objective=experiment.objective,
-            seed=experiment.seed,
-        )
-
-    monkeypatch.setattr(mod, "deserialise_experiment", broken_exp)
-    with pytest.raises(ValueError, match="round-trip lost or altered"):
-        mod.round_trip_experiment(experiment)
+    assert deserialise_experiment(serialise_experiment(experiment)).experiment_id == "padded"
+    with pytest.raises(ValueError, match="experiment round-trip lost or altered"):
+        round_trip_experiment(experiment)
 
 
 def test_iter_stable_core_contracts_without_kind_returns_full_catalogue() -> None:
