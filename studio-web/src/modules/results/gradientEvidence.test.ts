@@ -33,6 +33,16 @@ it.each([
   expect(parseGradientUnits(draft).ok).toBe(false);
 });
 
+it.each([[[]], [[1, 2]]])("refuses an expected gradient of another length: %j", (gradient) => {
+  const draft = structuredClone(committed);
+  const [row] = draft.units;
+  if (!row) throw new Error("fixture requires a unit");
+  row.expected.gradient = gradient;
+  const result = parseGradientUnits(draft);
+  expect(result.ok).toBe(false);
+  if (!result.ok) expect(result.reason).toContain("gradient dimensions disagree");
+});
+
 it("refuses an accurately reported discrepancy outside the budget", () => {
   const draft = structuredClone(committed);
   const [row] = draft.units;

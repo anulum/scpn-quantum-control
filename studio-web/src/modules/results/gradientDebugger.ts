@@ -221,8 +221,8 @@ function unit(raw: unknown, index: number): GradientUnit {
     throw new Error(`${field}.finite_difference is not verified`);
   if (
     parameters.length === 0 ||
-    gradient.length !== parameters.length ||
-    check.gradient.length !== parameters.length
+    gradient.length > parameters.length ||
+    check.gradient.length > parameters.length
   )
     throw new Error(`${field}.gradient dimensions disagree with parameters`);
   // Version 1 is emitted with one fixed step and absolute error budget.
@@ -230,13 +230,13 @@ function unit(raw: unknown, index: number): GradientUnit {
     throw new Error(`${field}.finite_difference policy differs from the v1 producer`);
   let error = 0;
   for (const [at, parameter] of parameters.entries()) {
-    const { value } = parameter;
-    if (!(value - check.step < value && value < value + check.step))
-      throw new Error(`${field}.parameters[${at}] cannot resolve the difference step`);
     const actual = gradient[at];
     const reference = check.gradient[at];
     if (actual === undefined || reference === undefined)
-      throw new Error(`${field}.gradient[${at}] is missing`);
+      throw new Error(`${field}.gradient dimensions disagree with parameters`);
+    const { value } = parameter;
+    if (!(value - check.step < value && value < value + check.step))
+      throw new Error(`${field}.parameters[${at}] cannot resolve the difference step`);
     error = Math.max(error, Math.abs(actual - reference));
   }
   if (error !== check.maxAbsError || error > check.tolerance)
