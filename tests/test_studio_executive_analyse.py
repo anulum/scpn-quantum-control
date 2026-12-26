@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import ast
 import math
 import subprocess
 import sys
@@ -133,6 +134,9 @@ def test_generated_analyse_script_embeds_summary_and_compiles() -> None:
     record = run_action(_request(), registry=_registry())
     assert record.script is not None
     source = record.script.source
+    assert not any(
+        isinstance(node, ast.Assert) for node in ast.walk(ast.parse(record.script.source))
+    )
     compile(source, record.script.filename, "exec")
     assert repr(record.result.outputs["order_parameter"]) in source
     assert "phase_cloud_synchronisation_witness" in source

@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import ast
 import subprocess
 import sys
 from pathlib import Path
@@ -164,6 +165,9 @@ def test_generated_replay_script_embeds_summary_and_compiles() -> None:
     record = run_action(_request(), registry=_registry())
     assert record.script is not None
     source = record.script.source
+    assert not any(
+        isinstance(node, ast.Assert) for node in ast.walk(ast.parse(record.script.source))
+    )
     compile(source, record.script.filename, "exec")
     assert record.script.filename == "replay_replay_packs.py"
     assert "verify_manifest" in source
@@ -177,6 +181,9 @@ def test_generated_selected_replay_script_embeds_pack_ids() -> None:
     """Embed the explicit selected-pack set in the reproduction script."""
     record = run_action(_request(pack_ids=[_COMMITTED_PACK_IDS[0]]), registry=_registry())
     assert record.script is not None
+    assert not any(
+        isinstance(node, ast.Assert) for node in ast.walk(ast.parse(record.script.source))
+    )
     assert f"PACK_IDS = {[_COMMITTED_PACK_IDS[0]]!r}" in record.script.source
 
 

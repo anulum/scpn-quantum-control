@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import ast
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -109,6 +110,9 @@ def test_generated_compile_script_embeds_digest_and_compiles() -> None:
     record = run_action(_request(), registry=_registry())
     assert record.script is not None
     source = record.script.source
+    assert not any(
+        isinstance(node, ast.Assert) for node in ast.walk(ast.parse(record.script.source))
+    )
     compile(source, record.script.filename, "exec")
     assert record.result.outputs["input_sha256"] in source
     assert "build_xy_compile_recompute_unit" in source
@@ -215,6 +219,9 @@ def test_source_reproduction_script_emits_only_original_source(
     )
     assert record.script is not None
     script = tmp_path / record.script.filename
+    assert not any(
+        isinstance(node, ast.Assert) for node in ast.walk(ast.parse(record.script.source))
+    )
     script.write_text(record.script.source, encoding="utf-8")
     completed = run_script(script)
     assert completed.returncode == 0, completed.stderr
@@ -315,6 +322,9 @@ def test_compiler_trace_request_emits_native_pass_evidence_and_a_script(
 
     assert record.script is not None
     script = tmp_path / record.script.filename
+    assert not any(
+        isinstance(node, ast.Assert) for node in ast.walk(ast.parse(record.script.source))
+    )
     script.write_text(record.script.source, encoding="utf-8")
     completed = run_script(script)
     assert completed.returncode == 0, completed.stderr

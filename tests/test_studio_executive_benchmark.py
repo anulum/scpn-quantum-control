@@ -14,6 +14,7 @@ shown in an environment that does not have it.
 
 from __future__ import annotations
 
+import ast
 import json
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -261,6 +262,9 @@ def test_generated_benchmark_script_embeds_verdicts_and_compiles() -> None:
     record = run_action(_request(), registry=_registry())
     assert record.script is not None
     source = record.script.source
+    assert not any(
+        isinstance(node, ast.Assert) for node in ast.walk(ast.parse(record.script.source))
+    )
     compile(source, record.script.filename, "exec")
     assert record.script.filename == "benchmark_bench_3node.py"
     assert "EXPECTED_PARITY = True" in source
@@ -276,6 +280,9 @@ def test_generated_python_backend_script_skips_native() -> None:
     """Generate a reference-only script without a native parity claim."""
     record = run_action(_request(backend="python"), registry=_registry())
     assert record.script is not None
+    assert not any(
+        isinstance(node, ast.Assert) for node in ast.walk(ast.parse(record.script.source))
+    )
     assert "BACKEND = 'python'" in record.script.source
     assert "EXPECTED_PARITY = None" in record.script.source
 

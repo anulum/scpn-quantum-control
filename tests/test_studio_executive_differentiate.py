@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import math
 from pathlib import Path
@@ -101,6 +102,9 @@ def test_generated_script_embeds_sealed_values_and_compiles() -> None:
     """Compile the reproduction script with its sealed expected outputs."""
     record = run_action(_request(_BILINEAR), registry=default_registry())
     assert record.script is not None
+    assert not any(
+        isinstance(node, ast.Assert) for node in ast.walk(ast.parse(record.script.source))
+    )
     compile(record.script.source, record.script.filename, "exec")
     assert "EXPECTED_VALUE = 15.0" in record.script.source
     assert "EXPECTED_GRADIENT = [5.0, 3.0]" in record.script.source

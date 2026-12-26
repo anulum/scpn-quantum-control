@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import ast
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -101,6 +102,9 @@ def test_generated_validate_script_embeds_verdict_and_compiles() -> None:
     record = run_action(_request(), registry=_registry())
     assert record.script is not None
     source = record.script.source
+    assert not any(
+        isinstance(node, ast.Assert) for node in ast.walk(ast.parse(record.script.source))
+    )
     compile(source, record.script.filename, "exec")
     assert "load_reference_validation_registry" in source
     assert f"EXPECTED_TOTAL_CLAIMS = {record.result.outputs['total_claims']!r}" in source

@@ -391,8 +391,16 @@ def _render_script(
         "    result = json.loads(raw)\n"
         '    value = float(result["value"])\n'
         '    gradient = [float(component) for component in result["gradient"]]\n'
-        "    assert value == EXPECTED_VALUE, (value, EXPECTED_VALUE)\n"
-        "    assert gradient == EXPECTED_GRADIENT, (gradient, EXPECTED_GRADIENT)\n"
+        "    if value != EXPECTED_VALUE:\n"
+        "        raise ValueError(\n"
+        '            f"value mismatch: expected {EXPECTED_VALUE!r}, "\n'
+        '            f"got {value!r}"\n'
+        "        )\n"
+        "    if gradient != EXPECTED_GRADIENT:\n"
+        "        raise ValueError(\n"
+        '            f"gradient mismatch: expected {EXPECTED_GRADIENT!r}, "\n'
+        '            f"got {gradient!r}"\n'
+        "        )\n"
         '    print(f"value={value} gradient={gradient} verified")\n'
         "    return 0\n\n\n"
         'if __name__ == "__main__":\n'

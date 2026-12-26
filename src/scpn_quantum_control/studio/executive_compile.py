@@ -288,8 +288,16 @@ class CompileActionHandler(ActionHandler):
                     "def main() -> int:\n"
                     '    """Emit actual native pass evidence for the original source."""\n'
                     "    trace = build_compiler_trace(SOURCE, optimisation_level=OPTIMISATION_LEVEL)\n"
-                    "    assert trace.to_dict()['body']['source_sha256'] == EXPECTED_SOURCE_SHA256\n"
-                    "    assert trace.to_dict()['sha256'] == EXPECTED_TRACE_SHA256\n"
+                    "    if trace.to_dict()['body']['source_sha256'] != EXPECTED_SOURCE_SHA256:\n"
+                    "        raise ValueError(\n"
+                    '            f"source_sha256 mismatch: expected {EXPECTED_SOURCE_SHA256!r}, "\n'
+                    "            f\"got {trace.to_dict()['body']['source_sha256']!r}\"\n"
+                    "        )\n"
+                    "    if trace.to_dict()['sha256'] != EXPECTED_TRACE_SHA256:\n"
+                    "        raise ValueError(\n"
+                    '            f"trace_sha256 mismatch: expected {EXPECTED_TRACE_SHA256!r}, "\n'
+                    "            f\"got {trace.to_dict()['sha256']!r}\"\n"
+                    "        )\n"
                     "    print(trace.to_json())\n"
                     "    return 0\n\n"
                     "if __name__ == '__main__':\n"
@@ -304,7 +312,11 @@ class CompileActionHandler(ActionHandler):
                     "def main() -> int:\n"
                     '    """Emit the original program and verify its source identity."""\n'
                     "    program = compile_program_source(SOURCE)\n"
-                    "    assert program.source_sha256 == EXPECTED_SOURCE_SHA256\n"
+                    "    if program.source_sha256 != EXPECTED_SOURCE_SHA256:\n"
+                    "        raise ValueError(\n"
+                    '            f"source_sha256 mismatch: expected {EXPECTED_SOURCE_SHA256!r}, "\n'
+                    '            f"got {program.source_sha256!r}"\n'
+                    "        )\n"
                     "    print(f'source_sha256={program.source_sha256} emitted_not_executed')\n"
                     "    return 0\n\n"
                     "if __name__ == '__main__':\n"
@@ -342,6 +354,7 @@ def _render_script(*, action_id: str, compile_spec: Mapping[str, Any], input_sha
         f"TIME = {compile_spec['time']!r}\n"
         f"TROTTER_STEPS = {compile_spec['trotter_steps']!r}\n"
         f"TROTTER_ORDER = {compile_spec['trotter_order']!r}\n"
+        "EXPECTED_VERDICT = 'match'\n"
         f"EXPECTED_INPUT_SHA256 = {input_sha256!r}\n\n\n"
         "def main() -> int:\n"
         '    """Recompute and verify the sealed XY compile unit."""\n'
@@ -353,8 +366,17 @@ def _render_script(*, action_id: str, compile_spec: Mapping[str, Any], input_sha
         "        trotter_order=TROTTER_ORDER,\n"
         "    )\n"
         "    wire = unit.to_dict()\n"
-        '    assert wire["input_sha256"] == EXPECTED_INPUT_SHA256, wire["input_sha256"]\n'
-        '    assert verify_xy_compile_recompute_unit(unit).value == "match"\n'
+        "    if wire['input_sha256'] != EXPECTED_INPUT_SHA256:\n"
+        "        raise ValueError(\n"
+        '            f"input_sha256 mismatch: expected {EXPECTED_INPUT_SHA256!r}, "\n'
+        "            f\"got {wire['input_sha256']!r}\"\n"
+        "        )\n"
+        "    verdict = verify_xy_compile_recompute_unit(unit).value\n"
+        "    if verdict != EXPECTED_VERDICT:\n"
+        "        raise ValueError(\n"
+        '            f"recompute_verdict mismatch: expected {EXPECTED_VERDICT!r}, "\n'
+        '            f"got {verdict!r}"\n'
+        "        )\n"
         "    print(f\"input_sha256={wire['input_sha256']} verified\")\n"
         "    return 0\n\n\n"
         'if __name__ == "__main__":\n'

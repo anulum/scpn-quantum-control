@@ -263,9 +263,21 @@ def _render_script(
         "        order=ORDER,\n"
         "        coverage=COVERAGE,\n"
         "    )\n"
-        "    assert result.method == EXPECTED_METHOD, result.method\n"
-        "    assert abs(result.zero_noise_estimate - EXPECTED_ZERO_NOISE_ESTIMATE) <= TOLERANCE\n"
-        "    assert abs(result.standard_error - EXPECTED_STANDARD_ERROR) <= TOLERANCE\n"
+        "    if result.method != EXPECTED_METHOD:\n"
+        "        raise ValueError(\n"
+        '            f"method mismatch: expected {EXPECTED_METHOD!r}, "\n'
+        '            f"got {result.method!r}"\n'
+        "        )\n"
+        "    if not (abs(result.zero_noise_estimate - EXPECTED_ZERO_NOISE_ESTIMATE) <= TOLERANCE):\n"
+        "        raise ValueError(\n"
+        '            f"zero_noise_estimate mismatch: expected {EXPECTED_ZERO_NOISE_ESTIMATE!r}, "\n'
+        '            f"got {result.zero_noise_estimate!r}"\n'
+        "        )\n"
+        "    if not (abs(result.standard_error - EXPECTED_STANDARD_ERROR) <= TOLERANCE):\n"
+        "        raise ValueError(\n"
+        '            f"standard_error mismatch: expected {EXPECTED_STANDARD_ERROR!r}, "\n'
+        '            f"got {result.standard_error!r}"\n'
+        "        )\n"
         "    print(\n"
         '        f"zero_noise_estimate={result.zero_noise_estimate:.9f} "\n'
         '        f"standard_error={result.standard_error:.3e} verified"\n'

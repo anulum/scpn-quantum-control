@@ -290,9 +290,21 @@ def _render_script(
         "        reference_scale=REFERENCE_SCALE,\n"
         "        expected_components=EXPECTED_COMPONENTS,\n"
         "    )\n"
-        "    assert abs(record.order_parameter - EXPECTED_ORDER_PARAMETER) <= TOLERANCE\n"
-        "    assert record.persistent_component_count == EXPECTED_COMPONENT_COUNT\n"
-        "    assert abs(record.dominant_h1_persistence - EXPECTED_DOMINANT_H1) <= TOLERANCE\n"
+        "    if not (abs(record.order_parameter - EXPECTED_ORDER_PARAMETER) <= TOLERANCE):\n"
+        "        raise ValueError(\n"
+        '            f"order_parameter mismatch: expected {EXPECTED_ORDER_PARAMETER!r}, "\n'
+        '            f"got {record.order_parameter!r}"\n'
+        "        )\n"
+        "    if record.persistent_component_count != EXPECTED_COMPONENT_COUNT:\n"
+        "        raise ValueError(\n"
+        '            f"component_count mismatch: expected {EXPECTED_COMPONENT_COUNT!r}, "\n'
+        '            f"got {record.persistent_component_count!r}"\n'
+        "        )\n"
+        "    if not (abs(record.dominant_h1_persistence - EXPECTED_DOMINANT_H1) <= TOLERANCE):\n"
+        "        raise ValueError(\n"
+        '            f"dominant_h1 mismatch: expected {EXPECTED_DOMINANT_H1!r}, "\n'
+        '            f"got {record.dominant_h1_persistence!r}"\n'
+        "        )\n"
         "    print(\n"
         '        f"order_parameter={record.order_parameter} "\n'
         '        f"components={record.persistent_component_count} verified"\n'

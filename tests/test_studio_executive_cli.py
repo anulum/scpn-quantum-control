@@ -10,6 +10,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -257,3 +259,103 @@ def test_main_exits_with_run_code() -> None:
     done = run_command("scpn_quantum_control.studio.executive_cli:main", *_compile_argv())
     assert done.returncode == EXIT_SUCCEEDED, done.stderr
     assert json.loads(done.stdout)["result"]["status"] == "succeeded"
+
+
+@pytest.mark.parametrize(
+    ("verb", "parameters", "field", "wrong"),
+    [
+        (
+            "analyse",
+            {
+                "phases": [0.0, 0.05, -0.04, 0.02],
+                "thresholds": [0.0, 0.5, 1.0, 2.0, 3.0],
+                "reference_scale": 0.5,
+            },
+            "component_count",
+            -1,
+        ),
+        (
+            "benchmark",
+            {
+                "K_nm": _COMPILE_PARAMS["K_nm"],
+                "omega": _COMPILE_PARAMS["omega"],
+                "repeats": 2,
+                "warmup": 0,
+            },
+            "databank_row_count",
+            -1,
+        ),
+        ("compile", _COMPILE_PARAMS, "input_sha256", "wrong"),
+        (
+            "differentiate",
+            {
+                "inputs": [["u", 0.5]],
+                "operations": [{"inputs": ["u", "1"], "into": "objective", "op": "add"}],
+                "output": "objective",
+            },
+            "value",
+            -1.0,
+        ),
+        (
+            "mitigate",
+            {
+                "noise_scales": [1.0, 2.0, 3.0],
+                "expectation_values": [0.91, 0.83, 0.76],
+                "standard_errors": [0.01, 0.012, 0.015],
+            },
+            "method",
+            "wrong",
+        ),
+        ("replay", {}, "artifact_count", -1),
+        ("simulate", _SIMULATE_PARAMS, "order_parameter_final", -2.0),
+        ("validate", {}, "certificate_count", -1),
+    ],
+    ids=[
+        "analyse",
+        "benchmark",
+        "compile",
+        "differentiate",
+        "mitigate",
+        "replay",
+        "simulate",
+        "validate",
+    ],
+)
+def test_optimised_replay_refuses_changed_expectation(
+    verb: str,
+    parameters: dict[str, object],
+    field: str,
+    wrong: str | int | float,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """An optimised interpreter must still reject a single wrong expectation."""
+    if verb == "differentiate":
+        pytest.importorskip(
+            "scpn_quantum_engine", reason="native differentiation requires the engine"
+        )
+    args = [verb, "--action-id", "optimised-" + verb, "--params", json.dumps(parameters)]
+    if verb == "benchmark":
+        args.extend(["--backend", "python"])
+    assert run(args) == EXIT_SUCCEEDED
+    record = json.loads(capsys.readouterr().out)
+    assert record["result"]["status"] == "succeeded"
+    source: str = record["script"]["source"]
+    prefix = f"EXPECTED_{field.upper()} = "
+    lines = source.splitlines(keepends=True)
+    (index,) = [i for i, line in enumerate(lines) if line.startswith(prefix)]
+    replacement = f"{prefix}{wrong!r}\n"
+    assert lines[index] != replacement
+    lines[index] = replacement
+    script = tmp_path / f"{verb}.py"
+    script.write_text("".join(lines), encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, "-O", str(script)],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert f"ValueError: {field} mismatch: expected {wrong!r}, got " in result.stderr
+    assert "verified" not in result.stdout

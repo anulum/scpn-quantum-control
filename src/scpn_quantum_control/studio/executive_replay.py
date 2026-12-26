@@ -231,10 +231,16 @@ def _render_script(
         "        repo_root=REPO_ROOT,\n"
         "        pack_ids=None if PACK_IDS is None else set(PACK_IDS),\n"
         "    )\n"
-        '    assert summary["pack_count"] == EXPECTED_PACK_COUNT, summary["pack_count"]\n'
-        '    assert summary["artifact_count"] == EXPECTED_ARTIFACT_COUNT, (\n'
-        '        summary["artifact_count"]\n'
-        "    )\n"
+        "    if summary['pack_count'] != EXPECTED_PACK_COUNT:\n"
+        "        raise ValueError(\n"
+        '            f"pack_count mismatch: expected {EXPECTED_PACK_COUNT!r}, "\n'
+        "            f\"got {summary['pack_count']!r}\"\n"
+        "        )\n"
+        "    if summary['artifact_count'] != EXPECTED_ARTIFACT_COUNT:\n"
+        "        raise ValueError(\n"
+        '            f"artifact_count mismatch: expected {EXPECTED_ARTIFACT_COUNT!r}, "\n'
+        "            f\"got {summary['artifact_count']!r}\"\n"
+        "        )\n"
         "    print(\n"
         "        f\"replay_verified packs={summary['pack_count']} \"\n"
         "        f\"artifacts={summary['artifact_count']}\"\n"

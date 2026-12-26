@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import ast
 import subprocess
 import sys
 from pathlib import Path
@@ -195,6 +196,9 @@ def test_generated_mitigate_script_embeds_estimate_and_compiles() -> None:
     record = run_action(_request(), registry=_registry())
     assert record.script is not None
     source = record.script.source
+    assert not any(
+        isinstance(node, ast.Assert) for node in ast.walk(ast.parse(record.script.source))
+    )
     compile(source, record.script.filename, "exec")
     assert record.script.filename == "mitigate_zne_sweep.py"
     assert "zne_extrapolate_with_uncertainty" in source

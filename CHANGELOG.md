@@ -4,6 +4,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Fixed: the verification scripts that the Studio exports compare explicitly and end with an error also under `python
+  -O`.
 - Added: `GradientVerificationCalls` in `scpn_quantum_control.phase.param_shift` holds the measured calls of a
   verification.
 - Changed: gradient verification raises `ValueError` when a finite-difference step leaves a trainable coordinate

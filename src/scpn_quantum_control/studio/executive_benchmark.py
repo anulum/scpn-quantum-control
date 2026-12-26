@@ -439,7 +439,11 @@ def _render_script(
         "    k_nm = np.asarray(K_NM, dtype=np.float64)\n"
         "    omega = np.asarray(OMEGA, dtype=np.float64)\n"
         "    reference = reference_dense_xy_hamiltonian(k_nm, omega)\n"
-        "    assert reference.shape == (EXPECTED_HILBERT_DIM, EXPECTED_HILBERT_DIM)\n"
+        "    if reference.shape != (EXPECTED_HILBERT_DIM, EXPECTED_HILBERT_DIM):\n"
+        "        raise ValueError(\n"
+        '            f"reference_shape mismatch: expected {(EXPECTED_HILBERT_DIM, EXPECTED_HILBERT_DIM)!r}, "\n'
+        '            f"got {reference.shape!r}"\n'
+        "        )\n"
         "    reference_p50_us = measure_p50_us(\n"
         "        lambda: reference_dense_xy_hamiltonian(k_nm, omega),\n"
         "        warmup=WARMUP,\n"
@@ -448,9 +452,17 @@ def _render_script(
         '    if BACKEND == "rust":\n'
         "        native = native_dense_xy_hamiltonian(k_nm, omega)\n"
         "        parity = bool(np.allclose(native, reference, atol=1e-9))\n"
-        "        assert parity == EXPECTED_PARITY, parity\n"
+        "        if parity != EXPECTED_PARITY:\n"
+        "            raise ValueError(\n"
+        '                f"parity mismatch: expected {EXPECTED_PARITY!r}, "\n'
+        '                f"got {parity!r}"\n'
+        "            )\n"
         "    bundle = build_benchmark_databank_bundle()\n"
-        "    assert len(bundle.cases) == EXPECTED_DATABANK_ROW_COUNT, len(bundle.cases)\n"
+        "    if len(bundle.cases) != EXPECTED_DATABANK_ROW_COUNT:\n"
+        "        raise ValueError(\n"
+        '            f"databank_row_count mismatch: expected {EXPECTED_DATABANK_ROW_COUNT!r}, "\n'
+        '            f"got {len(bundle.cases)!r}"\n'
+        "        )\n"
         "    print(\n"
         '        f"parity_verified backend={BACKEND} "\n'
         '        f"fresh_reference_p50_us={reference_p50_us:.1f} "\n'

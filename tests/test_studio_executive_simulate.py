@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import ast
 import subprocess
 import sys
 from pathlib import Path
@@ -142,6 +143,9 @@ def test_generated_simulate_script_embeds_summary_and_compiles() -> None:
     record = run_action(_request(), registry=_registry())
     assert record.script is not None
     source = record.script.source
+    assert not any(
+        isinstance(node, ast.Assert) for node in ast.walk(ast.parse(record.script.source))
+    )
     compile(source, record.script.filename, "exec")
     assert repr(record.result.outputs["order_parameter_final"]) in source
     assert "QuantumKuramotoSolver" in source

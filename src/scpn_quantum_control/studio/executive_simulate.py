@@ -266,12 +266,16 @@ def _render_script(
         "    order_parameter = np.asarray(trajectory.R, dtype=np.float64)\n"
         "    final = float(order_parameter[-1])\n"
         "    mean = float(order_parameter.mean())\n"
-        "    assert np.isclose(\n"
-        "        final, EXPECTED_ORDER_PARAMETER_FINAL, atol=TOLERANCE, rtol=0.0\n"
-        "    ), final\n"
-        "    assert np.isclose(\n"
-        "        mean, EXPECTED_ORDER_PARAMETER_MEAN, atol=TOLERANCE, rtol=0.0\n"
-        "    ), mean\n"
+        "    if not (np.isclose(final, EXPECTED_ORDER_PARAMETER_FINAL, atol=TOLERANCE, rtol=0.0)):\n"
+        "        raise ValueError(\n"
+        '            f"order_parameter_final mismatch: expected {EXPECTED_ORDER_PARAMETER_FINAL!r}, "\n'
+        '            f"got {final!r}"\n'
+        "        )\n"
+        "    if not (np.isclose(mean, EXPECTED_ORDER_PARAMETER_MEAN, atol=TOLERANCE, rtol=0.0)):\n"
+        "        raise ValueError(\n"
+        '            f"order_parameter_mean mismatch: expected {EXPECTED_ORDER_PARAMETER_MEAN!r}, "\n'
+        '            f"got {mean!r}"\n'
+        "        )\n"
         '    print(f"order_parameter_final={final} order_parameter_mean={mean} verified")\n'
         "    return 0\n\n\n"
         'if __name__ == "__main__":\n'

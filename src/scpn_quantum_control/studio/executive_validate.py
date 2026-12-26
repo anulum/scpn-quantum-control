@@ -206,9 +206,21 @@ def _render_script(
         "    ledger = load_differentiable_claim_ledger()\n"
         "    validation = registry.validate_against(ledger)\n"
         "    report = measure_coverage_frontier_from_certifications(ledger, registry=registry)\n"
-        "    assert validation.passed == EXPECTED_VALIDATION_PASSED\n"
-        "    assert validation.certificate_count == EXPECTED_CERTIFICATE_COUNT\n"
-        "    assert report.total == EXPECTED_TOTAL_CLAIMS\n"
+        "    if validation.passed != EXPECTED_VALIDATION_PASSED:\n"
+        "        raise ValueError(\n"
+        '            f"validation_passed mismatch: expected {EXPECTED_VALIDATION_PASSED!r}, "\n'
+        '            f"got {validation.passed!r}"\n'
+        "        )\n"
+        "    if validation.certificate_count != EXPECTED_CERTIFICATE_COUNT:\n"
+        "        raise ValueError(\n"
+        '            f"certificate_count mismatch: expected {EXPECTED_CERTIFICATE_COUNT!r}, "\n'
+        '            f"got {validation.certificate_count!r}"\n'
+        "        )\n"
+        "    if report.total != EXPECTED_TOTAL_CLAIMS:\n"
+        "        raise ValueError(\n"
+        '            f"total_claims mismatch: expected {EXPECTED_TOTAL_CLAIMS!r}, "\n'
+        '            f"got {report.total!r}"\n'
+        "        )\n"
         "    print(\n"
         '        f"validation_passed={validation.passed} "\n'
         '        f"certificates={validation.certificate_count} verified"\n'
