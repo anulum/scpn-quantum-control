@@ -4,6 +4,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Fixed: `scpn_quantum_control.diff_contract_audit` can be imported before `scpn_quantum_control.diff`. The five audit
+  names of `scpn_quantum_control.diff` are loaded at their first use.
 - Fixed: the Studio refuses a method comparison whose costs or permissions contradict its budgets. The report shown
   before stays.
 - Security: the locks take `python-dotenv` 1.2.5 (GHSA-3f4c-pq79-c39p). The lock of the Studio portal takes `ws`

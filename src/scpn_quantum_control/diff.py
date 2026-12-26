@@ -14,7 +14,7 @@ import json
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from importlib.metadata import PackageNotFoundError, version
-from typing import Any, Final, Literal, TypeAlias, cast
+from typing import TYPE_CHECKING, Any, Final, Literal, TypeAlias, cast
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -605,13 +605,60 @@ def _serialization_provenance(metadata: dict[str, object]) -> dict[str, object]:
     }
 
 
-from .diff_contract_audit import (  # noqa: E402
-    DIFFERENTIABLE_CIRCUIT_CONTRACT_CLAIM_BOUNDARY,
-    DifferentiableCircuitContractAuditResult,
-    DifferentiableCircuitContractCheck,
-    DifferentiableCircuitContractStatus,
-    run_differentiable_circuit_contract_audit,
+# The audit consumes circuit definitions from this module. Resolve only its
+# public re-exports on demand so either module can finish initialising first.
+_AUDIT_EXPORTS = (
+    "DIFFERENTIABLE_CIRCUIT_CONTRACT_CLAIM_BOUNDARY",
+    "DifferentiableCircuitContractAuditResult",
+    "DifferentiableCircuitContractCheck",
+    "DifferentiableCircuitContractStatus",
+    "run_differentiable_circuit_contract_audit",
 )
+
+
+def _resolve_audit_export(name: str) -> Any:
+    """Resolve a declared audit export on first access.
+
+    Parameters
+    ----------
+    name
+        Attribute requested by the caller.
+
+    Returns
+    -------
+    Any
+        The original object from the contract audit.
+
+    Raises
+    ------
+    AttributeError
+        If the requested attribute is not an audit export.
+
+    """
+    if name not in _AUDIT_EXPORTS:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    from . import diff_contract_audit
+
+    value = getattr(diff_contract_audit, name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    """Include unresolved audit exports in module discovery."""
+    return sorted(set(globals()).union(_AUDIT_EXPORTS))
+
+
+if TYPE_CHECKING:
+    from .diff_contract_audit import (
+        DIFFERENTIABLE_CIRCUIT_CONTRACT_CLAIM_BOUNDARY,
+        DifferentiableCircuitContractAuditResult,
+        DifferentiableCircuitContractCheck,
+        DifferentiableCircuitContractStatus,
+        run_differentiable_circuit_contract_audit,
+    )
+else:
+    __getattr__ = _resolve_audit_export
 
 __all__ = [
     "BackendCapabilityMetadata",

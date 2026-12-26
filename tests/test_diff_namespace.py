@@ -20,6 +20,7 @@ from typing import Any, cast
 
 import numpy as np
 import pytest
+from _script_process import run_program
 from numpy.typing import NDArray
 
 import scpn.diff as short_diff
@@ -440,3 +441,43 @@ def test_first_path_example_runs_real_namespace(capsys: pytest.CaptureFixture[st
     output = capsys.readouterr().out
     assert "canonical diff namespace" in output
     assert "jit fail_closed: True" in output
+
+
+@pytest.mark.parametrize(
+    "first",
+    [
+        "import scpn_quantum_control.diff_contract_audit",
+        "import scpn_quantum_control.diff",
+        "import scpn.diff",
+        "from scpn_quantum_control import run_differentiable_circuit_contract_audit",
+    ],
+)
+def test_cold_import_preserves_audit_exports(first: str) -> None:
+    """Each public route works first in a fresh process with the same audit result."""
+    program = """
+import json
+import scpn_quantum_control as root
+import scpn_quantum_control.diff as public
+import scpn_quantum_control.diff_contract_audit as audit
+assert set(audit.__all__) <= set(dir(public))
+import scpn.diff as short
+for name in audit.__all__:
+    expected = getattr(audit, name)
+    assert getattr(public, name) is expected
+    assert getattr(short, name) is expected
+    assert getattr(root, name) is expected
+print(json.dumps(audit.run_differentiable_circuit_contract_audit().to_dict(), sort_keys=True))
+"""
+    result = run_program(first + "\n" + program)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == json.loads(
+        json.dumps(diff.run_differentiable_circuit_contract_audit().to_dict())
+    )
+
+
+def test_diff_discovery_rejects_undeclared_audit_attributes() -> None:
+    """Unknown names stay absent from both lookup and discovery."""
+    assert set(diff.__all__) <= set(dir(diff))
+    with pytest.raises(AttributeError, match="missing_audit_attribute"):
+        missing = "missing_audit_attribute"
+        getattr(diff, missing)
