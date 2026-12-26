@@ -14,6 +14,7 @@ from typing import Any, Final
 
 from .native_semantic_binding import validate_native_source_record
 from .phase.qnode_circuit_contracts import PhaseQNodeClassicalFisherResult
+from .stable_core_product import same_json_value
 
 FISHER_RESULT_CLAIM_BOUNDARY: Final = (
     "local statevector computational-basis Fisher reference and finite-shot "
@@ -60,7 +61,7 @@ def validate_fisher_result_companion(
         "raw_field": "body.metadata.native_source_record_sha256",
     }
     if (
-        binding != expected_binding
+        not same_json_value(binding, expected_binding)
         or metadata.get("native_source_record_sha256") != source_binding.source_digest
     ):
         issues.append(("source_binding", "raw result does not reference this Fisher source"))
@@ -70,7 +71,9 @@ def validate_fisher_result_companion(
             float(owner.classical_fisher_information.trace()) if len(native_shape) == 2 else None
         )
     }
-    if body.get("status") != "succeeded" or body.get("observables") != expected_observables:
+    if body.get("status") != "succeeded" or not same_json_value(
+        body.get("observables"), expected_observables
+    ):
         issues.append(("raw_record.body.observables", "raw trace differs from native Fisher"))
     if body.get("backend_id") != "local_statevector":
         issues.append(("raw_record.body.backend_id", "Fisher source is local statevector only"))
@@ -81,9 +84,9 @@ def validate_fisher_result_companion(
         "backend_id": "local_statevector",
         "stage": "result",
     }
-    if companion.get("backend_reference") != expected_backend:
+    if not same_json_value(companion.get("backend_reference"), expected_backend):
         issues.append(("backend_reference", "backend reference differs from the raw result"))
-    if companion.get("producer_identity") != projected["producer_identity"]:
+    if not same_json_value(companion.get("producer_identity"), projected["producer_identity"]):
         issues.append(("producer_identity", "Fisher producer identity differs"))
     observed = owner.sampling_model == "multinomial_delta_method_raw_count_replay"
     expected = owner.sampling_model == "multinomial_delta_method_expected_counts"
@@ -107,7 +110,7 @@ def validate_fisher_result_companion(
     ):
         issues.append(("fields", "native Fisher estimate and uncertainty shapes are incomplete"))
     modality = "fisher_observed_count_replay" if observed else "fisher_expected_count_model"
-    if companion.get("modality") != modality:
+    if not same_json_value(companion.get("modality"), modality):
         issues.append(("modality", "observed and expected Fisher routes must stay distinct"))
     mapping = companion.get("measurement_mapping")
     if observed:
@@ -138,17 +141,18 @@ def validate_fisher_result_companion(
         if owner.count_record is not None or owner.count_mapping is not None:
             issues.append(("measurement_mapping", "expected route cannot own observed counts"))
         expected_mapping = {"kind": "not_applicable", "reason": "expected counts are modelled"}
-    if mapping != expected_mapping:
+    if not same_json_value(mapping, expected_mapping):
         issues.append(("measurement_mapping", "count mapping differs from native route"))
     parameter_count = reference_shape[0] if len(reference_shape) == 2 else 0
-    if companion.get("parameter_order") != list(range(parameter_count)):
+    if not same_json_value(companion.get("parameter_order"), list(range(parameter_count))):
         issues.append(("parameter_order", "Fisher matrix parameter order differs"))
     differentiable = set(owner.support_report.differentiable_parameters)
-    if companion.get("trainable_mask") != [
-        index in differentiable for index in range(parameter_count)
-    ]:
+    if not same_json_value(
+        companion.get("trainable_mask"),
+        [index in differentiable for index in range(parameter_count)],
+    ):
         issues.append(("trainable_mask", "Fisher parameter mask differs"))
-    if companion.get("tangent_convention") != "local_statevector_real":
+    if not same_json_value(companion.get("tangent_convention"), "local_statevector_real"):
         issues.append(("tangent_convention", "Fisher source uses real statevector derivatives"))
     expected_fields = {
         "classical_fisher_information": {
@@ -166,7 +170,7 @@ def validate_fisher_result_companion(
             "unit": None,
         },
     }
-    if companion.get("fields") != expected_fields:
+    if not same_json_value(companion.get("fields"), expected_fields):
         issues.append(("fields", "Fisher matrix layout or undeclared unit differs"))
     expected_settings = {
         "stage": "observation",
@@ -175,16 +179,19 @@ def validate_fisher_result_companion(
         "origins": {"shot_count": "native_fisher_result"},
         "rejected_fields": [],
     }
-    if companion.get("settings") != expected_settings:
+    if not same_json_value(companion.get("settings"), expected_settings):
         issues.append(("settings", "shot setting differs from native Fisher result"))
-    if companion.get("claim_boundary") != FISHER_RESULT_CLAIM_BOUNDARY:
+    if not same_json_value(companion.get("claim_boundary"), FISHER_RESULT_CLAIM_BOUNDARY):
         issues.append(("claim_boundary", "Fisher analysis cannot claim hardware observation"))
     if companion.get("calibration_reference") is not None:
         issues.append(("calibration_reference", "local Fisher source has no calibration"))
-    if companion.get("fidelity_unit_declaration") != {
-        "origin": "native_undeclared",
-        "fisher": None,
-    }:
+    if not same_json_value(
+        companion.get("fidelity_unit_declaration"),
+        {
+            "origin": "native_undeclared",
+            "fisher": None,
+        },
+    ):
         issues.append(("fidelity_unit_declaration", "Fisher units are not natively declared"))
     required_unavailable = {
         "hardware_execution",
@@ -239,7 +246,7 @@ def validate_fisher_result_companion(
             },
         },
     ]
-    if companion.get("fidelity_components") != expected_components:
+    if not same_json_value(companion.get("fidelity_components"), expected_components):
         issues.append(("fidelity_components", "native Fisher uncertainties or route differ"))
     return issues
 

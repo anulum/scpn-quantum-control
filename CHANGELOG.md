@@ -4,6 +4,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Fixed: the semantic readers refuse a record in which a boolean, an integer and a float were exchanged. The keys of a
+  companion mapping are strings at every depth.
 - Fixed: the Studio checks the charge of every reservation when it opens a workflow checkpoint. Only a blocked stage
   is free of charge.
 - Fixed: `scpn_quantum_control.diff_contract_audit` can be imported before `scpn_quantum_control.diff`. The five audit

@@ -967,3 +967,30 @@ def test_problem_from_dict_rejects_empty_omega() -> None:
                 "omega": [],
             }
         )
+
+
+@pytest.mark.parametrize(("key", "wire"), [(0, "0"), (True, "true"), (None, "null"), (1.5, "1.5")])
+def test_same_json_value_refuses_key_coercion(key: object, wire: str) -> None:
+    """Check both operands and mappings nested inside JSON arrays."""
+    compare = stable_core_product.same_json_value
+    for left, right in [
+        ({key: 5}, {wire: 5}),
+        ({"outer": [({key: 5},)]}, {"outer": [[{wire: 5}]]}),
+    ]:
+        assert not compare(left, right)
+        assert not compare(right, left)
+        assert not compare(left, left)
+
+
+def test_same_json_value_preserves_wire_distinctions() -> None:
+    """Preserve JSON arrays, numeric distinctions and refusal of cycles."""
+    compare = stable_core_product.same_json_value
+    assert compare(({"x": 2, "y": 3},), [{"y": 3, "x": 2}])
+    assert not compare(0.0, -0.0)
+    assert not compare(False, 0)
+    assert not compare(True, 1)
+    assert not compare(1, 1.0)
+    assert not compare(math.nan, math.nan)
+    cycle: list[Any] = []
+    cycle.append(cycle)
+    assert not compare(cycle, cycle)

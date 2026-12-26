@@ -48,8 +48,10 @@ from .stable_core_product import (
     deserialise_result,
     digest_stable_core_payload,
     experiment_from_dict,
+    has_json_object_keys,
     problem_from_dict,
     result_from_dict,
+    same_json_value,
 )
 
 SEMANTIC_COMPANION_FAMILY: Final = "scientific_semantics"
@@ -668,7 +670,7 @@ def _check_record_reference(
     }
     for key, actual in expected.items():
         declared = reference.get(key)
-        if declared != actual:
+        if not same_json_value(declared, actual):
             refusals.append(
                 SemanticRefusal(
                     code=codes[key],
@@ -712,7 +714,7 @@ def _check_fields(
             continue
 
         declared_dtype = declaration.get("dtype")
-        if declared_dtype != measured.dtype:
+        if not same_json_value(declared_dtype, measured.dtype):
             refusals.append(
                 SemanticRefusal(
                     code="dtype_contradicts_source",
@@ -726,7 +728,7 @@ def _check_fields(
 
         declared_shape = declaration.get("shape")
         shape = tuple(declared_shape) if isinstance(declared_shape, Sequence) else None
-        if shape != measured.shape:
+        if not same_json_value(shape, measured.shape):
             refusals.append(
                 SemanticRefusal(
                     code="shape_contradicts_source",
@@ -772,7 +774,7 @@ def _check_unit(
             )
         ]
 
-    if unit != declared.unit:
+    if not same_json_value(unit, declared.unit):
         return [
             SemanticRefusal(
                 code="unit_contradicts_declaration",
@@ -807,7 +809,7 @@ def _check_derivative_conventions(
                 ),
             )
         )
-    elif order != canonical.order:
+    elif not same_json_value(order, canonical.order):
         refusals.append(
             SemanticRefusal(
                 code="parameter_order_mismatch",
@@ -949,7 +951,7 @@ def _check_experiment_claims(
                 detail="experiment source binding contains missing or unreviewed claim fields",
             )
         )
-    if semantics.payload.get("modality") != "experiment_plan":
+    if not same_json_value(semantics.payload.get("modality"), "experiment_plan"):
         refusals.append(
             SemanticRefusal(
                 code="modality_contradicts_raw_record",
@@ -1014,7 +1016,7 @@ def _check_experiment_claims(
                 )
             )
         for name, value in expected.items():
-            if reference.get(name) != value:
+            if not same_json_value(reference.get(name), value):
                 refusals.append(
                     SemanticRefusal(
                         code="backend_reference_mismatch",
@@ -1354,7 +1356,7 @@ def _check_setting_value(
             )
             continue
         declared = values.get(key)
-        if declared != source_value:
+        if not same_json_value(declared, source_value):
             refusals.append(
                 SemanticRefusal(
                     code=code,
@@ -1372,7 +1374,7 @@ def _check_setting_value(
             defaulted = _resolve_mapping_path(source, defaulted_path)
         except KeyError:
             return refusals
-        if bool(defaulted) != (requested.get(key) is None):
+        if not same_json_value(defaulted, requested.get(key) is None):
             refusals.append(
                 SemanticRefusal(
                     code="default_flag_contradicts_request",
@@ -1462,8 +1464,10 @@ def validate_semantic_binding(
         )
 
     try:
+        if not has_json_object_keys(companion):
+            raise SemanticRecordError("companion mapping keys must be strings at every depth")
         semantics = ScientificSemantics.from_payload(companion)
-    except SemanticRecordError as exc:
+    except (SemanticRecordError, RecursionError) as exc:
         return SemanticBinding(
             raw_readable=raw_readable,
             raw_digest=raw_digest,
@@ -1604,7 +1608,7 @@ def validate_semantic_binding(
 
     if measured is not None:
         declared_identity = semantics.payload.get("producer_identity")
-        if declared_identity != measured.identity:
+        if not same_json_value(declared_identity, measured.identity):
             refusals.append(
                 SemanticRefusal(
                     code="producer_identity_mismatch",

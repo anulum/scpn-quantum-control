@@ -24,7 +24,7 @@ from .differentiable_result_contracts import GradientResult, StochasticGradientR
 from .hardware.hal import BackendProfile, QuantumJobRef, QuantumJobResult, QuantumWorkload
 from .phase.qnode_circuit_contracts import PhaseQNodeClassicalFisherResult
 from .program_ad_registry import PrimitiveContract
-from .stable_core_product import canonical_json_bytes, digest_stable_core_payload
+from .stable_core_product import canonical_json_bytes, digest_stable_core_payload, same_json_value
 
 NativeSource = (
     PrimitiveContract
@@ -175,16 +175,8 @@ def validate_native_source_record(source: object, retained: object) -> NativeSou
     if retained.get("record_sha256") != digest:
         reasons.append("source_digest_mismatch")
     record = retained.get("record")
-    if not isinstance(record, Mapping):
+    if not isinstance(record, Mapping) or not same_json_value(record, actual["record"]):
         reasons.append("source_content_mismatch")
-    else:
-        try:
-            retained_bytes = canonical_json_bytes(record)
-        except (TypeError, ValueError):
-            reasons.append("source_content_mismatch")
-        else:
-            if retained_bytes != canonical_json_bytes(actual["record"]):
-                reasons.append("source_content_mismatch")
     return NativeSourceBinding(identity, digest, tuple(reasons))
 
 
@@ -246,11 +238,13 @@ def validate_stochastic_result_companion(
         "raw_field": "body.metadata.native_source_record_sha256",
     }
     if (
-        binding != expected_binding
+        not same_json_value(binding, expected_binding)
         or metadata.get("native_source_record_sha256") != source_binding.source_digest
     ):
         issues.append(("source_binding", "raw result does not reference this exact native source"))
-    if body.get("status") != "succeeded" or body.get("observables") != {"objective": owner.value}:
+    if body.get("status") != "succeeded" or not same_json_value(
+        body.get("observables"), {"objective": owner.value}
+    ):
         issues.append(
             ("raw_record.body.observables", "raw objective does not equal the native result")
         )
@@ -263,19 +257,19 @@ def validate_stochastic_result_companion(
         "backend_id": body.get("backend_id"),
         "stage": "result",
     }
-    if companion.get("backend_reference") != expected_backend:
+    if not same_json_value(companion.get("backend_reference"), expected_backend):
         issues.append(("backend_reference", "backend reference differs from the raw result"))
-    if companion.get("producer_identity") != projected["producer_identity"]:
+    if not same_json_value(companion.get("producer_identity"), projected["producer_identity"]):
         issues.append(("producer_identity", "native result identity differs"))
-    if companion.get("modality") != "stochastic_derivative_result":
+    if not same_json_value(companion.get("modality"), "stochastic_derivative_result"):
         issues.append(
             ("modality", "native result is a stochastic derivative, not another modality")
         )
-    if companion.get("parameter_order") != projected["parameter_names"]:
+    if not same_json_value(companion.get("parameter_order"), projected["parameter_names"]):
         issues.append(("parameter_order", "native parameter order differs"))
-    if companion.get("trainable_mask") != projected["trainable"]:
+    if not same_json_value(companion.get("trainable_mask"), projected["trainable"]):
         issues.append(("trainable_mask", "native trainability differs"))
-    if companion.get("tangent_convention") != "forward_real":
+    if not same_json_value(companion.get("tangent_convention"), "forward_real"):
         issues.append(
             ("tangent_convention", "the native shift result has a real forward convention")
         )
@@ -286,9 +280,9 @@ def validate_stochastic_result_companion(
             "unit": "1",
         }
     }
-    if companion.get("fields") != expected_field:
+    if not same_json_value(companion.get("fields"), expected_field):
         issues.append(("fields.gradient", "gradient layout or caller-declared unit differs"))
-    if companion.get("claim_boundary") != claim_boundary:
+    if not same_json_value(companion.get("claim_boundary"), claim_boundary):
         issues.append(
             ("claim_boundary", "synthetic source cannot claim hardware or physical units")
         )
@@ -311,7 +305,7 @@ def validate_stochastic_result_companion(
         "objective": "1",
         "parameters": dict.fromkeys(owner.parameter_names, "1"),
     }
-    if companion.get("fidelity_unit_declaration") != expected_units:
+    if not same_json_value(companion.get("fidelity_unit_declaration"), expected_units):
         issues.append(("fidelity_unit_declaration", "synthetic caller unit declaration differs"))
     settings = companion.get("settings")
     expected_settings = {
@@ -321,7 +315,7 @@ def validate_stochastic_result_companion(
         "origins": {},
         "rejected_fields": [],
     }
-    if settings != expected_settings:
+    if not same_json_value(settings, expected_settings):
         issues.append(
             ("settings", "native result has no settings to infer from this raw envelope")
         )
@@ -363,12 +357,14 @@ def validate_stochastic_result_companion(
             "confidence_z_path": "record.confidence_interval.confidence_z",
         }
         if (
-            component.get("value") != projected[kind]
-            or component.get("method") != projected["method"]
-            or component.get("estimand") != "gradient in native parameter_names order"
-            or component.get("unit") != "1"
-            or component.get("assumptions") != expected_assumptions
-            or component.get("evidence_ref") != expected_ref
+            not same_json_value(component.get("value"), projected[kind])
+            or not same_json_value(component.get("method"), projected["method"])
+            or not same_json_value(
+                component.get("estimand"), "gradient in native parameter_names order"
+            )
+            or not same_json_value(component.get("unit"), "1")
+            or not same_json_value(component.get("assumptions"), expected_assumptions)
+            or not same_json_value(component.get("evidence_ref"), expected_ref)
         ):
             issues.append(
                 (path, "component differs from the actual native uncertainty and provenance")

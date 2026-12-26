@@ -1677,3 +1677,67 @@ class TestCorpusCoverage:
         )
 
         assert companion_cases - exercised == set()
+
+
+@pytest.mark.parametrize("field", ["trainable_mask", "fields"])
+def test_gradient_wire_type_substitution(
+    stochastic_result_case: tuple[dict[str, Any], dict[str, Any], object], field: str
+) -> None:
+    """Changing a JSON type must not inherit the native gradient qualification."""
+    raw, original, owner = stochastic_result_case
+    companion = json.loads(scp.canonical_json_bytes(original))
+    retained = scp.canonical_json_bytes(companion["source_records"])
+    if field == "fields":
+        shape = next(iter(companion["fields"].values()))["shape"]
+        shape[0] = float(shape[0])
+    else:
+        companion[field][0] = int(companion[field][0])
+    assert scp.canonical_json_bytes(companion["source_records"]) == retained
+    before = scp.canonical_json_bytes({"raw": raw, "companion": companion})
+    result, binding = scp.read_result_with_semantics(
+        raw, companion, native_sources={"derivative": owner}
+    )
+    assert result == scp.deserialise_result(raw)
+    assert scp.canonical_json_bytes({"raw": raw, "companion": companion}) == before
+    assert not binding.qualified
+    path = "fields.gradient" if field == "fields" else field
+    assert path in {item.field_path for item in binding.refusals}
+
+
+def test_plan_wire_type_substitution(
+    raw_record: dict[str, Any], companion: dict[str, Any]
+) -> None:
+    """The effective shot count must retain its source integer representation."""
+    companion["settings"]["effective"]["shots"] = 4096.0
+    before = scp.canonical_json_bytes(companion)
+    result, binding = scp.read_experiment_with_semantics(raw_record, companion)
+    assert result == scp.deserialise_experiment(raw_record)
+    assert scp.canonical_json_bytes(companion) == before
+    assert not binding.qualified
+    assert "settings.effective.shots" in {item.field_path for item in binding.refusals}
+
+
+@pytest.mark.parametrize("invalid", [float("nan"), {4096}])
+def test_plan_non_json_setting_is_refused(
+    raw_record: dict[str, Any], companion: dict[str, Any], invalid: object
+) -> None:
+    """A non-serialisable setting cannot prevent reading the original plan."""
+    companion["settings"]["effective"]["shots"] = invalid
+    result, binding = scp.read_experiment_with_semantics(raw_record, companion)
+    assert result == scp.deserialise_experiment(raw_record)
+    assert not binding.qualified
+    assert "settings.effective.shots" in {item.field_path for item in binding.refusals}
+
+
+def test_plan_default_origin_is_boolean(
+    raw_record: dict[str, Any], companion: dict[str, Any]
+) -> None:
+    """A rehashed numeric marker must not count as the native boolean flag."""
+    policy = companion["source_records"]["planning_policy"]
+    policy["record"]["shot_policy"]["defaulted"] = 1
+    policy["record_sha256"] = scp.digest_stable_core_payload(policy["record"])
+    binding = validate_semantic_binding(companion, raw_record)
+    assert not binding.qualified
+    assert "settings.origins.shots.defaulted_path" in {
+        item.field_path for item in binding.refusals
+    }

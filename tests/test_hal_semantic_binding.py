@@ -26,20 +26,25 @@ from scpn_quantum_control.hardware.hal import (
     QuantumJobResult,
     QuantumWorkload,
 )
-from scpn_quantum_control.native_semantic_binding import capture_native_source
+from scpn_quantum_control.native_semantic_binding import (
+    capture_native_source,
+    validate_native_source_record,
+)
 from scpn_quantum_control.semantic_operations import qualify_native_modality
 from scpn_quantum_control.stable_core import Result
 
 CORPUS = Path(__file__).parent / "data" / "contract_custody_corpus"
 
 
-def _hal_case() -> tuple[dict[str, Any], dict[str, Any], QuantumJobResult, BackendProfile]:
+def _hal_case(
+    n_qubits: int = 2,
+) -> tuple[dict[str, Any], dict[str, Any], QuantumJobResult, BackendProfile]:
     """Produce local HAL evidence and a separate metadata-only v1 companion."""
     hal = HardwareAbstractionLayer.with_builtin_profiles()
     profile = hal.profile("local_statevector")
     backend = LocalDeterministicSimulator(profile)
     hal.register_backend(backend)
-    workload = QuantumWorkload("semantic-hal-result", "mlir", "module {}", 2, shots=16)
+    workload = QuantumWorkload("semantic-hal-result", "mlir", "module {}", n_qubits, shots=16)
     job = hal.submit(backend.backend_id, workload)
     owner = hal.result(job)
     retained = capture_native_source(owner)
@@ -289,3 +294,43 @@ def test_hal_result_refuses_missing_native_counts_at_construction() -> None:
     _, _, owner, _ = _hal_case()
     with pytest.raises(ValueError, match="counts must sum to shots"):
         replace(owner, counts={})
+
+
+def test_hal_wire_type_substitution() -> None:
+    """A floating shot total is not the native integer observation."""
+    raw, original, owner, _ = _hal_case()
+    companion = json.loads(scp.canonical_json_bytes(original))
+    effective = companion["settings"]["effective"]
+    effective["shots"] = float(effective["shots"])
+    assert scp.canonical_json_bytes(companion["source_records"]) == scp.canonical_json_bytes(
+        original["source_records"]
+    )
+    before = scp.canonical_json_bytes({"raw": raw, "companion": companion})
+    result, binding = scp.read_result_with_semantics(
+        raw, companion, native_sources={"hal_result": owner}
+    )
+    assert result == scp.deserialise_result(raw)
+    assert scp.canonical_json_bytes({"raw": raw, "companion": companion}) == before
+    assert not binding.qualified
+    assert "settings" in {item.field_path for item in binding.refusals}
+
+
+def test_result_refuses_non_text_counts_with_identical_wire_bytes() -> None:
+    """A one-qubit owner reports text keys even if JSON would coerce integer keys."""
+    raw, companion, owner, _ = _hal_case(n_qubits=1)
+    sources = {"hal_result": owner}
+    _, original = scp.read_result_with_semantics(raw, companion, native_sources=sources)
+    assert original.qualified
+    before = scp.canonical_json_bytes(companion)
+    record = companion["source_records"]["hal_result"]["record"]
+    counts = record["counts"]
+    assert set(counts) == {"0", "1"}
+    record["counts"] = {int(key): value for key, value in counts.items()}
+    assert scp.canonical_json_bytes(companion) == before
+    result, binding = scp.read_result_with_semantics(raw, companion, native_sources=sources)
+    assert result == scp.deserialise_result(raw)
+    assert set(record["counts"]) == {0, 1}
+    assert not binding.qualified
+    assert "malformed_companion" in binding.reasons
+    source = validate_native_source_record(owner, companion["source_records"]["hal_result"])
+    assert source.reasons == ("source_content_mismatch",)

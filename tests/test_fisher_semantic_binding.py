@@ -367,3 +367,50 @@ def test_fisher_refuses_internally_inconsistent_native_routes(
 
     assert binding.raw_readable
     assert not binding.qualified
+
+
+@pytest.mark.parametrize(
+    ("route", "field"),
+    [
+        (route, field)
+        for route in ("observed", "expected")
+        for field in ("parameter_order", "trainable_mask", "fields")
+    ]
+    + [("observed", "measurement_mapping")],
+)
+def test_fisher_wire_type_substitution(route: str, field: str) -> None:
+    """Reject equal-valued replacements while keeping independent source bytes intact."""
+    raw, original, owner = _fisher_case(route)
+    companion = json.loads(scp.canonical_json_bytes(original))
+    if field == "fields":
+        shape = next(iter(companion["fields"].values()))["shape"]
+        shape[0] = float(shape[0])
+    elif field == "measurement_mapping":
+        counts = companion[field]["mapping"]["raw_counts"]
+        counts["0"] = float(counts["0"])
+    elif field == "parameter_order":
+        companion[field][0] = False
+    else:
+        companion[field][0] = 1
+    assert scp.canonical_json_bytes(companion["source_records"]) == scp.canonical_json_bytes(
+        original["source_records"]
+    )
+    before = scp.canonical_json_bytes({"raw": raw, "companion": companion})
+    result, binding = scp.read_result_with_semantics(
+        raw, companion, native_sources={"fisher": owner}
+    )
+    assert result == scp.deserialise_result(raw)
+    assert scp.canonical_json_bytes({"raw": raw, "companion": companion}) == before
+    assert not binding.qualified
+    assert field in {item.field_path for item in binding.refusals}
+
+
+def test_shared_count_corruption_changes_retained_record() -> None:
+    """A shared mutation also invalidates retained evidence independently of companion equality."""
+    raw, companion, owner = _fisher_case("observed")
+    retained = companion["source_records"]["fisher"]["record"]["count_mapping"]
+    companion["measurement_mapping"]["mapping"] = retained
+    retained["raw_counts"]["0"] = float(retained["raw_counts"]["0"])
+    _, binding = scp.read_result_with_semantics(raw, companion, native_sources={"fisher": owner})
+    assert not binding.qualified
+    assert "source_record_not_reproduced" in binding.reasons

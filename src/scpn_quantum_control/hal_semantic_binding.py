@@ -14,6 +14,7 @@ from typing import Any, Final
 
 from .hardware.hal import QuantumJobResult
 from .native_semantic_binding import validate_native_source_record
+from .stable_core_product import same_json_value
 
 HAL_METADATA_CLAIM_BOUNDARY: Final = (
     "provider-neutral HAL result metadata bound to an actual typed job and unchanged "
@@ -63,7 +64,7 @@ def validate_hal_result_companion(
         "raw_field": "body.metadata.native_source_record_sha256",
     }
     if (
-        binding != expected_binding
+        not same_json_value(binding, expected_binding)
         or metadata.get("native_source_record_sha256") != source_binding.source_digest
     ):
         issues.append(("source_binding", "raw result does not reference this HAL source"))
@@ -73,7 +74,7 @@ def validate_hal_result_companion(
         body.get("status") != "succeeded"
         or body.get("experiment_id") != owner.job.workload_id
         or body.get("backend_id") != owner.job.backend_id
-        or body.get("observables") != {"shots": float(owner.shots)}
+        or not same_json_value(body.get("observables"), {"shots": float(owner.shots)})
     ):
         issues.append(("raw_record.body", "raw result differs from native HAL job metadata"))
     if body.get("artifacts") not in ([], ()) or body.get("blockers") not in ([], ()):
@@ -92,23 +93,25 @@ def validate_hal_result_companion(
         "backend_id": owner.job.backend_id,
         "stage": "result",
     }
-    if companion.get("backend_reference") != expected_backend:
+    if not same_json_value(companion.get("backend_reference"), expected_backend):
         issues.append(("backend_reference", "backend reference differs from the HAL result"))
-    if companion.get("producer_identity") != projected["producer_identity"]:
+    if not same_json_value(companion.get("producer_identity"), projected["producer_identity"]):
         issues.append(("producer_identity", "HAL producer identity differs"))
-    if companion.get("modality") != "hal_result_metadata_only":
+    if not same_json_value(companion.get("modality"), "hal_result_metadata_only"):
         issues.append(("modality", "HAL counts do not establish a qualified count modality"))
     expected_mapping = {
         "kind": "not_applicable",
         "reason": "HAL bit mapping is unavailable; counts are not qualified",
     }
-    if companion.get("measurement_mapping") != expected_mapping:
+    if not same_json_value(companion.get("measurement_mapping"), expected_mapping):
         issues.append(("measurement_mapping", "HAL result has no native bit mapping"))
     if companion.get("parameter_order") != [] or companion.get("trainable_mask") != []:
         issues.append(("parameter_order", "HAL job result has no derivative parameters"))
-    if companion.get("tangent_convention") != "not_applicable":
+    if not same_json_value(companion.get("tangent_convention"), "not_applicable"):
         issues.append(("tangent_convention", "HAL job result has no tangent convention"))
-    if companion.get("fields") != {"shots": {"dtype": "int", "shape": [], "unit": "shots"}}:
+    if not same_json_value(
+        companion.get("fields"), {"shots": {"dtype": "int", "shape": [], "unit": "shots"}}
+    ):
         issues.append(("fields", "HAL result qualifies shot count metadata only"))
     expected_settings = {
         "stage": "observation",
@@ -117,18 +120,21 @@ def validate_hal_result_companion(
         "origins": {"shots": "native_hal_result"},
         "rejected_fields": [],
     }
-    if companion.get("settings") != expected_settings:
+    if not same_json_value(companion.get("settings"), expected_settings):
         issues.append(("settings", "observed shots differ from native HAL result"))
-    if companion.get("claim_boundary") != HAL_METADATA_CLAIM_BOUNDARY:
+    if not same_json_value(companion.get("claim_boundary"), HAL_METADATA_CLAIM_BOUNDARY):
         issues.append(("claim_boundary", "HAL result cannot claim unsupported evidence"))
     if companion.get("calibration_reference") is not None:
         issues.append(("calibration_reference", "HAL result has no verified calibration"))
     if companion.get("fidelity_components") != []:
         issues.append(("fidelity_components", "HAL result has no uncertainty components"))
-    if companion.get("fidelity_unit_declaration") != {
-        "origin": "native_shot_count",
-        "shots": "shots",
-    }:
+    if not same_json_value(
+        companion.get("fidelity_unit_declaration"),
+        {
+            "origin": "native_shot_count",
+            "shots": "shots",
+        },
+    ):
         issues.append(("fidelity_unit_declaration", "HAL shot unit provenance differs"))
     required_unavailable = {
         "count_bit_mapping",
