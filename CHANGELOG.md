@@ -4,6 +4,9 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Added: results of local Phase QNode transforms hold versioned counts of base and shifted calls. A failed run
+  attaches them to its exception.
+- Changed: local execution refuses `shift_terms` above one without an explicit rule before it calls the objective.
 - Changed: vector pullbacks check the cotangent before they evaluate shifted points. Only the check of its width can
   need one base evaluation.
 - Changed: the circuit and transform inputs of the Phase QNode refuse booleans before the conversion to numbers. A

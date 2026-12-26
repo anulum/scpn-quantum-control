@@ -21,6 +21,7 @@ from scpn_quantum_control.phase.qnode_transform_contract_bindings import (
 )
 
 from ..real_inputs import checked_scalar_objective
+from .qnode_execution_counts import CallMeter, validate_execution_terms
 
 _Result = TypeVar("_Result")
 _Complex = TypeVar("_Complex")
@@ -43,6 +44,7 @@ def execute_phase_qnode_transform(
     allow_hardware: bool = False,
     parameters: Sequence[Parameter] | None = None,
     rule: ParameterShiftRule | None = None,
+    _meter: CallMeter,
     _bindings: QNodeTransformBindings[_Result, _Complex, _Suite],
 ) -> _Result:
     """Execute a supported scalar phase-QNode transform or return fail-closed evidence."""
@@ -62,12 +64,17 @@ def execute_phase_qnode_transform(
     label = ".".join(plan.transforms)
     if plan.fail_closed:
         return _bindings.blocked()(label, plan, values)
+    validate_execution_terms(
+        shift_terms, rule, hessian=plan.transforms in {("hessian",), ("grad", "grad")}
+    )
     if plan.transforms == ("grad",):
-        gradient = _bindings.gradient()(objective, values, parameters=parameters, rule=rule)
+        gradient = _bindings.gradient()(
+            _meter.kernel(objective), values, parameters=parameters, rule=rule
+        )
         return _bindings.supported()(label, plan, values, gradient=gradient)
     if plan.transforms == ("value_and_grad",):
         result = _bindings.value_and_gradient()(
-            objective, values, parameters=parameters, rule=rule
+            _meter.kernel(objective), values, parameters=parameters, rule=rule
         )
         return _bindings.supported()(
             label,
@@ -80,7 +87,9 @@ def execute_phase_qnode_transform(
             ),
         )
     if plan.transforms in {("hessian",), ("grad", "grad")}:
-        hessian = _bindings.hessian()(objective, values, parameters=parameters, rule=rule)
+        hessian = _bindings.hessian()(
+            _meter.kernel(objective), values, parameters=parameters, rule=rule
+        )
         return _bindings.supported()(
             label,
             plan,
@@ -92,8 +101,10 @@ def execute_phase_qnode_transform(
         )
     if plan.transforms == ("jvp",):
         tangent_vector = _bindings.finite_vector()("tangent", tangent, width=values.size)
-        value = _bindings.builtins.scalar()(objective(values.copy()))
-        gradient = _bindings.gradient()(objective, values, parameters=parameters, rule=rule)
+        value = _bindings.builtins.scalar()(_meter.base(objective, values.copy()))
+        gradient = _bindings.gradient()(
+            _meter.kernel(objective), values, parameters=parameters, rule=rule
+        )
         return _bindings.supported()(
             label,
             plan,
@@ -105,8 +116,10 @@ def execute_phase_qnode_transform(
         )
     if plan.transforms == ("vjp",):
         cotangent_vector = _bindings.cotangent()(cotangent)
-        value = _bindings.builtins.scalar()(objective(values.copy()))
-        gradient = _bindings.gradient()(objective, values, parameters=parameters, rule=rule)
+        value = _bindings.builtins.scalar()(_meter.base(objective, values.copy()))
+        gradient = _bindings.gradient()(
+            _meter.kernel(objective), values, parameters=parameters, rule=rule
+        )
         return _bindings.supported()(
             label,
             plan,
@@ -117,7 +130,9 @@ def execute_phase_qnode_transform(
             vjp=cotangent_vector[0] * gradient,
         )
     if plan.transforms in {("jacfwd",), ("jacrev",)}:
-        gradient = _bindings.gradient()(objective, values, parameters=parameters, rule=rule)
+        gradient = _bindings.gradient()(
+            _meter.kernel(objective), values, parameters=parameters, rule=rule
+        )
         jacobian = gradient.reshape(1, -1).astype(_bindings.numpy().float64, copy=True)
         return _bindings.supported()(label, plan, values, gradient=gradient, jacobian=jacobian)
     if plan.transforms == ("vmap", "grad"):
@@ -183,6 +198,7 @@ def execute_phase_qnode_hessian_vector_product(
     allow_hardware: bool = False,
     parameters: Sequence[Parameter] | None = None,
     rule: ParameterShiftRule | None = None,
+    _meter: CallMeter,
     _bindings: QNodeTransformBindings[_Result, _Complex, _Suite],
 ) -> _Result:
     """Execute a deterministic local Hessian-vector product for a scalar QNode."""
@@ -202,7 +218,10 @@ def execute_phase_qnode_hessian_vector_product(
     )
     if plan.fail_closed:
         return _bindings.blocked()("hessian_vector_product", plan, values)
-    hessian = _bindings.hessian()(objective, values, parameters=parameters, rule=rule)
+    validate_execution_terms(shift_terms, rule, hessian=True)
+    hessian = _bindings.hessian()(
+        _meter.kernel(objective), values, parameters=parameters, rule=rule
+    )
     return _bindings.supported()(
         "hessian_vector_product",
         plan,

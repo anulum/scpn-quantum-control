@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TypeAlias
 
 import numpy as np
@@ -19,6 +19,12 @@ from numpy.typing import ArrayLike, NDArray
 from ..differentiable import Parameter, ParameterShiftRule
 from ..real_inputs import checked_scalar_objective, read_real_array
 from .param_shift import parameter_shift_gradient, parameter_shift_hessian
+from .qnode_execution_counts import (
+    CallMeter,
+    ExecutionCounts,
+    count_execution,
+    validate_execution_terms,
+)
 from .transform_nesting import GradientTransformNestingPlan, plan_gradient_transform_nesting
 
 FloatArray: TypeAlias = NDArray[np.float64]
@@ -56,6 +62,7 @@ class PhaseQNodeVectorTransformResult:
     evidence_class: str = EVIDENCE_CLASS
     claim_boundary: str = CLAIM_BOUNDARY
     hardware_execution: bool = False
+    execution_counts: ExecutionCounts | None = None
 
     @property
     def fail_closed(self) -> bool:
@@ -101,6 +108,9 @@ class PhaseQNodeVectorTransformResult:
             "output_dim": self.output_dim,
             "batch_size": self.batch_size,
             "parameter_shift_evaluations": self.parameter_shift_evaluations,
+            "execution_counts": None
+            if self.execution_counts is None
+            else self.execution_counts.to_dict(),
             "failure_reason": self.failure_reason,
             "evidence_class": self.evidence_class,
             "claim_boundary": self.claim_boundary,
@@ -169,15 +179,18 @@ def _evaluate_vector_jacobian(
     parameters: Sequence[Parameter] | None,
     rule: ParameterShiftRule | None,
     shift_terms: int,
+    meter: CallMeter,
     checked_base: FloatArray | None = None,
 ) -> tuple[FloatArray, FloatArray, int]:
     vector_value = (
-        _as_vector_output("objective(params)", objective(params.copy()))
+        _as_vector_output("objective(params)", meter.base(objective, params.copy()))
         if checked_base is None
         else checked_base
     )
     rows: list[FloatArray] = []
+    objective = meter.kernel(objective)
     for output_index in range(vector_value.size):
+        objective.restart()
 
         def scalar_component(candidate: FloatArray, *, index: int = output_index) -> float:
             candidate_value = _as_vector_output(
@@ -217,44 +230,50 @@ def execute_phase_qnode_vector_jacobian(
     rule: ParameterShiftRule | None = None,
 ) -> PhaseQNodeVectorTransformResult:
     """Execute a deterministic native vector-output QNode Jacobian."""
-    values = _as_parameter_vector("params", params)
-    plan = plan_gradient_transform_nesting(
-        transform,
-        gate=gate,
-        observable=observable,
-        backend=backend,
-        adapter=adapter,
-        n_params=values.size,
-        shift_terms=shift_terms if rule is None else len(rule.terms),
-        shots=shots,
-        allow_hardware=allow_hardware,
-    )
-    label = ".".join(plan.transforms)
-    if plan.fail_closed:
-        return _blocked_result(label, plan, params=values)
-    if plan.transforms not in {("jacfwd",), ("jacrev",)}:
-        return _blocked_result(
+    with count_execution() as meter:
+        values = _as_parameter_vector("params", params)
+        plan = plan_gradient_transform_nesting(
+            transform,
+            gate=gate,
+            observable=observable,
+            backend=backend,
+            adapter=adapter,
+            n_params=values.size,
+            shift_terms=shift_terms if rule is None else len(rule.terms),
+            shots=shots,
+            allow_hardware=allow_hardware,
+        )
+        label = ".".join(plan.transforms)
+        if plan.fail_closed:
+            result = _blocked_result(label, plan, params=values)
+            return replace(result, execution_counts=meter.finish(result.supported))
+        if plan.transforms not in {("jacfwd",), ("jacrev",)}:
+            result = _blocked_result(
+                label,
+                plan,
+                params=values,
+                reason="vector QNode execution supports only jacfwd or jacrev",
+            )
+            return replace(result, execution_counts=meter.finish(result.supported))
+
+        validate_execution_terms(shift_terms, rule)
+        vector_value, jacobian, evaluations = _evaluate_vector_jacobian(
+            objective,
+            values,
+            parameters=parameters,
+            rule=rule,
+            meter=meter,
+            shift_terms=plan.support_plan.backend_plan.shift_terms,
+        )
+        result = _supported_result(
             label,
             plan,
             params=values,
-            reason="vector QNode execution supports only jacfwd or jacrev",
+            values=vector_value,
+            jacobian=jacobian,
+            parameter_shift_evaluations=evaluations,
         )
-
-    vector_value, jacobian, evaluations = _evaluate_vector_jacobian(
-        objective,
-        values,
-        parameters=parameters,
-        rule=rule,
-        shift_terms=plan.support_plan.backend_plan.shift_terms,
-    )
-    return _supported_result(
-        label,
-        plan,
-        params=values,
-        values=vector_value,
-        jacobian=jacobian,
-        parameter_shift_evaluations=evaluations,
-    )
+        return replace(result, execution_counts=meter.finish(result.supported))
 
 
 def execute_phase_qnode_vector_hessian(
@@ -272,51 +291,57 @@ def execute_phase_qnode_vector_hessian(
     rule: ParameterShiftRule | None = None,
 ) -> PhaseQNodeVectorTransformResult:
     """Execute deterministic local vector-output Hessians component by component."""
-    values = _as_parameter_vector("params", params)
-    plan = plan_gradient_transform_nesting(
-        "hessian",
-        gate=gate,
-        observable=observable,
-        backend=backend,
-        adapter=adapter,
-        n_params=values.size,
-        shift_terms=shift_terms if rule is None else len(rule.terms),
-        shots=shots,
-        allow_hardware=allow_hardware,
-    )
-    label = ".".join(plan.transforms)
-    if plan.fail_closed:
-        return _blocked_result(label, plan, params=values)
-    vector_value = _as_vector_output("objective(params)", objective(values.copy()))
-    component_hessians: list[FloatArray] = []
-    for output_index in range(vector_value.size):
-
-        def scalar_component(candidate: FloatArray, *, index: int = output_index) -> float:
-            candidate_value = _as_vector_output(
-                "objective(shifted_params)",
-                objective(candidate.copy()),
-                width=vector_value.size,
-            )
-            return float(candidate_value[index])
-
-        component_hessians.append(
-            parameter_shift_hessian(
-                scalar_component,
-                values,
-                parameters=parameters,
-                rule=rule,
-            )
+    with count_execution() as meter:
+        values = _as_parameter_vector("params", params)
+        plan = plan_gradient_transform_nesting(
+            "hessian",
+            gate=gate,
+            observable=observable,
+            backend=backend,
+            adapter=adapter,
+            n_params=values.size,
+            shift_terms=shift_terms if rule is None else len(rule.terms),
+            shots=shots,
+            allow_hardware=allow_hardware,
         )
-    hessian_tensor = np.stack(component_hessians, axis=0).astype(np.float64, copy=True)
-    return _supported_result(
-        label,
-        plan,
-        params=values,
-        values=vector_value,
-        hessian_tensor=hessian_tensor,
-        parameter_shift_evaluations=vector_value.size
-        * _hessian_evaluations(values.size, plan.support_plan.backend_plan.shift_terms),
-    )
+        label = ".".join(plan.transforms)
+        if plan.fail_closed:
+            result = _blocked_result(label, plan, params=values)
+            return replace(result, execution_counts=meter.finish(result.supported))
+        validate_execution_terms(shift_terms, rule, hessian=True)
+        vector_value = _as_vector_output("objective(params)", meter.base(objective, values.copy()))
+        component_hessians: list[FloatArray] = []
+        objective = meter.kernel(objective)
+        for output_index in range(vector_value.size):
+            objective.restart()
+
+            def scalar_component(candidate: FloatArray, *, index: int = output_index) -> float:
+                candidate_value = _as_vector_output(
+                    "objective(shifted_params)",
+                    objective(candidate.copy()),
+                    width=vector_value.size,
+                )
+                return float(candidate_value[index])
+
+            component_hessians.append(
+                parameter_shift_hessian(
+                    scalar_component,
+                    values,
+                    parameters=parameters,
+                    rule=rule,
+                )
+            )
+        hessian_tensor = np.stack(component_hessians, axis=0).astype(np.float64, copy=True)
+        result = _supported_result(
+            label,
+            plan,
+            params=values,
+            values=vector_value,
+            hessian_tensor=hessian_tensor,
+            parameter_shift_evaluations=vector_value.size
+            * _hessian_evaluations(values.size, plan.support_plan.backend_plan.shift_terms),
+        )
+        return replace(result, execution_counts=meter.finish(result.supported))
 
 
 def execute_phase_qnode_vector_jvp(
@@ -335,39 +360,44 @@ def execute_phase_qnode_vector_jvp(
     rule: ParameterShiftRule | None = None,
 ) -> PhaseQNodeVectorTransformResult:
     """Execute a native vector-output JVP using the parameter-shift Jacobian."""
-    values = _as_parameter_vector("params", params)
-    tangent_vector = _as_parameter_vector("tangent", tangent, width=values.size)
-    plan = plan_gradient_transform_nesting(
-        "jvp",
-        gate=gate,
-        observable=observable,
-        backend=backend,
-        adapter=adapter,
-        n_params=values.size,
-        shift_terms=shift_terms if rule is None else len(rule.terms),
-        shots=shots,
-        allow_hardware=allow_hardware,
-    )
-    label = ".".join(plan.transforms)
-    if plan.fail_closed:
-        return _blocked_result(label, plan, params=values)
-    vector_value, jacobian, evaluations = _evaluate_vector_jacobian(
-        objective,
-        values,
-        parameters=parameters,
-        rule=rule,
-        shift_terms=plan.support_plan.backend_plan.shift_terms,
-    )
-    return _supported_result(
-        label,
-        plan,
-        params=values,
-        values=vector_value,
-        jacobian=jacobian,
-        tangent=tangent_vector,
-        jvp=jacobian @ tangent_vector,
-        parameter_shift_evaluations=evaluations,
-    )
+    with count_execution() as meter:
+        values = _as_parameter_vector("params", params)
+        tangent_vector = _as_parameter_vector("tangent", tangent, width=values.size)
+        plan = plan_gradient_transform_nesting(
+            "jvp",
+            gate=gate,
+            observable=observable,
+            backend=backend,
+            adapter=adapter,
+            n_params=values.size,
+            shift_terms=shift_terms if rule is None else len(rule.terms),
+            shots=shots,
+            allow_hardware=allow_hardware,
+        )
+        label = ".".join(plan.transforms)
+        if plan.fail_closed:
+            result = _blocked_result(label, plan, params=values)
+            return replace(result, execution_counts=meter.finish(result.supported))
+        validate_execution_terms(shift_terms, rule)
+        vector_value, jacobian, evaluations = _evaluate_vector_jacobian(
+            objective,
+            values,
+            parameters=parameters,
+            rule=rule,
+            meter=meter,
+            shift_terms=plan.support_plan.backend_plan.shift_terms,
+        )
+        result = _supported_result(
+            label,
+            plan,
+            params=values,
+            values=vector_value,
+            jacobian=jacobian,
+            tangent=tangent_vector,
+            jvp=jacobian @ tangent_vector,
+            parameter_shift_evaluations=evaluations,
+        )
+        return replace(result, execution_counts=meter.finish(result.supported))
 
 
 def execute_phase_qnode_vector_vjp(
@@ -386,45 +416,52 @@ def execute_phase_qnode_vector_vjp(
     rule: ParameterShiftRule | None = None,
 ) -> PhaseQNodeVectorTransformResult:
     """Execute a native vector-output VJP using the parameter-shift Jacobian."""
-    values = _as_parameter_vector("params", params)
-    plan = plan_gradient_transform_nesting(
-        "vjp",
-        gate=gate,
-        observable=observable,
-        backend=backend,
-        adapter=adapter,
-        n_params=values.size,
-        shift_terms=shift_terms if rule is None else len(rule.terms),
-        shots=shots,
-        allow_hardware=allow_hardware,
-    )
-    label = ".".join(plan.transforms)
-    if plan.fail_closed:
-        return _blocked_result(label, plan, params=values)
-    cotangent_vector = _as_parameter_vector("cotangent", cotangent)
-    if not cotangent_vector.size:
-        raise ValueError("cotangent must not be empty")
-    base = _as_vector_output("objective(params)", objective(values.copy()))
-    if cotangent_vector.shape != base.shape:
-        raise ValueError(f"cotangent must have shape {base.shape}, got {cotangent_vector.shape}")
-    vector_value, jacobian, evaluations = _evaluate_vector_jacobian(
-        objective,
-        values,
-        parameters=parameters,
-        rule=rule,
-        shift_terms=plan.support_plan.backend_plan.shift_terms,
-        checked_base=base,
-    )
-    return _supported_result(
-        label,
-        plan,
-        params=values,
-        values=vector_value,
-        jacobian=jacobian,
-        cotangent=cotangent_vector,
-        vjp=jacobian.T @ cotangent_vector,
-        parameter_shift_evaluations=evaluations,
-    )
+    with count_execution() as meter:
+        values = _as_parameter_vector("params", params)
+        plan = plan_gradient_transform_nesting(
+            "vjp",
+            gate=gate,
+            observable=observable,
+            backend=backend,
+            adapter=adapter,
+            n_params=values.size,
+            shift_terms=shift_terms if rule is None else len(rule.terms),
+            shots=shots,
+            allow_hardware=allow_hardware,
+        )
+        label = ".".join(plan.transforms)
+        if plan.fail_closed:
+            result = _blocked_result(label, plan, params=values)
+            return replace(result, execution_counts=meter.finish(result.supported))
+        validate_execution_terms(shift_terms, rule)
+        cotangent_vector = _as_parameter_vector("cotangent", cotangent)
+        if not cotangent_vector.size:
+            raise ValueError("cotangent must not be empty")
+        base = _as_vector_output("objective(params)", meter.base(objective, values.copy()))
+        if cotangent_vector.shape != base.shape:
+            raise ValueError(
+                f"cotangent must have shape {base.shape}, got {cotangent_vector.shape}"
+            )
+        vector_value, jacobian, evaluations = _evaluate_vector_jacobian(
+            objective,
+            values,
+            parameters=parameters,
+            rule=rule,
+            meter=meter,
+            shift_terms=plan.support_plan.backend_plan.shift_terms,
+            checked_base=base,
+        )
+        result = _supported_result(
+            label,
+            plan,
+            params=values,
+            values=vector_value,
+            jacobian=jacobian,
+            cotangent=cotangent_vector,
+            vjp=jacobian.T @ cotangent_vector,
+            parameter_shift_evaluations=evaluations,
+        )
+        return replace(result, execution_counts=meter.finish(result.supported))
 
 
 def execute_phase_qnode_vmap_grad(
@@ -442,50 +479,54 @@ def execute_phase_qnode_vmap_grad(
     rule: ParameterShiftRule | None = None,
 ) -> PhaseQNodeVectorTransformResult:
     """Execute native host-side manual vmap over scalar parameter-shift gradients."""
-    batch = _as_parameter_matrix("batched_params", batched_params)
-    plan = plan_gradient_transform_nesting(
-        ("vmap", "grad"),
-        gate=gate,
-        observable=observable,
-        backend=backend,
-        adapter=adapter,
-        n_params=batch.shape[1],
-        shift_terms=shift_terms if rule is None else len(rule.terms),
-        shots=shots,
-        allow_hardware=allow_hardware,
-    )
-    label = ".".join(plan.transforms)
-    if plan.fail_closed:
-        return _blocked_result(label, plan, batched_params=batch)
-
-    values: list[float] = []
-    gradients: list[FloatArray] = []
-    evaluate = checked_scalar_objective(objective)
-    for row in batch:
-        row_params = row.astype(np.float64, copy=True)
-        values.append(evaluate(row_params.copy()))
-        gradients.append(
-            parameter_shift_gradient(
-                evaluate,
-                row_params,
-                parameters=parameters,
-                rule=rule,
-            )
+    with count_execution() as meter:
+        batch = _as_parameter_matrix("batched_params", batched_params)
+        plan = plan_gradient_transform_nesting(
+            ("vmap", "grad"),
+            gate=gate,
+            observable=observable,
+            backend=backend,
+            adapter=adapter,
+            n_params=batch.shape[1],
+            shift_terms=shift_terms if rule is None else len(rule.terms),
+            shots=shots,
+            allow_hardware=allow_hardware,
         )
+        label = ".".join(plan.transforms)
+        if plan.fail_closed:
+            result = _blocked_result(label, plan, batched_params=batch)
+            return replace(result, execution_counts=meter.finish(result.supported))
 
-    batched_values = np.asarray(values, dtype=np.float64)
-    batched_gradients = np.vstack(gradients).astype(np.float64, copy=True)
-    return _supported_result(
-        label,
-        plan,
-        batched_params=batch,
-        batched_values=batched_values,
-        batched_gradients=batched_gradients,
-        parameter_shift_evaluations=batch.shape[0]
-        * 2
-        * batch.shape[1]
-        * plan.support_plan.backend_plan.shift_terms,
-    )
+        validate_execution_terms(shift_terms, rule)
+        values: list[float] = []
+        gradients: list[FloatArray] = []
+        evaluate = checked_scalar_objective(objective)
+        for row in batch:
+            row_params = row.astype(np.float64, copy=True)
+            values.append(meter.base(evaluate, row_params.copy()))
+            gradients.append(
+                parameter_shift_gradient(
+                    meter.kernel(evaluate),
+                    row_params,
+                    parameters=parameters,
+                    rule=rule,
+                )
+            )
+
+        batched_values = np.asarray(values, dtype=np.float64)
+        batched_gradients = np.vstack(gradients).astype(np.float64, copy=True)
+        result = _supported_result(
+            label,
+            plan,
+            batched_params=batch,
+            batched_values=batched_values,
+            batched_gradients=batched_gradients,
+            parameter_shift_evaluations=batch.shape[0]
+            * 2
+            * batch.shape[1]
+            * plan.support_plan.backend_plan.shift_terms,
+        )
+        return replace(result, execution_counts=meter.finish(result.supported))
 
 
 def run_phase_qnode_vector_transform_readiness_suite() -> (

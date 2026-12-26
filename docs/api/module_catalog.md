@@ -4,8 +4,8 @@ This static catalog makes every ordinary Python module and every public
 module-level class or function discoverable without importing optional
 provider, accelerator, or scientific dependencies.
 
-- **911 modules** across **42 package families**
-- **4906 documented public module-level symbols**
+- **912 modules** across **42 package families**
+- **4910 documented public module-level symbols**
 - **883 root-package exports** governed by the stable API surface
 
 The catalog is an inventory, not a stability or product claim. Start with
@@ -4998,6 +4998,16 @@ Explicit bit-position custody for the local Fisher replay consumer.
 [Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/phase/qnode_count_mapping.py) · Public symbols: **0**
 
 No public module-level class or function is declared.
+
+### `scpn_quantum_control.phase.qnode_execution_counts`
+
+Local objective accounting for deterministic phase QNode transforms.
+
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/phase/qnode_execution_counts.py) · Public symbols: **4**
+
+**Classes:** `ExecutionCounts`, `CallMeter`
+
+**Functions:** `validate_execution_terms()`, `count_execution()`
 
 ### `scpn_quantum_control.phase.qnode_framework_parity`
 

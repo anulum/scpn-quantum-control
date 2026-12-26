@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TypeAlias, cast
 
 import numpy as np
@@ -34,6 +34,7 @@ from .param_shift import (
     parameter_shift_hessian,
     value_and_parameter_shift_grad,
 )
+from .qnode_execution_counts import ExecutionCounts, count_execution
 from .transform_nesting import GradientTransformNestingPlan, plan_gradient_transform_nesting
 
 FloatArray: TypeAlias = NDArray[np.float64]
@@ -91,6 +92,7 @@ class PhaseQNodeTransformResult:
     evidence_class: str = EVIDENCE_CLASS
     claim_boundary: str = CLAIM_BOUNDARY
     hardware_execution: bool = False
+    execution_counts: ExecutionCounts | None = None
 
     @property
     def fail_closed(self) -> bool:
@@ -119,6 +121,9 @@ class PhaseQNodeTransformResult:
             "tangent": None if self.tangent is None else self.tangent.tolist(),
             "cotangent": None if self.cotangent is None else self.cotangent.tolist(),
             "parameter_shift_evaluations": self.parameter_shift_evaluations,
+            "execution_counts": None
+            if self.execution_counts is None
+            else self.execution_counts.to_dict(),
             "failure_reason": self.failure_reason,
             "evidence_class": self.evidence_class,
             "claim_boundary": self.claim_boundary,
@@ -208,23 +213,26 @@ def execute_phase_qnode_transform(
     rule: ParameterShiftRule | None = None,
 ) -> PhaseQNodeTransformResult:
     """Execute a supported scalar phase-QNode transform or return fail-closed evidence."""
-    return _execution_algorithms.execute_phase_qnode_transform(
-        transform,
-        objective,
-        params,
-        tangent=tangent,
-        cotangent=cotangent,
-        gate=gate,
-        observable=observable,
-        backend=backend,
-        adapter=adapter,
-        shots=shots,
-        shift_terms=shift_terms,
-        allow_hardware=allow_hardware,
-        parameters=parameters,
-        rule=rule,
-        _bindings=_qnode_bindings(),
-    )
+    with count_execution() as meter:
+        result = _execution_algorithms.execute_phase_qnode_transform(
+            transform,
+            objective,
+            params,
+            tangent=tangent,
+            cotangent=cotangent,
+            gate=gate,
+            observable=observable,
+            backend=backend,
+            adapter=adapter,
+            shots=shots,
+            shift_terms=shift_terms,
+            allow_hardware=allow_hardware,
+            parameters=parameters,
+            rule=rule,
+            _meter=meter,
+            _bindings=_qnode_bindings(),
+        )
+        return replace(result, execution_counts=meter.finish(result.supported))
 
 
 def phase_qnode_complex_derivative_contract(
@@ -252,21 +260,24 @@ def execute_phase_qnode_hessian_vector_product(
     rule: ParameterShiftRule | None = None,
 ) -> PhaseQNodeTransformResult:
     """Execute a deterministic local Hessian-vector product for a scalar QNode."""
-    return _execution_algorithms.execute_phase_qnode_hessian_vector_product(
-        objective,
-        params,
-        vector,
-        gate=gate,
-        observable=observable,
-        backend=backend,
-        adapter=adapter,
-        shots=shots,
-        shift_terms=shift_terms,
-        allow_hardware=allow_hardware,
-        parameters=parameters,
-        rule=rule,
-        _bindings=_qnode_bindings(),
-    )
+    with count_execution() as meter:
+        result = _execution_algorithms.execute_phase_qnode_hessian_vector_product(
+            objective,
+            params,
+            vector,
+            gate=gate,
+            observable=observable,
+            backend=backend,
+            adapter=adapter,
+            shots=shots,
+            shift_terms=shift_terms,
+            allow_hardware=allow_hardware,
+            parameters=parameters,
+            rule=rule,
+            _meter=meter,
+            _bindings=_qnode_bindings(),
+        )
+        return replace(result, execution_counts=meter.finish(result.supported))
 
 
 def run_phase_qnode_transform_readiness_suite() -> PhaseQNodeTransformReadinessSuiteResult:
