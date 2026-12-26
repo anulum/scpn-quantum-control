@@ -25,6 +25,7 @@ from .qnode_execution_counts import (
     count_execution,
     validate_execution_terms,
 )
+from .qnode_shared_probes import checked_product, shared_derivative, validate_reuse
 from .transform_nesting import GradientTransformNestingPlan, plan_gradient_transform_nesting
 
 FloatArray: TypeAlias = NDArray[np.float64]
@@ -63,6 +64,7 @@ class PhaseQNodeVectorTransformResult:
     claim_boundary: str = CLAIM_BOUNDARY
     hardware_execution: bool = False
     execution_counts: ExecutionCounts | None = None
+    shared_probes: bool = False
 
     @property
     def fail_closed(self) -> bool:
@@ -108,6 +110,7 @@ class PhaseQNodeVectorTransformResult:
             "output_dim": self.output_dim,
             "batch_size": self.batch_size,
             "parameter_shift_evaluations": self.parameter_shift_evaluations,
+            **({"shared_probes": True} if self.shared_probes else {}),
             "execution_counts": None
             if self.execution_counts is None
             else self.execution_counts.to_dict(),
@@ -180,6 +183,7 @@ def _evaluate_vector_jacobian(
     rule: ParameterShiftRule | None,
     shift_terms: int,
     meter: CallMeter,
+    assume_pure: bool,
     checked_base: FloatArray | None = None,
 ) -> tuple[FloatArray, FloatArray, int]:
     vector_value = (
@@ -187,6 +191,15 @@ def _evaluate_vector_jacobian(
         if checked_base is None
         else checked_base
     )
+    if assume_pure:
+        jacobian = shared_derivative(
+            objective, params, vector_value, meter, parameters, rule, second=False
+        )
+        return (
+            vector_value,
+            jacobian,
+            _parameter_shift_evaluations(params.size, vector_value.size, shift_terms),
+        )
     rows: list[FloatArray] = []
     objective = meter.kernel(objective)
     for output_index in range(vector_value.size):
@@ -226,10 +239,16 @@ def execute_phase_qnode_vector_jacobian(
     shots: int | None = None,
     shift_terms: int = 1,
     allow_hardware: bool = False,
+    assume_pure: bool = False,
     parameters: Sequence[Parameter] | None = None,
     rule: ParameterShiftRule | None = None,
 ) -> PhaseQNodeVectorTransformResult:
-    """Execute a deterministic native vector-output QNode Jacobian."""
+    """Execute a deterministic native vector-output QNode Jacobian.
+
+    Set assume_pure only for a deterministic, side-effect-free local objective.
+    This permits sharing each shifted vector across output components. The
+    legacy estimate remains component-wise. Read execution_counts for attempts.
+    """
     with count_execution() as meter:
         values = _as_parameter_vector("params", params)
         plan = plan_gradient_transform_nesting(
@@ -256,6 +275,7 @@ def execute_phase_qnode_vector_jacobian(
             )
             return replace(result, execution_counts=meter.finish(result.supported))
 
+        validate_reuse(assume_pure, backend, adapter, shots, allow_hardware)
         validate_execution_terms(shift_terms, rule)
         vector_value, jacobian, evaluations = _evaluate_vector_jacobian(
             objective,
@@ -263,6 +283,7 @@ def execute_phase_qnode_vector_jacobian(
             parameters=parameters,
             rule=rule,
             meter=meter,
+            assume_pure=assume_pure,
             shift_terms=plan.support_plan.backend_plan.shift_terms,
         )
         result = _supported_result(
@@ -273,7 +294,9 @@ def execute_phase_qnode_vector_jacobian(
             jacobian=jacobian,
             parameter_shift_evaluations=evaluations,
         )
-        return replace(result, execution_counts=meter.finish(result.supported))
+        return replace(
+            result, execution_counts=meter.finish(result.supported), shared_probes=assume_pure
+        )
 
 
 def execute_phase_qnode_vector_hessian(
@@ -287,10 +310,16 @@ def execute_phase_qnode_vector_hessian(
     shots: int | None = None,
     shift_terms: int = 1,
     allow_hardware: bool = False,
+    assume_pure: bool = False,
     parameters: Sequence[Parameter] | None = None,
     rule: ParameterShiftRule | None = None,
 ) -> PhaseQNodeVectorTransformResult:
-    """Execute deterministic local vector-output Hessians component by component."""
+    """Execute deterministic local vector-output Hessians for every output.
+
+    Set assume_pure only for a deterministic, side-effect-free local objective.
+    This permits sharing each shifted vector across output components. The
+    legacy estimate remains component-wise. Read execution_counts for attempts.
+    """
     with count_execution() as meter:
         values = _as_parameter_vector("params", params)
         plan = plan_gradient_transform_nesting(
@@ -308,30 +337,36 @@ def execute_phase_qnode_vector_hessian(
         if plan.fail_closed:
             result = _blocked_result(label, plan, params=values)
             return replace(result, execution_counts=meter.finish(result.supported))
+        validate_reuse(assume_pure, backend, adapter, shots, allow_hardware)
         validate_execution_terms(shift_terms, rule, hessian=True)
         vector_value = _as_vector_output("objective(params)", meter.base(objective, values.copy()))
-        component_hessians: list[FloatArray] = []
-        objective = meter.kernel(objective)
-        for output_index in range(vector_value.size):
-            objective.restart()
-
-            def scalar_component(candidate: FloatArray, *, index: int = output_index) -> float:
-                candidate_value = _as_vector_output(
-                    "objective(shifted_params)",
-                    objective(candidate.copy()),
-                    width=vector_value.size,
-                )
-                return float(candidate_value[index])
-
-            component_hessians.append(
-                parameter_shift_hessian(
-                    scalar_component,
-                    values,
-                    parameters=parameters,
-                    rule=rule,
-                )
+        if assume_pure:
+            hessian_tensor = shared_derivative(
+                objective, values, vector_value, meter, parameters, rule, second=True
             )
-        hessian_tensor = np.stack(component_hessians, axis=0).astype(np.float64, copy=True)
+        else:
+            component_hessians: list[FloatArray] = []
+            objective = meter.kernel(objective)
+            for output_index in range(vector_value.size):
+                objective.restart()
+
+                def scalar_component(candidate: FloatArray, *, index: int = output_index) -> float:
+                    candidate_value = _as_vector_output(
+                        "objective(shifted_params)",
+                        objective(candidate.copy()),
+                        width=vector_value.size,
+                    )
+                    return float(candidate_value[index])
+
+                component_hessians.append(
+                    parameter_shift_hessian(
+                        scalar_component,
+                        values,
+                        parameters=parameters,
+                        rule=rule,
+                    )
+                )
+            hessian_tensor = np.stack(component_hessians, axis=0).astype(np.float64, copy=True)
         result = _supported_result(
             label,
             plan,
@@ -341,7 +376,9 @@ def execute_phase_qnode_vector_hessian(
             parameter_shift_evaluations=vector_value.size
             * _hessian_evaluations(values.size, plan.support_plan.backend_plan.shift_terms),
         )
-        return replace(result, execution_counts=meter.finish(result.supported))
+        return replace(
+            result, execution_counts=meter.finish(result.supported), shared_probes=assume_pure
+        )
 
 
 def execute_phase_qnode_vector_jvp(
@@ -356,10 +393,16 @@ def execute_phase_qnode_vector_jvp(
     shots: int | None = None,
     shift_terms: int = 1,
     allow_hardware: bool = False,
+    assume_pure: bool = False,
     parameters: Sequence[Parameter] | None = None,
     rule: ParameterShiftRule | None = None,
 ) -> PhaseQNodeVectorTransformResult:
-    """Execute a native vector-output JVP using the parameter-shift Jacobian."""
+    """Execute a native vector-output JVP using the parameter-shift Jacobian.
+
+    Set assume_pure only for a deterministic, side-effect-free local objective.
+    This permits sharing each shifted vector across output components. The
+    legacy estimate remains component-wise. Read execution_counts for attempts.
+    """
     with count_execution() as meter:
         values = _as_parameter_vector("params", params)
         tangent_vector = _as_parameter_vector("tangent", tangent, width=values.size)
@@ -378,6 +421,7 @@ def execute_phase_qnode_vector_jvp(
         if plan.fail_closed:
             result = _blocked_result(label, plan, params=values)
             return replace(result, execution_counts=meter.finish(result.supported))
+        validate_reuse(assume_pure, backend, adapter, shots, allow_hardware)
         validate_execution_terms(shift_terms, rule)
         vector_value, jacobian, evaluations = _evaluate_vector_jacobian(
             objective,
@@ -385,6 +429,7 @@ def execute_phase_qnode_vector_jvp(
             parameters=parameters,
             rule=rule,
             meter=meter,
+            assume_pure=assume_pure,
             shift_terms=plan.support_plan.backend_plan.shift_terms,
         )
         result = _supported_result(
@@ -394,10 +439,14 @@ def execute_phase_qnode_vector_jvp(
             values=vector_value,
             jacobian=jacobian,
             tangent=tangent_vector,
-            jvp=jacobian @ tangent_vector,
+            jvp=checked_product(jacobian, tangent_vector)
+            if assume_pure
+            else jacobian @ tangent_vector,
             parameter_shift_evaluations=evaluations,
         )
-        return replace(result, execution_counts=meter.finish(result.supported))
+        return replace(
+            result, execution_counts=meter.finish(result.supported), shared_probes=assume_pure
+        )
 
 
 def execute_phase_qnode_vector_vjp(
@@ -412,10 +461,16 @@ def execute_phase_qnode_vector_vjp(
     shots: int | None = None,
     shift_terms: int = 1,
     allow_hardware: bool = False,
+    assume_pure: bool = False,
     parameters: Sequence[Parameter] | None = None,
     rule: ParameterShiftRule | None = None,
 ) -> PhaseQNodeVectorTransformResult:
-    """Execute a native vector-output VJP using the parameter-shift Jacobian."""
+    """Execute a native vector-output VJP using the parameter-shift Jacobian.
+
+    Set assume_pure only for a deterministic, side-effect-free local objective.
+    This permits sharing each shifted vector across output components. The
+    legacy estimate remains component-wise. Read execution_counts for attempts.
+    """
     with count_execution() as meter:
         values = _as_parameter_vector("params", params)
         plan = plan_gradient_transform_nesting(
@@ -433,6 +488,7 @@ def execute_phase_qnode_vector_vjp(
         if plan.fail_closed:
             result = _blocked_result(label, plan, params=values)
             return replace(result, execution_counts=meter.finish(result.supported))
+        validate_reuse(assume_pure, backend, adapter, shots, allow_hardware)
         validate_execution_terms(shift_terms, rule)
         cotangent_vector = _as_parameter_vector("cotangent", cotangent)
         if not cotangent_vector.size:
@@ -448,6 +504,7 @@ def execute_phase_qnode_vector_vjp(
             parameters=parameters,
             rule=rule,
             meter=meter,
+            assume_pure=assume_pure,
             shift_terms=plan.support_plan.backend_plan.shift_terms,
             checked_base=base,
         )
@@ -458,10 +515,14 @@ def execute_phase_qnode_vector_vjp(
             values=vector_value,
             jacobian=jacobian,
             cotangent=cotangent_vector,
-            vjp=jacobian.T @ cotangent_vector,
+            vjp=checked_product(jacobian.T, cotangent_vector)
+            if assume_pure
+            else jacobian.T @ cotangent_vector,
             parameter_shift_evaluations=evaluations,
         )
-        return replace(result, execution_counts=meter.finish(result.supported))
+        return replace(
+            result, execution_counts=meter.finish(result.supported), shared_probes=assume_pure
+        )
 
 
 def execute_phase_qnode_vmap_grad(

@@ -4,8 +4,8 @@ This static catalog makes every ordinary Python module and every public
 module-level class or function discoverable without importing optional
 provider, accelerator, or scientific dependencies.
 
-- **912 modules** across **42 package families**
-- **4910 documented public module-level symbols**
+- **913 modules** across **42 package families**
+- **4913 documented public module-level symbols**
 - **883 root-package exports** governed by the stable API surface
 
 The catalog is an inventory, not a stability or product claim. Start with
@@ -5028,6 +5028,14 @@ Provider-callback QNode transform execution evidence.
 **Classes:** `ProviderQNodeTransformResult`, `ProviderQNodeTransformReadinessSuiteResult`
 
 **Functions:** `execute_provider_qnode_transform()`, `execute_provider_qnode_vmap_grad()`, `run_provider_qnode_transform_readiness_suite()`
+
+### `scpn_quantum_control.phase.qnode_shared_probes`
+
+Stream one vector observation per scheduled deterministic probe.
+
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/phase/qnode_shared_probes.py) · Public symbols: **3**
+
+**Functions:** `validate_reuse()`, `shared_derivative()`, `checked_product()`
 
 ### `scpn_quantum_control.phase.qnode_tape`
 

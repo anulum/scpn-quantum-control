@@ -4,6 +4,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Added: `assume_pure=True` lets native statevector Jacobians, JVPs, VJPs and vector Hessians share the shifted
+  evaluations of a deterministic objective without side effects. The default schedule is unchanged.
 - Added: results of local Phase QNode transforms hold versioned counts of base and shifted calls. A failed run
   attaches them to its exception.
 - Changed: local execution refuses `shift_terms` above one without an explicit rule before it calls the objective.
