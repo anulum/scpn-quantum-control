@@ -6262,7 +6262,7 @@
           "as_of": "committed declarations carry no observation time",
           "validity_domain": "the input states no validity scope"
         },
-        "source_digest": "87e8f52eee8814e804729f6727856a9f4ce6744e6196af488aefd7ea57393acf",
+        "source_digest": "fce31daf0df3473fb0327f8acf43e02725a2647dc1e5db6525f859a2440e16b7",
         "source_ref": "src/scpn_quantum_control/differentiable_module_hardening_audit.py",
         "status": "current",
         "validity_domain": null
@@ -7579,8 +7579,8 @@
       }
     ],
     "schema": "quantum_atlas_snapshot.v1",
-    "source_commit": "c41669eb74ba4dd70e12e334be8936881491853d",
+    "source_commit": "56b36b59ef7d762792cec7327f4b25b64516d7fb",
     "tombstones": []
   },
-  "snapshot_digest": "417b96137af560478e72cf517a0910222e782e6d9570edaa7fd32c6c2c39e3f3"
+  "snapshot_digest": "7ddb6579241e32bc97bee422b97750913263500180a24e00ab0b2688ffc019ef"
 }

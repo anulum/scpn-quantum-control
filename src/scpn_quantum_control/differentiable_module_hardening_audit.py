@@ -1100,6 +1100,11 @@ def differentiable_module_hardening_registry() -> tuple[DifferentiableModuleHard
             ("support reports", "parameter-shift planning"),
         ),
         _record(
+            "src/scpn_quantum_control/phase/qnode_execution_counts.py",
+            ("tests/test_phase_qnode_execution_counts.py",),
+            ("hypothetical shift-count refusal", "completed, blocked and failed call receipts"),
+        ),
+        _record(
             "src/scpn_quantum_control/phase/qnode_framework_parity.py",
             ("tests/test_phase_qnode_framework_parity.py",),
             ("framework parity gap rows", "missing dependency records"),
@@ -1108,6 +1113,14 @@ def differentiable_module_hardening_registry() -> tuple[DifferentiableModuleHard
             "src/scpn_quantum_control/phase/qnode_provider_transforms.py",
             ("tests/test_phase_qnode_provider_transforms.py",),
             ("provider callback support decisions", "hardware route blocking"),
+        ),
+        _record(
+            "src/scpn_quantum_control/phase/qnode_shared_probes.py",
+            ("tests/test_phase_qnode_shared_probes.py",),
+            (
+                "impure, sampled and hardware sharing refusals",
+                "non-finite point, derivative and product refusals",
+            ),
         ),
         _record(
             "src/scpn_quantum_control/phase/qnode_tape.py",
