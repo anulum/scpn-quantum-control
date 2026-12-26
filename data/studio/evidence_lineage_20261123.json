@@ -870,7 +870,7 @@
           "candidates": [
             {
               "path": "data/differentiable_phase_qnode/external_validation_environment_manifest_20260616.json",
-              "sha256": "abd1659cea76913ab829e3ba390f4da368da43167ee65cf5e7ee8ddf7f142f52"
+              "sha256": "4b0e658f4e6568e10f660972d80f352547213c15a7e03ce4c957c943767a3768"
             }
           ],
           "role": "evidence",
@@ -881,7 +881,7 @@
           "candidates": [
             {
               "path": "data/differentiable_phase_qnode/external_validation_environment_manifest_20260616.json",
-              "sha256": "abd1659cea76913ab829e3ba390f4da368da43167ee65cf5e7ee8ddf7f142f52"
+              "sha256": "4b0e658f4e6568e10f660972d80f352547213c15a7e03ce4c957c943767a3768"
             }
           ],
           "role": "benchmark",
@@ -889,7 +889,7 @@
         }
       ],
       "promotion_status": "bounded_candidate",
-      "record_digest": "aa6a18e0c6b284bfcc7d186401865e21290f2c6926fd2358bb23e0f6e2308d86"
+      "record_digest": "9b914c3ad0e766415ebeb9b129e0ac2bb388e9d49b8b9c5683195ef952711c26"
     },
     {
       "bundle": {
@@ -1084,7 +1084,7 @@
           "candidates": [
             {
               "path": "data/differentiable_phase_qnode/external_validation_artifact_bundle_20260616.json",
-              "sha256": "cea60d95cf1777e3b66525cd1fefbd5b15799c988d052c57e63307a85d4aa5fc"
+              "sha256": "55d01813002afc461271a476bb537f03cfd156d118fe5b4aa673d121256f8277"
             }
           ],
           "role": "evidence",
@@ -1095,7 +1095,7 @@
           "candidates": [
             {
               "path": "data/differentiable_phase_qnode/external_validation_artifact_bundle_20260616.json",
-              "sha256": "cea60d95cf1777e3b66525cd1fefbd5b15799c988d052c57e63307a85d4aa5fc"
+              "sha256": "55d01813002afc461271a476bb537f03cfd156d118fe5b4aa673d121256f8277"
             }
           ],
           "role": "benchmark",
@@ -1103,7 +1103,7 @@
         }
       ],
       "promotion_status": "bounded_candidate",
-      "record_digest": "346d90c261b49628de1bfe9eee238f9979414673d73c67012351f20537c51bc6"
+      "record_digest": "aa5b87ecd3fa137b75ae80579e7dffcfd6ca84f5209af44dccf9ee8a43475e9c"
     },
     {
       "bundle": {
@@ -1659,7 +1659,7 @@
           "candidates": [
             {
               "path": "data/differentiable_phase_qnode/differentiable_dependency_environment_map_20260627.json",
-              "sha256": "66528fcbac6104f55367dbc06914bcae48cbf2be75b8a22fe08937ea6556218d"
+              "sha256": "b776d0ad757dd886877b20aafa296feaae4cdc5c90fca725774231646b2dae2e"
             }
           ],
           "role": "evidence",
@@ -1670,7 +1670,7 @@
           "candidates": [
             {
               "path": "data/differentiable_phase_qnode/differentiable_dependency_environment_map_20260627.json",
-              "sha256": "66528fcbac6104f55367dbc06914bcae48cbf2be75b8a22fe08937ea6556218d"
+              "sha256": "b776d0ad757dd886877b20aafa296feaae4cdc5c90fca725774231646b2dae2e"
             }
           ],
           "role": "benchmark",
@@ -1678,7 +1678,7 @@
         }
       ],
       "promotion_status": "bounded_candidate",
-      "record_digest": "5ec786c1e7ebcb31975c04a8a95cc94680f5b6eee11043d0587e1833c888b554"
+      "record_digest": "e8cde469064dd963a00a3d1d229bf09acfa0a8908583e4fa28705af2f6907b91"
     },
     {
       "bundle": {

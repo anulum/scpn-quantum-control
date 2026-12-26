@@ -1466,9 +1466,9 @@ types-six==1.17.0.20261008 \
     --hash=sha256:798d2828334c4b0db1615d40223ccd8d79fd63eec78cb92056c8292c11f8bdf6 \
     --hash=sha256:a997cf03207d24fdd8214895083d20338af010be9b5eac380369e09452f9a232
     # via iqm-exa-common
-types-tqdm==4.70.0.20261217 \
-    --hash=sha256:c560520282f96731f8f27fa5e11ee33f4a3c5d6f47ca9516acc17437a1f17851 \
-    --hash=sha256:e0e5d7afec33c0679397a6bb6719883af64eb6f39916d1c68f7aeb079ecf472d
+types-tqdm==4.70.0.20261226 \
+    --hash=sha256:34a1cdf515b73c2f175cbf179d7d6fc6b0427003a7b18f52ca3d28dfce303005 \
+    --hash=sha256:f9322cacfff1180a02d2c0d47aaa835c08b7e3b0336b4f1c3305d6a9d3513d33
     # via iqm-station-control-client
 typing-extensions==4.16.0 \
     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \
