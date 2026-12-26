@@ -7,7 +7,7 @@
 |---|---:|
 | Package version | 1.4.1 |
 | Public API exports | 883 |
-| Python source modules | 910 |
+| Python source modules | 911 |
 | Public Python classes | 1726 |
 | Domain package families | 41 |
 | API documentation pages | 14 |
@@ -16,7 +16,7 @@
 | Notebook files | 109 |
 | Example files | 43 |
 | Optional extras | 43 |
-| Python test files | 1699 |
+| Python test files | 1701 |
 | Public documentation pages | 385 |
 | GitHub Actions workflows | 45 |
 

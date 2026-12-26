@@ -130,9 +130,9 @@
   "source_inventory": {
     "baseline_report_file_count": 943,
     "baseline_rows_not_in_live_source": 0,
-    "file_count": 962,
+    "file_count": 963,
     "path": "src/scpn_quantum_control",
-    "sha256": "872da8718f4391deaa1ec286a6a25e842b196b79082aae2d0b13ecd6328fce53"
+    "sha256": "beab7d03a2d377a508f7518acff50ed85000f2e1f98f32d560961b03519fb379"
   },
   "summary": {
     "debt_file_count": 10,

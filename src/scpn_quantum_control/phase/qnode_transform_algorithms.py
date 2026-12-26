@@ -20,6 +20,8 @@ from scpn_quantum_control.phase.qnode_transform_contract_bindings import (
     ScalarObjective,
 )
 
+from ..real_inputs import checked_scalar_objective
+
 _Result = TypeVar("_Result")
 _Complex = TypeVar("_Complex")
 _Suite = TypeVar("_Suite")
@@ -44,6 +46,7 @@ def execute_phase_qnode_transform(
     _bindings: QNodeTransformBindings[_Result, _Complex, _Suite],
 ) -> _Result:
     """Execute a supported scalar phase-QNode transform or return fail-closed evidence."""
+    objective = checked_scalar_objective(objective)
     values = _bindings.finite_vector()("params", params)
     plan = _bindings.planner()(
         transform,
@@ -183,6 +186,7 @@ def execute_phase_qnode_hessian_vector_product(
     _bindings: QNodeTransformBindings[_Result, _Complex, _Suite],
 ) -> _Result:
     """Execute a deterministic local Hessian-vector product for a scalar QNode."""
+    objective = checked_scalar_objective(objective)
     values = _bindings.finite_vector()("params", params)
     vector_values = _bindings.finite_vector()("vector", vector, width=values.size)
     plan = _bindings.planner()(

@@ -4,8 +4,8 @@ This static catalog makes every ordinary Python module and every public
 module-level class or function discoverable without importing optional
 provider, accelerator, or scientific dependencies.
 
-- **910 modules** across **42 package families**
-- **4904 documented public module-level symbols**
+- **911 modules** across **42 package families**
+- **4906 documented public module-level symbols**
 - **883 root-package exports** governed by the stable API surface
 
 The catalog is an inventory, not a stability or product claim. Start with
@@ -8062,6 +8062,14 @@ Fail-closed **Quantum Sync Challenge oracle** product surface.
 **Classes:** `ProblemFamilyRow`, `MetricCatalogueRow`, `BaselineCatalogueRow`, `PathEligibilityDecision`, `MaterialisedOracleProbe`
 
 **Functions:** `list_problem_family_ids()`, `list_metric_ids()`, `list_baseline_ids()`, `get_problem_family()`, `iter_problem_families()`, `compute_instance_digest()`, `decide_challenge_path()`, `materialise_oracle_probe()`, `materialise_demo_oracle_probe()`, `map_quantum_sync_challenge_oracle_public_surfaces()`, `build_quantum_sync_challenge_oracle_product_registry()`, `assert_quantum_sync_challenge_oracle_product_integrity()`
+
+### `scpn_quantum_control.real_inputs`
+
+Validate unpromoted sequence entries and take an owned numerical snapshot.
+
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/real_inputs.py) · Public symbols: **2**
+
+**Functions:** `read_real_array()`, `checked_scalar_objective()`
 
 ### `scpn_quantum_control.resource_budget_gate`
 

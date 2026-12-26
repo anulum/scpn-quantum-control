@@ -11,12 +11,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import TypeAlias, cast
+from typing import TypeAlias
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from ..differentiable import Parameter, ParameterShiftRule
+from ..real_inputs import checked_scalar_objective, read_real_array
 from .param_shift import parameter_shift_gradient, parameter_shift_hessian
 from .transform_nesting import GradientTransformNestingPlan, plan_gradient_transform_nesting
 
@@ -452,12 +453,13 @@ def execute_phase_qnode_vmap_grad(
 
     values: list[float] = []
     gradients: list[FloatArray] = []
+    evaluate = checked_scalar_objective(objective)
     for row in batch:
         row_params = row.astype(np.float64, copy=True)
-        values.append(_as_scalar_output("objective(batch_row)", objective(row_params.copy())))
+        values.append(evaluate(row_params.copy()))
         gradients.append(
             parameter_shift_gradient(
-                objective,
+                evaluate,
                 row_params,
                 parameters=parameters,
                 rule=rule,
@@ -618,63 +620,15 @@ def _as_parameter_vector(
     *,
     width: int | None = None,
 ) -> FloatArray:
-    raw = np.asarray(values)
-    if raw.dtype.kind in {"c", "O", "S", "U"}:
-        raise ValueError(
-            f"{name} must be a real-valued finite array; complex/Wirtinger derivatives "
-            "are outside the supported Phase-QNode transform contract"
-        )
-    vector = np.asarray(values, dtype=float)
-    if vector.ndim != 1:
-        raise ValueError(f"{name} must be a one-dimensional array")
-    if width is not None and vector.shape != (width,):
-        raise ValueError(f"{name} must have shape ({width},), got {vector.shape}")
-    if not np.all(np.isfinite(vector)):
-        raise ValueError(f"{name} must contain only finite values")
-    return cast(FloatArray, vector.astype(np.float64, copy=True))
+    return read_real_array(name, values, width=width)
 
 
 def _as_parameter_matrix(name: str, values: ArrayLike) -> FloatArray:
-    raw = np.asarray(values)
-    if raw.dtype.kind in {"c", "O", "S", "U"}:
-        raise ValueError(
-            f"{name} must be a real-valued finite array; complex/Wirtinger derivatives "
-            "are outside the supported Phase-QNode transform contract"
-        )
-    matrix = np.asarray(values, dtype=float)
-    if matrix.ndim != 2:
-        raise ValueError(f"{name} must be a two-dimensional array")
-    if matrix.shape[0] == 0 or matrix.shape[1] == 0:
-        raise ValueError(f"{name} must have non-empty batch and parameter axes")
-    if not np.all(np.isfinite(matrix)):
-        raise ValueError(f"{name} must contain only finite values")
-    return cast(FloatArray, matrix.astype(np.float64, copy=True))
+    return read_real_array(name, values, kind="matrix")
 
 
 def _as_vector_output(name: str, values: ArrayLike, *, width: int | None = None) -> FloatArray:
-    raw = np.asarray(values)
-    if raw.dtype.kind in {"c", "O", "S", "U"}:
-        raise ValueError(
-            f"{name} must be a real-valued finite vector output; complex/Wirtinger "
-            "derivatives are outside the supported Phase-QNode transform contract"
-        )
-    vector = np.asarray(values, dtype=float)
-    if vector.ndim != 1:
-        raise ValueError(f"{name} must be a one-dimensional vector output")
-    if vector.size == 0:
-        raise ValueError(f"{name} must not be empty")
-    if width is not None and vector.shape != (width,):
-        raise ValueError(f"{name} must keep output shape ({width},), got {vector.shape}")
-    if not np.all(np.isfinite(vector)):
-        raise ValueError(f"{name} must contain only finite values")
-    return cast(FloatArray, vector.astype(np.float64, copy=True))
-
-
-def _as_scalar_output(name: str, value: float) -> float:
-    scalar = float(value)
-    if not np.isfinite(scalar):
-        raise ValueError(f"{name} must be finite")
-    return scalar
+    return read_real_array(name, values, kind="output", width=width)
 
 
 def _parameter_shift_evaluations(n_params: int, output_dim: int, shift_terms: int) -> int:

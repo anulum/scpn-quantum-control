@@ -19,6 +19,8 @@ from scpn_quantum_control.phase.qnode_transform_contract_bindings import (
 )
 from scpn_quantum_control.phase.transform_nesting import GradientTransformNestingPlan
 
+from ..real_inputs import read_real_array
+
 _Result = TypeVar("_Result")
 
 
@@ -109,21 +111,7 @@ def _as_parameter_vector(
     """Admit an independent real finite parameter or directional vector."""
     if values is None:
         raise _bindings.builtins.error()(f"{name} must be provided")
-    raw = _bindings.numpy().asarray(values)
-    if raw.dtype.kind in {"c", "O", "S", "U"}:
-        raise _bindings.builtins.error()(
-            f"{name} must be a real-valued finite array; complex/Wirtinger derivatives are outside the supported Phase-QNode transform contract"
-        )
-    vector = _bindings.numpy().asarray(values, dtype=_bindings.builtins.scalar())
-    if vector.ndim != 1:
-        raise _bindings.builtins.error()(f"{name} must be a one-dimensional array")
-    if width is not None and vector.shape != (width,):
-        raise _bindings.builtins.error()(f"{name} must have shape ({width},), got {vector.shape}")
-    if not _bindings.numpy().all(_bindings.numpy().isfinite(vector)):
-        raise _bindings.builtins.error()(f"{name} must contain only finite values")
-    return _bindings.array_cast()(
-        _bindings.array_type(), vector.astype(_bindings.numpy().float64, copy=True)
-    )
+    return read_real_array(name, values, width=width)
 
 
 def _hessian_evaluations(n_params: int, shift_terms: int) -> int:
@@ -140,18 +128,4 @@ def _as_cotangent(
     """Admit the original real finite scalar or one-element cotangent."""
     if values is None:
         raise _bindings.builtins.error()("cotangent must be provided")
-    raw = _bindings.numpy().asarray(values)
-    if raw.dtype.kind in {"c", "O", "S", "U"}:
-        raise _bindings.builtins.error()(
-            "cotangent must be a real-valued finite array; complex/Wirtinger derivatives are outside the supported Phase-QNode transform contract"
-        )
-    vector = _bindings.numpy().asarray(values, dtype=_bindings.builtins.scalar())
-    if vector.ndim == 0:
-        vector = vector.reshape(1)
-    if vector.ndim != 1 or vector.shape != (1,):
-        raise _bindings.builtins.error()("cotangent must be a scalar or one-element vector")
-    if not _bindings.numpy().all(_bindings.numpy().isfinite(vector)):
-        raise _bindings.builtins.error()("cotangent must contain only finite values")
-    return _bindings.array_cast()(
-        _bindings.array_type(), vector.astype(_bindings.numpy().float64, copy=True)
-    )
+    return read_real_array("cotangent", values, kind="cotangent")

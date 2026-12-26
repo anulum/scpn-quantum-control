@@ -10,10 +10,10 @@
     "public_api_exports": 883,
     "public_documentation_pages": 385,
     "python_model_classes": 1726,
-    "python_model_source_modules": 910,
+    "python_model_source_modules": 911,
     "rust_pyo3_model_wrappers": 177,
     "rust_source_modules": 53,
-    "test_files": 1699
+    "test_files": 1701
   },
   "documentation": {
     "examples": [
@@ -8498,6 +8498,7 @@
       "src/scpn_quantum_control/qsnn/training.py",
       "src/scpn_quantum_control/qualification_status_projection.py",
       "src/scpn_quantum_control/quantum_sync_challenge_oracle_product.py",
+      "src/scpn_quantum_control/real_inputs.py",
       "src/scpn_quantum_control/resource_budget_gate.py",
       "src/scpn_quantum_control/scientific_design.py",
       "src/scpn_quantum_control/scientific_problem_parameters.py",
@@ -10905,6 +10906,8 @@
       "tests/test_phase_qnode_transforms.py",
       "tests/test_phase_qnode_vector_source_contracts.py",
       "tests/test_phase_qnode_vector_transforms.py",
+      "tests/test_phase_real_input_ownership.py",
+      "tests/test_phase_real_inputs.py",
       "tests/test_phase_results.py",
       "tests/test_phase_results_quality_gate.py",
       "tests/test_phase_synchronisation_objectives.py",

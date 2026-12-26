@@ -4,6 +4,9 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Changed: the circuit and transform inputs of the Phase QNode refuse booleans before the conversion to numbers. A
+  scalar objective returns a finite real scalar at every evaluation: booleans, numeric text and one-element vectors
+  are refused, zero-dimensional real arrays are accepted.
 - Fixed: the semantic readers refuse a record in which a boolean, an integer and a float were exchanged. The keys of a
   companion mapping are strings at every depth.
 - Fixed: the Studio checks the charge of every reservation when it opens a workflow checkpoint. Only a blocked stage

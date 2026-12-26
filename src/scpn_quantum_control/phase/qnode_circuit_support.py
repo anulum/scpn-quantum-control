@@ -22,6 +22,7 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from ..differentiable_parameter_contracts import multi_frequency_parameter_shift_rule
+from ..real_inputs import read_real_array
 from .qnode_circuit_contracts import (
     _GATE_ARITY,
     _PARAMETRIC_GATES,
@@ -522,15 +523,11 @@ def _observable_kind(
 
 
 def _as_parameter_vector(parameters: ArrayLike) -> FloatArray:
-    raw = np.asarray(parameters)
-    if raw.dtype.kind in {"b", "c", "O", "S", "U"}:
-        raise ValueError("parameters must contain finite real numeric values")
-    values = np.asarray(parameters, dtype=np.float64)
-    if values.ndim != 1:
-        raise ValueError("parameters must be a one-dimensional array")
-    if not np.all(np.isfinite(values)):
-        raise ValueError("parameters must contain finite real numeric values")
-    return values.astype(np.float64, copy=True)
+    return read_real_array(
+        "parameters",
+        parameters,
+        invalid_message="parameters must contain finite real numeric values",
+    )
 
 
 def _as_optional_positive_int(name: str, value: int | None) -> int | None:
