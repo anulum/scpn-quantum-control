@@ -4,7 +4,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SCPN Quantum Control — Phase QNode Transforms
+# SCPN Quantum Control — Phase QNode base and shifted objective call accounting
 """Local objective accounting for deterministic phase QNode transforms."""
 
 from __future__ import annotations

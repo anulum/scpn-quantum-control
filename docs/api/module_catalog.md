@@ -5,7 +5,7 @@ module-level class or function discoverable without importing optional
 provider, accelerator, or scientific dependencies.
 
 - **914 modules** across **42 package families**
-- **4914 documented public module-level symbols**
+- **4915 documented public module-level symbols**
 - **883 root-package exports** governed by the stable API surface
 
 The catalog is an inventory, not a stability or product claim. Start with
@@ -4725,9 +4725,9 @@ Convergence certificates for small phase ground-state objectives.
 
 Parameter-shift gradients for phase and Kuramoto-XY VQE objectives.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/phase/param_shift.py) · Public symbols: **18**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/phase/param_shift.py) · Public symbols: **19**
 
-**Classes:** `ParamShiftConvergenceDiagnostics`, `ParamShiftVQEResult`, `GenericParameterShiftEvaluationPlan`, `GradientVerificationResult`, `HessianVerificationResult`
+**Classes:** `ParamShiftConvergenceDiagnostics`, `ParamShiftVQEResult`, `GenericParameterShiftEvaluationPlan`, `GradientVerificationCalls`, `GradientVerificationResult`, `HessianVerificationResult`
 
 **Functions:** `parameter_shift_objective_values()`, `parameter_shift_gradient()`, `plan_generic_parameter_shift_evaluations()`, `parameter_shift_hessian()`, `verify_parameter_shift_gradient()`, `verify_parameter_shift_hessian()`, `verify_vqe_parameter_shift_gradient()`, `verify_vqe_parameter_shift_hessian()`, `parameter_shift_gradient_with_uncertainty()`, `plan_parameter_shift_shots()`, `validate_param_shift_convergence()`, `value_and_vqe_grad()`, `vqe_with_param_shift()`
 

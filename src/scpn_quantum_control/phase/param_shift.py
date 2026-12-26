@@ -193,7 +193,20 @@ class GenericParameterShiftEvaluationPlan:
 
 
 @dataclass(frozen=True)
-class _VerificationCalls:
+class GradientVerificationCalls:
+    """Measured objective calls for one completed gradient check.
+
+    Attributes
+    ----------
+    active_indices
+        Zero-based trainable slots in the original parameter vector.
+    analytic_calls
+        Calls for the parameter-shift gradient, including the base evaluation.
+    finite_difference_calls
+        Calls at the two displaced points for each active slot.
+
+    """
+
     active_indices: tuple[int, ...]
     analytic_calls: int
     finite_difference_calls: int
@@ -201,7 +214,11 @@ class _VerificationCalls:
 
 @dataclass(frozen=True)
 class GradientVerificationResult:
-    """Finite-difference agreement certificate for parameter-shift gradients."""
+    """Finite-difference agreement certificate for parameter-shift gradients.
+
+    The optional verification field records measured calls. Older certificates
+    without a receipt retain their nominal evaluation counts.
+    """
 
     method: str
     passed: bool
@@ -215,7 +232,7 @@ class GradientVerificationResult:
     finite_difference_gradient: FloatArray
     parameter_shift_evaluations: int
     finite_difference_evaluations: int
-    verification: _VerificationCalls | None = None
+    verification: GradientVerificationCalls | None = None
 
     @property
     def total_evaluations(self) -> int:
@@ -840,7 +857,7 @@ def verify_parameter_shift_gradient(
         finite_difference_gradient=finite_difference.astype(np.float64, copy=True),
         parameter_shift_evaluations=2 * values_vector.size,
         finite_difference_evaluations=2 * values_vector.size,
-        verification=_VerificationCalls(active, analytic_calls, difference_calls),
+        verification=GradientVerificationCalls(active, analytic_calls, difference_calls),
     )
 
 
@@ -1271,6 +1288,7 @@ __all__ = [
     "ParameterShiftRule",
     "ParamShiftConvergenceDiagnostics",
     "QuantumGradientPlan",
+    "GradientVerificationCalls",
     "GradientVerificationResult",
     "HessianVerificationResult",
     "ShotAllocationResult",

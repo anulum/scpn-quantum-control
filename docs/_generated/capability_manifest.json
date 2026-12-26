@@ -9,7 +9,7 @@
     "optional_extras": 43,
     "public_api_exports": 883,
     "public_documentation_pages": 385,
-    "python_model_classes": 1728,
+    "python_model_classes": 1729,
     "python_model_source_modules": 914,
     "rust_pyo3_model_wrappers": 177,
     "rust_source_modules": 53,
@@ -3193,6 +3193,10 @@
       {
         "name": "GradientTransformNestingPlan",
         "path": "src/scpn_quantum_control/phase/transform_nesting.py"
+      },
+      {
+        "name": "GradientVerificationCalls",
+        "path": "src/scpn_quantum_control/phase/param_shift.py"
       },
       {
         "name": "GradientVerificationResult",

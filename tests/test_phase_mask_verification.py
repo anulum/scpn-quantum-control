@@ -14,7 +14,10 @@ from scpn_quantum_control.differentiable import Parameter
 from scpn_quantum_control.differentiable_parameter_contracts import (
     multi_frequency_parameter_shift_rule,
 )
-from scpn_quantum_control.phase.param_shift import verify_parameter_shift_gradient
+from scpn_quantum_control.phase.param_shift import (
+    GradientVerificationCalls,
+    verify_parameter_shift_gradient,
+)
 
 
 @pytest.mark.parametrize("mask", [(False, False), (True, False), (False, True), (True, True)])
@@ -36,6 +39,11 @@ def test_active_coordinates_and_counts(mask, terms) -> None:
 
     cert = verify_parameter_shift_gradient(objective, x, parameters=params, rule=rule)
     k = sum(mask)
+    assert cert.verification == GradientVerificationCalls(
+        active_indices=tuple(i for i, enabled in enumerate(mask) if enabled),
+        analytic_calls=1 + 2 * k * terms,
+        finite_difference_calls=2 * k,
+    )
     assert cert.passed == bool(k)
     expected = -np.sin(x.sum()) * np.array(mask)
     np.testing.assert_allclose(cert.analytic_gradient, expected, atol=1e-12, rtol=0)
@@ -97,3 +105,11 @@ def test_flag_on_finite_difference_only() -> None:
 
     with pytest.raises(ValueError, match="finite-difference probes"):
         verify_parameter_shift_gradient(objective, [0.2])
+
+
+def test_unrepresentable_difference_step_precedes_objective() -> None:
+    """The default shift is representable here, but the requested difference step is not."""
+    with pytest.raises(ValueError, match="distinct finite probes at index 0"):
+        verify_parameter_shift_gradient(
+            lambda x: pytest.fail("objective called"), [1.0], finite_difference_step=1e-30
+        )

@@ -8,7 +8,7 @@
 | Package version | 1.4.1 |
 | Public API exports | 883 |
 | Python source modules | 914 |
-| Public Python classes | 1728 |
+| Public Python classes | 1729 |
 | Domain package families | 41 |
 | API documentation pages | 14 |
 | Rust PyO3 function bindings | 177 |

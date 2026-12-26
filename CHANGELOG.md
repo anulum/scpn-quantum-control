@@ -4,6 +4,10 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Added: `GradientVerificationCalls` in `scpn_quantum_control.phase.param_shift` holds the measured calls of a
+  verification.
+- Changed: gradient verification raises `ValueError` when a finite-difference step leaves a trainable coordinate
+  unchanged at machine precision.
 - Fixed: local Phase QNode derivatives copy the ordered parameter metadata before the first call. They refuse
   duplicate names, malformed entries, unordered containers and mismatched widths. Hessians cover the full input space.
 - Fixed: gradient verification probes only trainable parameters, reports a request without one as unverified and
