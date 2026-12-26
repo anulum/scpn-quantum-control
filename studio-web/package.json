@@ -19,21 +19,21 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
-    "@module-federation/vite": "1.26.0",
+    "@biomejs/biome": "2.6.12",
+    "@module-federation/vite": "1.26.2",
     "@testing-library/react": "16.3.3",
     "@types/istanbul-lib-coverage": "2.0.6",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.1",
+    "@vitejs/plugin-react": "6.4.0",
     "@vitest/coverage-v8": "5.1.2",
     "ast-v8-to-istanbul": "1.1.1",
     "axe-core": "4.14.1",
     "jsdom": "31.3.0",
     "typedoc": "0.28.20",
     "typescript": "6.0.3",
-    "vite": "8.4.3",
+    "vite": "8.4.6",
     "vitest": "5.1.2"
   }
 }

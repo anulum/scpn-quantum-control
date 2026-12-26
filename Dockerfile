@@ -20,7 +20,7 @@
 # the published wheel (`pip install scpn-quantum-control`) into your own
 # base image instead of reusing this one.
 
-FROM ghcr.io/pyo3/maturin:v1.17.0@sha256:6e723130120ea0835868c53a3f216dd9bc89c95a5c9a90a3cb9377a08b6613cc AS native-builder
+FROM ghcr.io/pyo3/maturin:v1.17.1@sha256:0187f355defe5eefc512a3ec3db3bad912244a666738a5d95bc49143839a3b6d AS native-builder
 
 WORKDIR /build
 COPY scpn_quantum_engine/ scpn_quantum_engine/
@@ -48,7 +48,7 @@ RUN rustup component add rustfmt clippy \
     && cargo build --release --locked --target wasm32-unknown-unknown \
     && cargo fetch --locked --manifest-path /build/studio_program_ad_wasm/Cargo.toml
 
-FROM python:3.15-slim@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 
 LABEL org.opencontainers.image.title="scpn-quantum-control"
 LABEL org.opencontainers.image.description="NISQ quantum simulation of coupled Kuramoto oscillator networks"

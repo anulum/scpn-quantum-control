@@ -4,6 +4,15 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Security: the locks take `python-dotenv` 1.2.5 (GHSA-3f4c-pq79-c39p). The lock of the Studio portal takes `ws`
+  8.23.4 (GHSA-w7p6-25gg-jppr, GHSA-rx28-c24h-x234, GHSA-25qv-j4h4-x525, GHSA-8862-65x6-997w).
+- Changed: the Python locks take `amazon-braket-sdk` 1.129.0 with its schemas 1.33.4 and simulator 1.43.4, `boto3` and
+  `botocore` 1.45.8, `hypothesis` 6.179.0, `markdown` 3.11.5, `python-discovery` 1.9.16, `rpds-py` 2026.12.2,
+  `sse-starlette` 4.0.2, `types-pyyaml` 6.0.12.20261223, `types-protobuf` 7.37.0.20261223, `scipy-stubs` 1.18.1.3,
+  `scipy-openblas32` 0.3.34.481.8, `binapy` 0.9.0, `juliacall` 0.9.38, `pyquil` 4.24.0 and `graphql-core` 3.2.14.
+- Changed: the Studio portal is built with `vite` 8.4.6, `@module-federation/vite` 1.26.2, `@vitejs/plugin-react`
+  6.4.0 and `@biomejs/biome` 2.6.12. The container images use maturin 1.17.1 and the newest `python:3.15-slim`, the
+  coverage upload `codecov-action` 7.2.0.
 - Fixed: a Studio workflow no longer reuses saved stages after the installed Rust engine changed. For an engine from a
   wheel, the identity of the runtime held only the Python wrapper and not the native extension that computes. It now
   holds every Python file and extension of the package. Journals of such an installation run their stages once more.

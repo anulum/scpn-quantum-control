@@ -1152,7 +1152,7 @@
         "as_of": null,
         "assumptions": [],
         "derivation_method": "declared",
-        "evidence_digest": "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3",
+        "evidence_digest": "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35",
         "kind": "derives_from",
         "mapping": null,
         "relation_version": "atlas_relation.v1",
@@ -1217,7 +1217,7 @@
         "as_of": null,
         "assumptions": [],
         "derivation_method": "declared",
-        "evidence_digest": "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3",
+        "evidence_digest": "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35",
         "kind": "derives_from",
         "mapping": null,
         "relation_version": "atlas_relation.v1",
@@ -1256,13 +1256,13 @@
         "as_of": null,
         "assumptions": [],
         "derivation_method": "declared",
-        "evidence_digest": "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3",
+        "evidence_digest": "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35",
         "kind": "derives_from",
         "mapping": null,
         "relation_version": "atlas_relation.v1",
         "source": "claim:differentiable.claim_ledger/differentiable_dependency_environment_map",
         "source_ref": "data/studio/evidence_lineage_20261123.json",
-        "target": "artefact:sha256:7b47d0c9085737a41d7fb50ebbb6031303f29574e606b49ef9adc3b3071be694"
+        "target": "artefact:sha256:66528fcbac6104f55367dbc06914bcae48cbf2be75b8a22fe08937ea6556218d"
       },
       {
         "access": "public",
@@ -1308,7 +1308,7 @@
         "as_of": null,
         "assumptions": [],
         "derivation_method": "declared",
-        "evidence_digest": "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3",
+        "evidence_digest": "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35",
         "kind": "derives_from",
         "mapping": null,
         "relation_version": "atlas_relation.v1",
@@ -1373,7 +1373,7 @@
         "as_of": null,
         "assumptions": [],
         "derivation_method": "declared",
-        "evidence_digest": "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3",
+        "evidence_digest": "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35",
         "kind": "derives_from",
         "mapping": null,
         "relation_version": "atlas_relation.v1",
@@ -1425,13 +1425,13 @@
         "as_of": null,
         "assumptions": [],
         "derivation_method": "declared",
-        "evidence_digest": "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3",
+        "evidence_digest": "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35",
         "kind": "derives_from",
         "mapping": null,
         "relation_version": "atlas_relation.v1",
         "source": "claim:differentiable.claim_ledger/external_validation_artifact_bundle",
         "source_ref": "data/studio/evidence_lineage_20261123.json",
-        "target": "artefact:sha256:56edfbeee8e8d339930318e990d762f6bc4f97468404d54d31d2f0cae29810ad"
+        "target": "artefact:sha256:cea60d95cf1777e3b66525cd1fefbd5b15799c988d052c57e63307a85d4aa5fc"
       },
       {
         "access": "public",
@@ -1451,13 +1451,13 @@
         "as_of": null,
         "assumptions": [],
         "derivation_method": "declared",
-        "evidence_digest": "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3",
+        "evidence_digest": "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35",
         "kind": "derives_from",
         "mapping": null,
         "relation_version": "atlas_relation.v1",
         "source": "claim:differentiable.claim_ledger/external_validation_environment_lock",
         "source_ref": "data/studio/evidence_lineage_20261123.json",
-        "target": "artefact:sha256:c9c1e4da92b165f77b51b2809b96241be31e180ac3fa943a000ebd8be6928f77"
+        "target": "artefact:sha256:abd1659cea76913ab829e3ba390f4da368da43167ee65cf5e7ee8ddf7f142f52"
       },
       {
         "access": "public",
@@ -1516,7 +1516,7 @@
         "as_of": null,
         "assumptions": [],
         "derivation_method": "declared",
-        "evidence_digest": "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3",
+        "evidence_digest": "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35",
         "kind": "derives_from",
         "mapping": null,
         "relation_version": "atlas_relation.v1",
@@ -1633,7 +1633,7 @@
         "as_of": null,
         "assumptions": [],
         "derivation_method": "declared",
-        "evidence_digest": "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3",
+        "evidence_digest": "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35",
         "kind": "derives_from",
         "mapping": null,
         "relation_version": "atlas_relation.v1",
@@ -4294,7 +4294,7 @@
         "target": "capability:atlas.architecture/compiler_ad_native_execution"
       }
     ],
-    "evidence_set_hash": "6a305c30335ebc7ac8e3dd39a29ec08b741ec9dd4a1716d388f324c063d2fca2",
+    "evidence_set_hash": "fcd42a32bf1390dd263e106f0241a91385bc1dfd359555d38d07abeb05994f56",
     "exclusions": [
       {
         "reason": "evidence artefact identifier; its record is not an Atlas input",
@@ -4560,7 +4560,7 @@
         "as_of": null,
         "evidence_refs": [
           "0e08524585ae922a2db243a26a810b17ed78a7f7665d9d7e2df8af2123f5ce05",
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "artefact:sha256:0e08524585ae922a2db243a26a810b17ed78a7f7665d9d7e2df8af2123f5ce05",
         "kind": "artefact",
@@ -4701,7 +4701,7 @@
         "access": "public",
         "as_of": null,
         "evidence_refs": [
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "artefact:sha256:442725a58a805e3ffdbaf584b0dae06f3587dd43c12bec031e6362332a82d0be",
         "kind": "artefact",
@@ -4722,19 +4722,19 @@
         "access": "public",
         "as_of": null,
         "evidence_refs": [
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
-        "id": "artefact:sha256:56edfbeee8e8d339930318e990d762f6bc4f97468404d54d31d2f0cae29810ad",
+        "id": "artefact:sha256:66528fcbac6104f55367dbc06914bcae48cbf2be75b8a22fe08937ea6556218d",
         "kind": "artefact",
-        "label": "diff-external-validation-artifact-bundle-20260616",
+        "label": "diff-dependency-environment-map-20260627",
         "null_reasons": {
           "as_of": "committed declarations carry no observation time"
         },
-        "source_digest": "56edfbeee8e8d339930318e990d762f6bc4f97468404d54d31d2f0cae29810ad",
-        "source_ref": "data/differentiable_phase_qnode/external_validation_artifact_bundle_20260616.json",
+        "source_digest": "66528fcbac6104f55367dbc06914bcae48cbf2be75b8a22fe08937ea6556218d",
+        "source_ref": "data/differentiable_phase_qnode/differentiable_dependency_environment_map_20260627.json",
         "status": "current",
         "validity_domain": {
-          "artifact_id": "diff-external-validation-artifact-bundle-20260616",
+          "artifact_id": "diff-dependency-environment-map-20260627",
           "role": "evidence"
         }
       },
@@ -4742,27 +4742,8 @@
         "access": "public",
         "as_of": null,
         "evidence_refs": [
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
-        ],
-        "id": "artefact:sha256:59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3",
-        "kind": "artefact",
-        "label": "Evidence lineage",
-        "null_reasons": {
-          "as_of": "committed declarations carry no observation time"
-        },
-        "source_digest": "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3",
-        "source_ref": "data/studio/evidence_lineage_20261123.json",
-        "status": "current",
-        "validity_domain": {
-          "schema": "scpn_qc_studio_evidence_lineage_v1"
-        }
-      },
-      {
-        "access": "public",
-        "as_of": null,
-        "evidence_refs": [
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3",
-          "6906ca0efa111139ce99f6493c8e6c2f366aa3db3f0aa6b3967c65c4948d25d3"
+          "6906ca0efa111139ce99f6493c8e6c2f366aa3db3f0aa6b3967c65c4948d25d3",
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "artefact:sha256:6906ca0efa111139ce99f6493c8e6c2f366aa3db3f0aa6b3967c65c4948d25d3",
         "kind": "artefact",
@@ -4845,7 +4826,7 @@
         "access": "public",
         "as_of": null,
         "evidence_refs": [
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "artefact:sha256:70ba4edc586e8c882614ab120e1abad6d6f2128ed26bdcd02243eaa4f1293266",
         "kind": "artefact",
@@ -4865,7 +4846,7 @@
         "access": "public",
         "as_of": null,
         "evidence_refs": [
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "artefact:sha256:7357e56e690c02a8a01248bb7b7d5fc159b8f300ed4a817ca9cdde841e0549d8",
         "kind": "artefact",
@@ -4885,20 +4866,19 @@
         "access": "public",
         "as_of": null,
         "evidence_refs": [
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
-        "id": "artefact:sha256:7b47d0c9085737a41d7fb50ebbb6031303f29574e606b49ef9adc3b3071be694",
+        "id": "artefact:sha256:79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35",
         "kind": "artefact",
-        "label": "diff-dependency-environment-map-20260627",
+        "label": "Evidence lineage",
         "null_reasons": {
           "as_of": "committed declarations carry no observation time"
         },
-        "source_digest": "7b47d0c9085737a41d7fb50ebbb6031303f29574e606b49ef9adc3b3071be694",
-        "source_ref": "data/differentiable_phase_qnode/differentiable_dependency_environment_map_20260627.json",
+        "source_digest": "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35",
+        "source_ref": "data/studio/evidence_lineage_20261123.json",
         "status": "current",
         "validity_domain": {
-          "artifact_id": "diff-dependency-environment-map-20260627",
-          "role": "evidence"
+          "schema": "scpn_qc_studio_evidence_lineage_v1"
         }
       },
       {
@@ -4925,7 +4905,7 @@
         "access": "public",
         "as_of": null,
         "evidence_refs": [
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "artefact:sha256:8739fd4383ba751facc2bdf53d02b390fdd178b527cf53cac00bd63d42aa34e6",
         "kind": "artefact",
@@ -5005,6 +4985,26 @@
         "access": "public",
         "as_of": null,
         "evidence_refs": [
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
+        ],
+        "id": "artefact:sha256:abd1659cea76913ab829e3ba390f4da368da43167ee65cf5e7ee8ddf7f142f52",
+        "kind": "artefact",
+        "label": "differentiable-external-validation-environment-manifest-20260616",
+        "null_reasons": {
+          "as_of": "committed declarations carry no observation time"
+        },
+        "source_digest": "abd1659cea76913ab829e3ba390f4da368da43167ee65cf5e7ee8ddf7f142f52",
+        "source_ref": "data/differentiable_phase_qnode/external_validation_environment_manifest_20260616.json",
+        "status": "current",
+        "validity_domain": {
+          "artifact_id": "differentiable-external-validation-environment-manifest-20260616",
+          "role": "evidence"
+        }
+      },
+      {
+        "access": "public",
+        "as_of": null,
+        "evidence_refs": [
           "34b63985c77941debdaf6862171af9ffb0f8724ef52a000862f929c0f660202c"
         ],
         "id": "artefact:sha256:abf41e74c1f3ffbd6e44a1217415c9717b4171465713f15bd5f3a54e6a0b37e0",
@@ -5042,26 +5042,6 @@
           "executed_utc": "2026-05-05",
           "hardware_family": "IBM Heron r2",
           "status": "promoted_negative_result"
-        }
-      },
-      {
-        "access": "public",
-        "as_of": null,
-        "evidence_refs": [
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
-        ],
-        "id": "artefact:sha256:c9c1e4da92b165f77b51b2809b96241be31e180ac3fa943a000ebd8be6928f77",
-        "kind": "artefact",
-        "label": "differentiable-external-validation-environment-manifest-20260616",
-        "null_reasons": {
-          "as_of": "committed declarations carry no observation time"
-        },
-        "source_digest": "c9c1e4da92b165f77b51b2809b96241be31e180ac3fa943a000ebd8be6928f77",
-        "source_ref": "data/differentiable_phase_qnode/external_validation_environment_manifest_20260616.json",
-        "status": "current",
-        "validity_domain": {
-          "artifact_id": "differentiable-external-validation-environment-manifest-20260616",
-          "role": "evidence"
         }
       },
       {
@@ -5154,6 +5134,26 @@
         "access": "public",
         "as_of": null,
         "evidence_refs": [
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
+        ],
+        "id": "artefact:sha256:cea60d95cf1777e3b66525cd1fefbd5b15799c988d052c57e63307a85d4aa5fc",
+        "kind": "artefact",
+        "label": "diff-external-validation-artifact-bundle-20260616",
+        "null_reasons": {
+          "as_of": "committed declarations carry no observation time"
+        },
+        "source_digest": "cea60d95cf1777e3b66525cd1fefbd5b15799c988d052c57e63307a85d4aa5fc",
+        "source_ref": "data/differentiable_phase_qnode/external_validation_artifact_bundle_20260616.json",
+        "status": "current",
+        "validity_domain": {
+          "artifact_id": "diff-external-validation-artifact-bundle-20260616",
+          "role": "evidence"
+        }
+      },
+      {
+        "access": "public",
+        "as_of": null,
+        "evidence_refs": [
           "34b63985c77941debdaf6862171af9ffb0f8724ef52a000862f929c0f660202c"
         ],
         "id": "artefact:sha256:dbf4e1878deedc0400b6b645d1d276ca0a18d3c2b18248429aab605c983a18e7",
@@ -5174,7 +5174,7 @@
         "access": "public",
         "as_of": null,
         "evidence_refs": [
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "artefact:sha256:fa6228aa68f6b6757d48d41c1ae2011e8e8d4ae6bf791a97bcc5a7c1dab3c47b",
         "kind": "artefact",
@@ -5353,7 +5353,7 @@
         "as_of": null,
         "evidence_refs": [
           "0e08524585ae922a2db243a26a810b17ed78a7f7665d9d7e2df8af2123f5ce05",
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "claim:differentiable.claim_ledger/ci_benchmark_evidence",
         "kind": "claim",
@@ -5374,7 +5374,7 @@
         "as_of": null,
         "evidence_refs": [
           "0e08524585ae922a2db243a26a810b17ed78a7f7665d9d7e2df8af2123f5ce05",
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "claim:differentiable.claim_ledger/differentiable_architecture_rustification_map",
         "kind": "claim",
@@ -5395,7 +5395,7 @@
         "as_of": null,
         "evidence_refs": [
           "0e08524585ae922a2db243a26a810b17ed78a7f7665d9d7e2df8af2123f5ce05",
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "claim:differentiable.claim_ledger/differentiable_baseline_scorecard",
         "kind": "claim",
@@ -5416,7 +5416,7 @@
         "as_of": null,
         "evidence_refs": [
           "0e08524585ae922a2db243a26a810b17ed78a7f7665d9d7e2df8af2123f5ce05",
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "claim:differentiable.claim_ledger/differentiable_dependency_environment_map",
         "kind": "claim",
@@ -5437,7 +5437,7 @@
         "as_of": null,
         "evidence_refs": [
           "0e08524585ae922a2db243a26a810b17ed78a7f7665d9d7e2df8af2123f5ce05",
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "claim:differentiable.claim_ledger/differentiable_isolated_benchmark_plan",
         "kind": "claim",
@@ -5458,7 +5458,7 @@
         "as_of": null,
         "evidence_refs": [
           "0e08524585ae922a2db243a26a810b17ed78a7f7665d9d7e2df8af2123f5ce05",
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "claim:differentiable.claim_ledger/differentiable_rust_python_inventory",
         "kind": "claim",
@@ -5479,7 +5479,7 @@
         "as_of": null,
         "evidence_refs": [
           "0e08524585ae922a2db243a26a810b17ed78a7f7665d9d7e2df8af2123f5ce05",
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "claim:differentiable.claim_ledger/external_framework_comparison",
         "kind": "claim",
@@ -5500,7 +5500,7 @@
         "as_of": null,
         "evidence_refs": [
           "0e08524585ae922a2db243a26a810b17ed78a7f7665d9d7e2df8af2123f5ce05",
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "claim:differentiable.claim_ledger/external_validation_artifact_bundle",
         "kind": "claim",
@@ -5521,7 +5521,7 @@
         "as_of": null,
         "evidence_refs": [
           "0e08524585ae922a2db243a26a810b17ed78a7f7665d9d7e2df8af2123f5ce05",
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "claim:differentiable.claim_ledger/external_validation_environment_lock",
         "kind": "claim",
@@ -5542,7 +5542,7 @@
         "as_of": null,
         "evidence_refs": [
           "0e08524585ae922a2db243a26a810b17ed78a7f7665d9d7e2df8af2123f5ce05",
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "claim:differentiable.claim_ledger/external_validation_technical_report",
         "kind": "claim",
@@ -5563,7 +5563,7 @@
         "as_of": null,
         "evidence_refs": [
           "0e08524585ae922a2db243a26a810b17ed78a7f7665d9d7e2df8af2123f5ce05",
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "claim:differentiable.claim_ledger/framework_overlay_parity",
         "kind": "claim",
@@ -5584,7 +5584,7 @@
         "as_of": null,
         "evidence_refs": [
           "0e08524585ae922a2db243a26a810b17ed78a7f7665d9d7e2df8af2123f5ce05",
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "claim:differentiable.claim_ledger/hardening_slice_gate",
         "kind": "claim",
@@ -5605,7 +5605,7 @@
         "as_of": null,
         "evidence_refs": [
           "0e08524585ae922a2db243a26a810b17ed78a7f7665d9d7e2df8af2123f5ce05",
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "claim:differentiable.claim_ledger/module_hardening_audit",
         "kind": "claim",
@@ -5626,7 +5626,7 @@
         "as_of": null,
         "evidence_refs": [
           "0e08524585ae922a2db243a26a810b17ed78a7f7665d9d7e2df8af2123f5ce05",
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "claim:differentiable.claim_ledger/phase_qnode_claim_boundary",
         "kind": "claim",
@@ -5647,7 +5647,7 @@
         "as_of": null,
         "evidence_refs": [
           "0e08524585ae922a2db243a26a810b17ed78a7f7665d9d7e2df8af2123f5ce05",
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "claim:differentiable.claim_ledger/public_claim_table",
         "kind": "claim",
@@ -5668,7 +5668,7 @@
         "as_of": null,
         "evidence_refs": [
           "0e08524585ae922a2db243a26a810b17ed78a7f7665d9d7e2df8af2123f5ce05",
-          "59a956b09c3b10d153eb1a970f00c391e3e2495ff47262f640cbc821e3fb51a3"
+          "79ddb09c892c59585d26cf4409ec89c9e1fdc0e070b049c8c11bf611ca81ea35"
         ],
         "id": "claim:differentiable.claim_ledger/support_surface_alignment",
         "kind": "claim",
@@ -6777,7 +6777,7 @@
           "as_of": "committed declarations carry no observation time",
           "validity_domain": "the input states no validity scope"
         },
-        "source_digest": "cf4aa18f09e11595a5603268beca623a2ce1e281266981594653064a0168e5e9",
+        "source_digest": "77acb00ee871661c624ec0c85a3271ddd2f2a95709be778591edbadfa70618c3",
         "source_ref": "data/differentiable_phase_qnode/external_validation_artifact_bundle_20260616.md",
         "status": "current",
         "validity_domain": null
@@ -6795,7 +6795,7 @@
           "as_of": "committed declarations carry no observation time",
           "validity_domain": "the input states no validity scope"
         },
-        "source_digest": "4f79e1897e870c370a9d737e0a92fb5b5327194dc7e8dba0bbcf758cd5a33f86",
+        "source_digest": "372b962dc06c0e881c935c5b3fbae64893ef7d6989130e571e1eef5b6263e65d",
         "source_ref": "data/differentiable_phase_qnode/external_validation_environment_manifest_20260616.md",
         "status": "current",
         "validity_domain": null
@@ -7579,8 +7579,8 @@
       }
     ],
     "schema": "quantum_atlas_snapshot.v1",
-    "source_commit": "67ffc438285e1c0625c18f0bc31dcc72c008a28f",
+    "source_commit": "711f2ba957c495287d93085d87b69741daeb4d43",
     "tombstones": []
   },
-  "snapshot_digest": "cbb7ea9a2bb4dd4489ae0979c6680f1c19191acc1add49185d4ba527b3137943"
+  "snapshot_digest": "7e1ef228ad27bd457212245817ba47643207ffe1aa2003376f9dc3ce8d481faa"
 }

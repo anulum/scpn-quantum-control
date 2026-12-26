@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — native provider SDK cohort input
 
-hypothesis==6.177.3
+hypothesis==6.179.0
 jinja2==3.1.6
 networkx>=3.3,<4.0
 numpy>=2.1,<3
@@ -19,4 +19,4 @@ scipy>=1.13,<2
 symengine==0.16.0
 strangeworks==0.7.6
 # strangeworks-core 0.5 requires gql 3.5.3, which caps graphql-core below the patched 3.2.12.
-graphql-core==3.2.12
+graphql-core==3.2.14

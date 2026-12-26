@@ -13,9 +13,9 @@ filelock==4.7.0 \
     # via
     #   -r requirements-ci-julia-tier.in
     #   juliapkg
-juliacall==0.9.37 \
-    --hash=sha256:246db2ec648cd50dcd446d02323e0b187949a2ab50e06e32fe6db1a4323eba75 \
-    --hash=sha256:e8413f2081e77c04a4ba379bdb93620c0753bd7bc335127773c318ce3526b1b9
+juliacall==0.9.38 \
+    --hash=sha256:0bfaf152510e8d60681e214adf06e054f11627c40c445476bb3128c75c823b3d \
+    --hash=sha256:fa78479127225d0a4e54ac81a22b3038669a5fcd917ade16e1ecb9128536f48a
     # via -r requirements-ci-julia-tier.in
 juliapkg==0.1.28 \
     --hash=sha256:24f3ca545263e090f57521f47900bbb94ee7ebc9d91c55c82e4148aaf1b58e36 \

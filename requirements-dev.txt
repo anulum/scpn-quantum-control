@@ -17,7 +17,7 @@ pytest-cov==7.1.0
 pytest-mock==3.17.0
 pytest-asyncio==1.5.0
 pytest-benchmark==5.3.1
-hypothesis==6.177.3
+hypothesis==6.179.0
 ruff==0.17.8
 mypy==2.5.0
 bandit==1.9.4
@@ -25,7 +25,7 @@ pre-commit==4.7.0
 build==1.6.1
 hatchling==1.33.0
 types-defusedxml==0.7.0.20260504
-types-PyYAML==6.0.12.20261220
+types-PyYAML==6.0.12.20261223
 # Patched transitive cache and binary-codec dependencies.
 filelock==4.7.0
 msgpack==1.2.4
@@ -40,7 +40,7 @@ qiskit-ibm-runtime==0.50.1
 # The runtime client admits every later release; its publisher limits it to 0.1.1 since 0.52.1 for compatibility.
 qiskit-mitigation==0.1.1
 # AWS Braket provider surface
-amazon-braket-sdk==1.128.2
+amazon-braket-sdk==1.129.0
 # Visualization
 matplotlib==3.11.2
 # CI/runtime extras

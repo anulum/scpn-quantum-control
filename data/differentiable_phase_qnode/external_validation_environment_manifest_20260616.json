@@ -24,40 +24,40 @@
       "path": "requirements-dev.txt",
       "pinned_package_count": 35,
       "role": "Developer verification dependency lock input",
-      "sha256": "87e6dbb0bbc2df80b194c23f7008e7db22e62cdadaefd9fcdc82bcc101a4a712",
+      "sha256": "e5655bf55df5cb37efab21f2fe17e9669bc71f3cd60c82a195abe622b51e231d",
       "size_bytes": 1992
     },
     {
-      "line_count": 454,
+      "line_count": 449,
       "path": "requirements-ci-cross-platform-smoke.txt",
       "pinned_package_count": 17,
       "role": "Cross-platform smoke CI lockfile",
-      "sha256": "c70a9a697c2865f0cf188b923b8c382a3b41427d2ee1aa2f989028358bb6b7a6",
-      "size_bytes": 35937
+      "sha256": "4bffb9e21ed32257fec19bef37b67b19bb02834fab81f5f2aa410fbcc3b8dd78",
+      "size_bytes": 35512
     },
     {
-      "line_count": 3413,
+      "line_count": 3384,
       "path": "requirements-ci-py312-linux.txt",
       "pinned_package_count": 162,
       "role": "Python 3.12 Linux CI lockfile",
-      "sha256": "cb701a7c5188f8ccadd7cb4f8a74e9011b212cce64c4e153eb25836339169e12",
-      "size_bytes": 254607
+      "sha256": "480d7e82c7ad3cc15400f3d46de90f2e40d34a15889312373f51d9cbf2f196b3",
+      "size_bytes": 252143
     },
     {
-      "line_count": 3408,
+      "line_count": 3379,
       "path": "requirements-ci-py313-linux.txt",
       "pinned_package_count": 162,
       "role": "Python 3.13 Linux CI lockfile",
-      "sha256": "30beb5d87664be66b1873bb3197ed74a79898aea9be789292b51ff0c0062793a",
-      "size_bytes": 254502
+      "sha256": "3a2cbcc1f08d18ab17316f2fb29c6344ee1d740f540d99ab097bcffae9fc2165",
+      "size_bytes": 252038
     },
     {
-      "line_count": 3407,
+      "line_count": 3378,
       "path": "requirements-ci-py315-linux.txt",
       "pinned_package_count": 162,
       "role": "Python 3.15 Linux CI lockfile",
-      "sha256": "56c7fa56fe57379e316a6f186bc5952b44ace8cbfc73988374365c217571ffa1",
-      "size_bytes": 254488
+      "sha256": "6dbbd4d318bf9e93adec53e064f5bfc22f66a59fe1ce9c3aedca8d052998e98b",
+      "size_bytes": 252024
     },
     {
       "line_count": 54,

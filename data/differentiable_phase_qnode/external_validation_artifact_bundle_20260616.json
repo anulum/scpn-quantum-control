@@ -84,7 +84,7 @@
     {
       "path": "data/differentiable_phase_qnode/differentiable_dependency_environment_map_20260627.json",
       "role": "Differentiable dependency and environment evidence map artefact",
-      "sha256": "7b47d0c9085737a41d7fb50ebbb6031303f29574e606b49ef9adc3b3071be694",
+      "sha256": "66528fcbac6104f55367dbc06914bcae48cbf2be75b8a22fe08937ea6556218d",
       "size_bytes": 20474
     },
     {
@@ -156,13 +156,13 @@
     {
       "path": "data/differentiable_phase_qnode/external_validation_environment_manifest_20260616.json",
       "role": "Exact environment-lock manifest",
-      "sha256": "c9c1e4da92b165f77b51b2809b96241be31e180ac3fa943a000ebd8be6928f77",
+      "sha256": "abd1659cea76913ab829e3ba390f4da368da43167ee65cf5e7ee8ddf7f142f52",
       "size_bytes": 3241
     },
     {
       "path": "data/differentiable_phase_qnode/external_validation_environment_manifest_20260616.md",
       "role": "Environment-lock reviewer summary",
-      "sha256": "4f79e1897e870c370a9d737e0a92fb5b5327194dc7e8dba0bbcf758cd5a33f86",
+      "sha256": "372b962dc06c0e881c935c5b3fbae64893ef7d6989130e571e1eef5b6263e65d",
       "size_bytes": 2388
     },
     {
