@@ -13,18 +13,19 @@ import json
 import math
 import shutil
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 from _script_process import run_module
 
-pytest.importorskip("scpn_quantum_engine", reason="Rust engine (pyo3) not installed")
-pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
+from scpn_quantum_control.studio.program_ad_replay_artifact import encode_replay_input
 
-from scpn_quantum_control.studio import gradient_debugger_artifact as artifact  # noqa: E402
-from scpn_quantum_control.studio.program_ad_replay_artifact import (  # noqa: E402
-    encode_replay_input,
-)
+if TYPE_CHECKING:
+    from scpn_quantum_control.studio import gradient_debugger_artifact as artifact
+else:
+    pytest.importorskip("scpn_quantum_engine", reason="Rust engine (pyo3) not installed")
+    pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
+    from scpn_quantum_control.studio import gradient_debugger_artifact as artifact
 
 
 @pytest.fixture

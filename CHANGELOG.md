@@ -4,6 +4,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+- Changed: `scpn-studio-run` reads its parameter source and writes its script without assertions.
 - Added: `scpn-studio-run differentiate` names on its error output whether the native engine is missing, incomplete,
   cannot be loaded or lacks the function. The sealed record is unchanged.
 - Fixed: the differentiate action refuses a coordinate whose finite-difference step gives the same number.

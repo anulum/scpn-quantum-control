@@ -35,8 +35,8 @@ from typing import Any, Final
 
 from .executive import (
     ActionRegistry,
-    ExecutiveRecord,
     ExecutiveRequest,
+    GeneratedScript,
     preview_action,
     run_action,
 )
@@ -123,15 +123,14 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
     return parser.parse_args(list(argv))
 
 
-def _load_parameters(inline: str | None, file_path: str | None) -> dict[str, Any]:
-    if inline is not None:
-        raw = inline
-    else:
-        assert file_path is not None  # argparse enforces exactly one source  # nosec B101
-        try:
-            raw = Path(file_path).read_text(encoding="utf-8")
-        except OSError as exc:
-            raise ValueError(f"cannot read --params-file {file_path!r}: {exc}") from exc
+def _read_parameter_file(file_path: str) -> str:
+    try:
+        return Path(file_path).read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ValueError(f"cannot read --params-file {file_path!r}: {exc}") from exc
+
+
+def _parse_parameters(raw: str) -> dict[str, Any]:
     try:
         payload = json.loads(raw)
     except json.JSONDecodeError as exc:
@@ -141,9 +140,7 @@ def _load_parameters(inline: str | None, file_path: str | None) -> dict[str, Any
     return payload
 
 
-def _write_script(record: ExecutiveRecord, script_dir: str) -> Path:
-    script = record.script
-    assert script is not None  # only called on succeeded records  # nosec B101
+def _write_script(script: GeneratedScript, script_dir: str) -> Path:
     directory = Path(script_dir)
     directory.mkdir(parents=True, exist_ok=True)
     target = directory / script.filename
@@ -170,7 +167,8 @@ def run(argv: Sequence[str] | None = None) -> int:
     engine_errors: list[str] = []
     registry = build_default_registry(report_engine_error=engine_errors.append)
     try:
-        parameters = _load_parameters(ns.params, ns.params_file)
+        raw = _read_parameter_file(ns.params_file) if ns.params is None else ns.params
+        parameters = _parse_parameters(raw)
         request = ExecutiveRequest(
             verb=ns.verb,
             action_id=ns.action_id,
@@ -200,8 +198,8 @@ def run(argv: Sequence[str] | None = None) -> int:
                 file=sys.stderr,
             )
         return EXIT_FAILED
-    if ns.script_dir is not None:
-        target = _write_script(record, ns.script_dir)
+    if ns.script_dir is not None and record.script is not None:
+        target = _write_script(record.script, ns.script_dir)
         print(f"scpn-studio-run: wrote script {target}", file=sys.stderr)
     return EXIT_SUCCEEDED
 
