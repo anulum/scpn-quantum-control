@@ -9,6 +9,7 @@
 import { readFile } from "node:fs/promises";
 import { convert } from "ast-v8-to-istanbul";
 import type { CoverageMapData } from "istanbul-lib-coverage";
+import type { ESTree } from "vite";
 import { parseAstAsync } from "vitest/node";
 
 import {
@@ -22,8 +23,18 @@ import {
   workbenchBrowserOwners,
   workflowBrowserOwners,
 } from "./browserRecord";
+import { refreshAdditions } from "./refreshAdditions";
 
-/** Convert a successful real browser journey, retaining all original native zero counters. */
+/**
+ * Convert a successful real browser journey, retaining all original native zero counters.
+ *
+ * Only the parts that React Fast Refresh added on the development server are left out,
+ * because no source line contains them.
+ *
+ * @param filename - Evidence file of one journey.
+ * @param root - Root of the web workspace whose sources the journey ran.
+ * @returns One coverage map for each source file of the journey.
+ */
 export async function readBrowserCoverage(
   filename: string,
   root: string,
@@ -66,12 +77,15 @@ export async function readBrowserCoverage(
       workflows,
       evidence["scenario"] === "workspace_panel_refusal",
     );
+    const ast = await parseAstAsync(qualified.code);
+    const added = refreshAdditions(ast);
     const converted = await convert({
       code: qualified.code,
-      ast: await parseAstAsync(qualified.code),
+      ast,
       wrapperLength: 0,
       coverage: qualified.coverage,
       sourceMap: qualified.sourceMap,
+      ignoreNode: (node: ESTree.Node) => (added(node) ? "ignore-this-and-nested-nodes" : false),
     });
     const entries = Object.entries(converted);
     if (

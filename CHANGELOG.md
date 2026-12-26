@@ -96,6 +96,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 - The hardening audit of the differentiable modules lists `phase/qnode_execution_counts.py` and
   `phase/qnode_shared_probes.py` with their tests.
+- The coverage of the Studio's browser journeys leaves out the statements that React Fast Refresh adds to a component
+  file on the development server.
 - The differentiate action refuses a coordinate whose finite-difference step gives the same number.
 - The gradient debugger of the Studio refuses a unit whose finite differences are not verified, do not fit its
   parameters, use another step or tolerance, or state another largest error than their values give.

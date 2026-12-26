@@ -205,6 +205,20 @@ describe("original native counter conversion", () => {
       new Set([...workbenchBrowserOwners].map((owner) => resolve(process.cwd(), `.${owner}`))),
     );
   });
+  it("counts no part of a component that its source does not contain", async () => {
+    const filename = process.env["STUDIO_WORKBENCH_COVERAGE"];
+    if (!filename) throw new Error("Supply actual workbench_navigation source evidence");
+    const starts: string[] = [];
+    for (const map of await readBrowserCoverage(filename, process.cwd()))
+      for (const [owner, file] of Object.entries(map)) {
+        const lines = (await readFile(owner, "utf8")).split("\n");
+        for (const { start } of Object.values(file.statementMap))
+          starts.push(lines[start.line - 1]?.charAt(start.column) ?? "");
+      }
+    expect(starts.length).toBeGreaterThan(1000);
+    // Fast Refresh adds statements at the closing bracket of a parameter list or a component.
+    expect(starts.filter((character) => character === ")" || character === "}")).toEqual([]);
+  });
   it.each([...workbenchBrowserOwners])(
     "keeps %s mandatory in actual workbench evidence",
     async (omitted) => {
