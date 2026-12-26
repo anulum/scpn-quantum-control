@@ -4,223 +4,173 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
-- Changed: `scripts/provision_isolated_benchmark_runner.sh` installs GitHub Actions runner 2.339.1.
-- Changed: seven test files of the Phase QNode inputs, counts and coordinates are part of the strictly typed tests.
-- Added: `index_stable_core_contracts` in `scpn_quantum_control.stable_core_product` keys contract rows by identifier
-  and refuses an empty catalogue, a blank identifier and a repeated one.
-- Changed: `scpn-studio-run` reads its parameter source and writes its script without assertions.
-- Added: `scpn-studio-run differentiate` names on its error output whether the native engine is missing, incomplete,
-  cannot be loaded or lacks the function. The sealed record is unchanged.
-- Fixed: the differentiate action refuses a coordinate whose finite-difference step gives the same number.
-- Fixed: the gradient debugger of the Studio refuses a unit whose finite differences are not verified, do not fit its
-  parameters, use another step or tolerance, or state another largest error than their values give.
-- Added: `gradient_debugger_unit_specs` returns copies of the committed specifications, and
+### Security
+
+- The locks take `python-dotenv` 1.2.5 (GHSA-3f4c-pq79-c39p) and `httpx2` with `httpcore2` 2.18.2
+  (GHSA-h5wf-h55x-73m2, GHSA-wwwj-544w-g5v6).
+- The lock of the Studio portal takes `ws` 8.23.4 (GHSA-w7p6-25gg-jppr, GHSA-rx28-c24h-x234, GHSA-25qv-j4h4-x525,
+  GHSA-8862-65x6-997w), `undici` 7.30.5 (GHSA-fgj4-8x8v-fqhm), `markdown-it` 14.4.0 (GHSA-fr4w-pm8g-6jv6), `minimatch`
+  11.0.22, `@isaacs/nonrecursive-glob-match` 1.1.10 and `parse5` 8.1.1. The new versions also repair
+  GHSA-p4f5-76q4-ffq7, GHSA-37g9-w4hg-h9qr, GHSA-wp8c-jm64-5g84, GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4. One call
+  of TypeDoc 0.28.20 is patched for `minimatch` 11.
+- The dependency audits hold dated exceptions until 7 January 2027 for `anyio` 4.16.0 (GHSA-g36m-r6gw-cj73),
+  `meteorjson` 3.13.0 (GHSA-qqhf-38q8-r27p, GHSA-qrww-563p-hxwh, GHSA-42ff-wvjr-wm4m), `pydantic` 2.12.5 in the lock
+  of the IQM tests (GHSA-955g-x97g-8mcp, GHSA-gj4f-r7mf-jjxh, GHSA-3r8g-cqwr-jr29) and Pillow 13.0.0
+  (CVE-2026-137940).
+- All audit exceptions stand in `tools/audit_exceptions.py`. Each holds for one release of one package, and the audit
+  fails after its last day. The exceptions for `orjson` and `diskcache` are gone with the packages.
+- The dependency audit reads every committed Python lock, the CPU build of PyTorch and wheels named by their address.
+  CI audits the committed web lock with `pnpm audit` and fails on any advisory.
+- The local credential scan (`tools/check_secrets.py`) finds a vault credential in backticks, quotes, brackets, bold,
+  tables and `name:value` pairs. It reads its default vault below the home folder, files with non-ASCII names, added
+  lines that look like a diff header and quoted passwords with a digit, and it ignores the diff settings of the user.
+- The credential scan fails with status 2 when Git, a tracked file or the vault cannot be read, and skips with a
+  warning when there is no vault. Each match names its file and line. `--range` reads the message and the added lines
+  of every commit in a range; the hook uses it when pre-commit runs for a range.
+- The push guard of the main-only branch policy reads the branch that pre-commit reports. `python
+  tools/enforce_main_branch_policy.py install` adds a native push hook that also sees deletions and several references
+  in one push, and keeps existing hooks. The setup guide installs the commit-message and push hooks.
+- The internal to-do policy guard fails with status 2 when Git cannot name the tracked files of a checkout.
+
+### Added
+
+- `scpn-studio-run differentiate` names on its error output whether the native engine is missing, incomplete, cannot
+  be loaded or lacks the function. The sealed record is unchanged.
+- `gradient_debugger_unit_specs` returns copies of the committed specifications, and
   `build_gradient_debugger_artifact` accepts other ones.
-- Fixed: the verification scripts that the Studio exports compare explicitly and end with an error also under `python
-  -O`.
-- Added: `GradientVerificationCalls` in `scpn_quantum_control.phase.param_shift` holds the measured calls of a
-  verification.
-- Changed: gradient verification raises `ValueError` when a finite-difference step leaves a trainable coordinate
-  unchanged at machine precision.
-- Fixed: local Phase QNode derivatives copy the ordered parameter metadata before the first call. They refuse
-  duplicate names, malformed entries, unordered containers and mismatched widths. Hessians cover the full input space.
-- Fixed: gradient verification probes only trainable parameters, reports a request without one as unverified and
-  states the measured calls beside the nominal budget.
-- Added: `assume_pure=True` lets native statevector Jacobians, JVPs, VJPs and vector Hessians share the shifted
-  evaluations of a deterministic objective without side effects. The default schedule is unchanged.
-- Added: results of local Phase QNode transforms hold versioned counts of base and shifted calls. A failed run
-  attaches them to its exception.
-- Changed: local execution refuses `shift_terms` above one without an explicit rule before it calls the objective.
-- Changed: vector pullbacks check the cotangent before they evaluate shifted points. Only the check of its width can
-  need one base evaluation.
-- Changed: the circuit and transform inputs of the Phase QNode refuse booleans before the conversion to numbers. A
-  scalar objective returns a finite real scalar at every evaluation: booleans, numeric text and one-element vectors
-  are refused, zero-dimensional real arrays are accepted.
-- Fixed: the semantic readers refuse a record in which a boolean, an integer and a float were exchanged. The keys of a
-  companion mapping are strings at every depth.
-- Fixed: the Studio checks the charge of every reservation when it opens a workflow checkpoint. Only a blocked stage
-  is free of charge.
-- Fixed: `scpn_quantum_control.diff_contract_audit` can be imported before `scpn_quantum_control.diff`. The five audit
-  names of `scpn_quantum_control.diff` are loaded at their first use.
-- Fixed: the Studio refuses a method comparison whose costs or permissions contradict its budgets. The report shown
-  before stays.
-- Security: the locks take `python-dotenv` 1.2.5 (GHSA-3f4c-pq79-c39p). The lock of the Studio portal takes `ws`
-  8.23.4 (GHSA-w7p6-25gg-jppr, GHSA-rx28-c24h-x234, GHSA-25qv-j4h4-x525, GHSA-8862-65x6-997w).
-- Changed: the Python locks take `amazon-braket-sdk` 1.129.0 with its schemas 1.33.4 and simulator 1.43.4, `boto3` and
-  `botocore` 1.45.8, `hypothesis` 6.179.0, `markdown` 3.11.5, `python-discovery` 1.9.16, `rpds-py` 2026.12.2,
-  `sse-starlette` 4.0.2, `types-pyyaml` 6.0.12.20261223, `types-protobuf` 7.37.0.20261223, `scipy-stubs` 1.18.1.3,
-  `scipy-openblas32` 0.3.34.481.8, `binapy` 0.9.0, `juliacall` 0.9.38, `pyquil` 4.24.0 and `graphql-core` 3.2.14.
-- Changed: the Studio portal is built with `vite` 8.4.6, `@module-federation/vite` 1.26.2, `@vitejs/plugin-react`
-  6.4.0 and `@biomejs/biome` 2.6.12. The container images use maturin 1.17.1 and the newest `python:3.15-slim`, the
-  coverage upload `codecov-action` 7.2.0.
-- Fixed: a Studio workflow no longer reuses saved stages after the installed Rust engine changed. For an engine from a
-  wheel, the identity of the runtime held only the Python wrapper and not the native extension that computes. It now
-  holds every Python file and extension of the package. Journals of such an installation run their stages once more.
-- Security: seven advisories have a named exception until 7 January 2027. No release repairs `anyio` 4.16.0
-  (GHSA-g36m-r6gw-cj73) and `meteorjson` 3.13.0 (GHSA-qqhf-38q8-r27p, GHSA-qrww-563p-hxwh, GHSA-42ff-wvjr-wm4m).
-  `pydantic` 2.12.5 (GHSA-955g-x97g-8mcp, GHSA-gj4f-r7mf-jjxh, GHSA-3r8g-cqwr-jr29) stands only in the lock of the IQM
-  tests, because `iqm-client` refuses the repaired releases. This package does not use the affected functions.
-- Security: the lock of the Studio portal takes `undici` 7.30.5, `markdown-it` 14.4.0, `minimatch` 11.0.22 and
-  `@isaacs/nonrecursive-glob-match` 1.1.10. The advisories name, among others, a bypass of certificate validation
-  (GHSA-fgj4-8x8v-fqhm) and texts that take seconds to parse (GHSA-fr4w-pm8g-6jv6). All four are build and
-  documentation tools; the published portal does not contain them.
-- Security: the three base locks take `httpx2` and `httpcore2` 2.18.2. In 2.18.1 a server could exhaust the memory and
-  processor time of a client that streams its response (GHSA-h5wf-h55x-73m2, GHSA-wwwj-544w-g5v6). The two packages come
-  with `mcp` into the development environment; the installed package does not need them.
-- Fixed: `--check` of the chimera, DLA/topology, topology-kernel and quantum-reservoir evidence programs accepts files
-  that were built on another processor. Before, it compared bytes, and the last digits of the numbers depend on the
-  processor. Numbers now agree within `1e-10 + 1e-8 |reference|`, measured rounding errors stay below their bound, and
-  every text, count and decision is equal. The record must carry the digest of its own content, and its report the
-  numbers and digests of the record. The comparison is public as `scpn_quantum_control.evidence_comparison`.
-- Added: the hosted checks build the Enzyme plugin from its pinned source and differentiate real C kernels with it.
-  Before, the tests that need the plugin skipped there.
-- Fixed: the reservoir guide names the content digest of the committed evidence. Before, it named an earlier one.
-- Security: the local credential scan (`tools/check_secrets.py`) finds a vault credential however the vault writes it:
-  in backticks, quotes, brackets, bold, a table or as `name:value`. Before, it kept that punctuation in the search
-  term and missed the leaked value. It also reads its default vault below the home folder, files with non-ASCII names,
-  added lines that look like a diff header, and quoted passwords with a digit, and it ignores the user's diff settings.
-- Security: the same scan fails with status 2 when Git, a tracked file or the vault cannot be read. Before, it reported
-  success. A missing vault still skips the scan with a warning. Each match names its file and line.
-- Security: the push guard of the main-only branch policy works under pre-commit. pre-commit gives its hooks none of
-  the references Git is about to push, so every push passed. The guard now reads the branch pre-commit reports, and
-  `python tools/enforce_main_branch_policy.py install` adds a native push hook that also sees deletions and several
-  references in one push. Existing hooks are kept. The setup guide installs the commit-message and push hooks too.
-- Security: the internal to-do policy guard fails with status 2 when Git cannot say which files of a checkout are
-  tracked. Before, it reported that no internal file is tracked.
-- Fixed: the test-name audit, the public-artefact audit and the to-do policy guard read tracked files whose names are
-  not ASCII. Before, they compared the quoted form that Git prints.
-- Fixed: result records name a Git commit only when the checkout tracks this software. A copy installed inside another
-  repository, for example in its virtual environment, recorded the commit of that repository; it now records `unknown`.
-- Fixed: the provenance queries no longer lock the Git index. A query stopped at its time limit left `index.lock`
-  behind, and the next commit in that checkout failed.
-- Fixed: the tier benchmarks of `oscillatools` follow the same two rules: they name only the commit of the checkout that
-  tracks them, and the variables of a running Git hook do not redirect the query.
-- Fixed: the evidence products, the competitor adapters and the differentiable comparisons start Python children with
-  the interpreter of the running environment. Before, they followed its symbolic link to the base interpreter, whose
-  packages can differ or be absent.
-- Fixed: the Enzyme runner chooses the newest installed plugin by version number. Before, version 9 won over version 22.
-- Fixed: the documentation-debt baseline refuses a folder without the measured scopes and an interpreter without Ruff.
-  Before, both counted as zero findings.
-- Added: `HardwareRunner.retained_job_ids` lists the durable jobs whose results are not in the journal yet, also a job
-  whose handle could not be written there. `AsyncHardwareRunner.recover_job` now works with the local simulator;
-  before, it refused every local job with "hardware mode required".
-- Fixed: the local job service handles a stop signal from the moment it prints its address. Before, a signal sent right
-  after that line ended it without closing its journal. Ctrl+C now lets it finish the answer it is sending, as SIGTERM
-  did; before, it could cut the answer off and print a traceback.
-- Fixed: the local job service keeps working after its journal could not be written, for example while another process
-  held it. Before, its queue stopped until a client asked, and an attempt whose worker had just ended stayed `running`.
-- Fixed: the local job service ends an attempt as `failed`, with the system's reason, when its worker cannot be
-  started. Before, the same attempt was tried again without end and blocked the queue. It also stops a worker whose
-  start it cannot record; before, that worker ran on unseen.
-- Fixed: the local job service answers an event cursor or a body length that is no decimal number in the journal's range
-  with `invalid_request`. Before, `²` or a very long number gave `unexpected_error`, and an empty cursor replayed the
-  whole history.
-- Fixed: the Studio actions `analyse`, `benchmark`, `compile`, `differentiate`, `mitigate` and `simulate` refuse an
-  integer that does not fit into a double-precision number. Before, they ended with an unhandled `OverflowError`.
-- Fixed: the Studio action `differentiate` refuses a literal that is not finite when it plans, and accepts every
-  spelling of a number that Python reads, such as `1_0`. Before, the plan passed and the engine refused both.
-- Fixed: the probes of the error-mitigation and open-system products refuse expectation values, rates and times that are
-  not finite before they start a child process. Before, the child failed on them and the message held its whole
-  traceback.
-- Changed: a failed probe names its cause in one line, and a probe whose child leaves out a result names the missing
-  field and its type.
-- Added: `scripts/export_s3_hardware_dossiers.py` and the hardware result-pack evidence program take `--repo-root`, so
-  they can work on another checkout of the repository.
-- Fixed: `scpn-bench` says why Git could not compare the regenerated artefacts, and names changed files that are not
-  ASCII as they are written on disk.
-- Changed: `capture_provenance()["git"]["dirty"]` is `None` when the state of the checkout is unknown. Before, it was
-  `True`.
-- Fixed: benchmark records of an interactive session name `python` as their command. Before, the command was empty and
-  the validation of the timing rows refused it.
-- Changed: `dependency_versions` of the decisive-run harness accepts the distribution names to look up.
-- Fixed: the provenance of the tier benchmarks records the installed version of the Rust engine. Before, it said only
-  `installed`. A version that cannot be read is `unknown`, and a process without a free file handle still gets a record.
-- Added: `capture_provenance` of `oscillatools` takes the measured source file and the processor description to read.
-- Added: `run_enzyme_toolchain_execution_evidence` takes the C functions to differentiate (`EnzymeKernel`), and
+- `GradientVerificationCalls` in `scpn_quantum_control.phase.param_shift` holds the measured calls of a verification.
+- `assume_pure=True` lets native statevector Jacobians, JVPs, VJPs and vector Hessians share the shifted evaluations
+  of a deterministic objective without side effects. The default schedule is unchanged.
+- Results of local Phase QNode transforms hold versioned counts of base and shifted calls. A failed run attaches them
+  to its exception.
+- `index_stable_core_contracts` in `scpn_quantum_control.stable_core_product` keys contract rows by identifier and
+  refuses an empty catalogue, a blank identifier and a repeated one.
+- `scpn_quantum_control.evidence_comparison` compares two evidence records: numbers within `1e-10 + 1e-8 |reference|`,
+  measured rounding errors below their bound, and equal texts, counts and decisions.
+- `HardwareRunner.retained_job_ids` lists the durable jobs whose results are not in the journal yet, also a job whose
+  handle could not be written there.
+- `scripts/export_s3_hardware_dossiers.py`, `tools/audit_ci_workflow_modularity.py` and the hardware result-pack
+  evidence program take `--repo-root`.
+- `capture_provenance` of `oscillatools` takes the measured source file and the processor description to read.
+- `run_enzyme_toolchain_execution_evidence` takes the C functions to differentiate (`EnzymeKernel`), and
   `run_transform_algebra_audit` the adapter that maps the quantum gradient.
-- Added: public entries for steps that callers could not reach: `TransformAlgebraCase.from_comparison`,
-  `ProgramADReplayResult.from_engine_json` and `run_solver_process` for one external Kuramoto solver.
-- Fixed: the framework overlay installs the newest PyTorch release on which the dynamic compile audits were qualified.
-  Before, it took the newest release on the index, which the audits may refuse.
-- Added: the dynamic compile audits are qualified on PyTorch 2.16. `installed_torch_requirements` of the framework
-  overlay is public.
-- Changed: a `QFIResult` refuses the eigenvalues of a matrix that is no metric. Before, only `compute_qfi` did.
-- Fixed: the overlay manifest records the version of each framework from its own distribution. Before, a companion such
-  as `pennylane-lightning` or `jaxlib` could give its version instead, depending on the order of the folder.
-- Fixed: the dependency map accepts a recorded version only when its source gives it to the same package. Before, the
-  version of any other package in the file was enough. The manifest gate runs this check too and refuses a stale pin.
-- Security: the portal is built with Vite 8.4.3, and its tools use `ws` 8.23.1, `parse5` 8.1.1 and `minimatch` 11.0.13.
-  The earlier versions are affected by GHSA-p4f5-76q4-ffq7, GHSA-37g9-w4hg-h9qr, GHSA-wp8c-jm64-5g84,
-  GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4. TypeDoc 0.28.20 does not support `minimatch` 11 yet, so one call in it is
-  patched; the generated reference is the same.
-- Security: CI audits the committed web lock with `pnpm audit` and fails on any advisory. Before, no job did.
-- Dependencies: the other portal packages are at the newest compatible release that is at least seven days old. Six
-  version overrides are no longer needed and are gone. TypeScript stays at 6.0.3, the newest release TypeDoc supports.
-- Dependencies: CodeQL action 4.39.7, `upload-pages-artifact` 5.0.1, `create-issue-from-file` 6.1.0, `upload-artifact`
-  7.0.2 in every workflow, `rand` 0.10.5 in the native engine, and `pymdown-extensions` 14 allowed in `oscillatools`.
-- Dependencies: `actions/checkout` 7.0.1 in every workflow and `scorecard-action` 2.6.0, whose image can be pulled again.
-- CI: Dependabot proposes one change per directory at a time, and a test requires one pinned commit per action in all
+- `TransformAlgebraCase.from_comparison`, `ProgramADReplayResult.from_engine_json` and `run_solver_process` for one
+  external Kuramoto solver are public.
+- The dynamic compile audits are qualified on PyTorch 2.16. `installed_torch_requirements` of the framework overlay is
+  public.
+
+### Changed
+
+- Gradient verification raises `ValueError` when a finite-difference step leaves a trainable coordinate unchanged at
+  machine precision.
+- Local execution of Phase QNode transforms refuses `shift_terms` above one without an explicit rule before it calls
+  the objective.
+- Vector pullbacks check the cotangent before they evaluate shifted points. Only the check of its width can need one
+  base evaluation.
+- The circuit and transform inputs of the Phase QNode refuse booleans before the conversion to numbers. A scalar
+  objective returns a finite real scalar at every evaluation: booleans, numeric text and one-element vectors are
+  refused, zero-dimensional real arrays are accepted.
+- `scpn-studio-run` reads its parameter source and writes its script without assertions.
+- A failed probe names its cause in one line, and a probe whose child leaves out a result names the missing field and
+  its type.
+- `capture_provenance()["git"]["dirty"]` is `None` when the state of the checkout is unknown.
+- `dependency_versions` of the decisive-run harness accepts the distribution names to look up.
+- A `QFIResult` refuses the eigenvalues of a matrix that is no metric.
+- Every Python lock is resolved again, among others with Qiskit 2.6.3, Qiskit Aer 0.18.4, `qiskit-ibm-runtime` 0.50.1,
+  JAX 0.12.2, PyTorch 2.16.0, TensorFlow 2.22.1, `amazon-braket-sdk` 1.129.0, `boto3` 1.45.8, `pyquil` 4.24.0,
+  `samplomatic` 0.22, `dwave-cloud-client` 0.14.11 and `hypothesis` 6.179.0. `iqm-client` stays at 35.0.3.
+- The `docs` extra and `oscillatools` admit `pymdown-extensions` up to 14, and the `jax` extra `flatbuffers` 26. The
+  hardware guide names the open advisories of the D-Wave and IBM dependencies.
+- All five Rust locks are resolved again, with `ndarray` 0.17, `criterion` 0.8, `rayon` 1.12 and `rand` 0.10.5. The
+  extension module builds without the crates of the optional latency runner. The pinned Rust toolchain is 1.100.1.
+- The container images are built on maturin 1.17.1, Rust 1.100.1 and the newest `python:3.15-slim`.
+- The Studio portal is built with `vite` 8.4.6, `@module-federation/vite` 1.26.2, `@vitejs/plugin-react` 6.4.0 and
+  `@biomejs/biome` 2.6.12; the other packages are renewed, six version overrides are gone and TypeScript stays at
+  6.0.3. The compiler trace examples name Qiskit 2.6.3.
+- The workflows use `actions/checkout` 7.0.1, the CodeQL action 4.39.7, `upload-artifact` 7.0.2,
+  `upload-pages-artifact` 5.0.1, `create-issue-from-file` 6.1.0, `scorecard-action` 2.6.0 and `codecov-action` 7.2.0.
+  `scripts/provision_isolated_benchmark_runner.sh` installs GitHub Actions runner 2.339.1.
+
+### Fixed
+
+- The differentiate action refuses a coordinate whose finite-difference step gives the same number.
+- The gradient debugger of the Studio refuses a unit whose finite differences are not verified, do not fit its
+  parameters, use another step or tolerance, or state another largest error than their values give.
+- The verification scripts that the Studio exports compare explicitly and end with an error also under `python -O`.
+- Local Phase QNode derivatives copy the ordered parameter metadata before the first call. They refuse duplicate
+  names, malformed entries, unordered containers and mismatched widths. Hessians cover the full input space.
+- Gradient verification probes only trainable parameters, reports a request without one as unverified and states the
+  measured calls beside the nominal budget.
+- The semantic readers refuse a record in which a boolean, an integer and a float were exchanged. The keys of a
+  companion mapping are strings at every depth.
+- The Studio checks the charge of every reservation when it opens a workflow checkpoint. Only a blocked stage is free
+  of charge.
+- `scpn_quantum_control.diff_contract_audit` can be imported before `scpn_quantum_control.diff`. The five audit names
+  of `scpn_quantum_control.diff` are loaded at their first use.
+- The Studio refuses a method comparison whose costs or permissions contradict its budgets. The report shown before
+  stays.
+- The identity of the installed Rust engine in a Studio workflow holds every Python file and extension of the package.
+  Saved stages of another engine are not reused, and existing journals of an engine from a wheel run their stages once
+  more.
+- `--check` of the chimera, DLA/topology, topology-kernel and quantum-reservoir evidence programs accepts files that
+  were built on another processor. The record carries the digest of its own content, and its report the numbers and
+  digests of the record.
+- The reservoir guide names the content digest of the committed evidence.
+- The test-name audit, the public-artefact audit, the to-do policy guard and `scpn-bench` read tracked files whose
+  names are not ASCII. `scpn-bench` says why Git could not compare the regenerated artefacts.
+- Result records and the tier benchmarks of `oscillatools` name a Git commit only when the checkout tracks this
+  software, and `unknown` otherwise. The variables of a running Git hook do not redirect the query.
+- The provenance queries leave the Git index unlocked.
+- The evidence products, the competitor adapters and the differentiable comparisons start Python children with the
+  interpreter of the running environment.
+- The Enzyme runner chooses the newest installed plugin by version number.
+- The documentation-debt baseline refuses a folder without the measured scopes and an interpreter without Ruff.
+- `AsyncHardwareRunner.recover_job` works with the local simulator.
+- The local job service handles a stop signal from the moment it prints its address, and finishes the answer it is
+  sending after Ctrl+C.
+- The local job service goes on after its journal could not be written.
+- The local job service ends an attempt as `failed`, with the reason of the system, when its worker cannot be started,
+  and stops a worker whose start it cannot record.
+- The local job service answers an event cursor or a body length that is no decimal number in the range of the journal
+  with `invalid_request`.
+- The Studio actions `analyse`, `benchmark`, `compile`, `differentiate`, `mitigate` and `simulate` refuse an integer
+  that does not fit into a double-precision number.
+- The Studio action `differentiate` refuses a literal that is not finite when it plans, and accepts every spelling of
+  a number that Python reads, such as `1_0`.
+- The probes of the error-mitigation and open-system products refuse expectation values, rates and times that are not
+  finite before they start a child process.
+- Benchmark records of an interactive session name `python` as their command.
+- The provenance of the tier benchmarks records the installed version of the Rust engine, or `unknown`. A process
+  without a free file handle gets a record.
+- The framework overlay installs the newest PyTorch release on which the dynamic compile audits are qualified, and its
+  manifest records the version of each framework from its own distribution.
+- The dependency map accepts a recorded version only when its source gives it to the same package. The manifest gate
+  runs this check and refuses a stale pin.
+- The `ibm` and `providers` extras admit `qiskit-ibm-runtime` below 0.51, and the `quera` extra NumPy below 2.5. The
+  base locks stay inside the range that `scpn-studio-platform` declares for `cryptography`.
+- A denial in the operator dossier withdraws an earlier approval at the click. It is also possible for a source that
+  policy refuses or that has expired.
+- The licence check accepts a header whose two copyright lines end with the same year from 2026 to the current one in
+  UTC.
+- Generated documents carry the year of their last change. A generator keeps the year of an unchanged document and
+  writes the current year in UTC into a changed one; `SOURCE_DATE_EPOCH` replaces the clock.
+
+### Repository hygiene
+
+- The hosted checks build the Enzyme plugin from its pinned source and differentiate real C kernels with it.
+- `tools/audit_derived_records.py` compares the committed records with a fresh build and fails when a generator is not
+  checked at all. The preflight checks the documented module counts too.
+- The preflight runs gates of mypy or Ruff with the same options as one process over all their files.
+- The local resource-budget and whole-program-frontend lanes combine the coverage database they wrote. The focused
+  lanes record child processes through `tools/child_process.coveragerc`.
+- Dependabot proposes one change per directory at a time, and a test requires one pinned commit per action in all
   workflows, with its release named beside it.
-- Tests: 54 test files run repository scripts and modules in processes of their own instead of executing them inside
-  the test process, 38 of them with a replaced `sys.argv`. CONTRIBUTING asks for real inputs in place of stand-ins.
-- Tests: more test files start real programs in place of a replaced `subprocess.run`, `shutil.which` or `sys.argv`: the
-  Enzyme toolchain, Git, Ruff, mypy, Cargo, bubblewrap and the competitor packages. A test that needs a tool the machine
-  does not have is skipped and names that tool.
-- Tests: the replay artefact is checked against the compiled engine, in an environment without it and with a damaged
+- Tests run repository scripts, modules and external programs in processes of their own, and reach the code through
+  its public entries. A test that needs a tool the machine does not have is skipped and names that tool.
+- The replay artefact is checked against the compiled engine, in an environment without it and with a damaged
   installation of it. The container memory check runs in a real limited control group.
-- Tests: fifteen test files reach the code through its public entries instead of private helpers, among them the bench
-  command, the tier benchmarks, the Enzyme evidence, the transform-algebra audit and the job service.
-- Coverage: the focused lanes that start such processes record them through `tools/child_process.coveragerc`. Their
-  thresholds stay at exactly 100 % of statements and branches.
-- Preflight: the local resource-budget and whole-program-frontend lanes combine the coverage database they wrote.
-  Before, the combine step looked in the shared temporary folder and stopped with "No data to combine".
-- Preflight: gates that run mypy or Ruff with the same options run as one process over all their files, which turns the
-  459 static gates into 51 runs. Every file is still checked with exactly the options of its gate.
-- Preflight and CI: `tools/audit_derived_records.py` compares 30 committed records with a fresh build, among them the
-  Atlas snapshot, the evidence lineage and the capability manifest, and fails when a generator is not checked at all.
-  The preflight checks the documented module counts too. Before, only the hosted test run noticed a stale record.
-- Tools: `tools/audit_ci_workflow_modularity.py` takes `--repo-root`, so it can check another checkout of the repository.
-- Fixed: the Atlas snapshot, the evidence lineage and the documented module count agree with the sources again.
-- Tests: the provenance tests use an installation without the optional packages and a process that may not read the
-  host name, in place of replaced functions. The container without Git history no longer fails two checkout tests.
-- Security: the dependency audits of the CI lock and of the D-Wave and IBM provider cohorts no longer need their earlier
-  exceptions. The locks no longer contain `orjson` and `diskcache`: `samplomatic` 0.22 and `dwave-cloud-client` 0.14.11
-  replaced them with maintained forks. The hardware guide names the advisories that remain open in one of these forks.
-- Changed: every Python lock is resolved again to the newest compatible releases, among them Qiskit 2.6.3, Qiskit Aer
-  0.18.4, `qiskit-ibm-runtime` 0.50.1, JAX 0.12.2, PyTorch 2.16.0 and TensorFlow 2.22.1. The `docs` extra admits
-  `pymdown-extensions` 12 to 14, and the `jax` extra `flatbuffers` 26. A requirement of another package holds back
-  `cryptography`, `h5py`, `graphql-core` and some indirect dependencies. `iqm-client` stays at 35.0.3: release 36
-  removed the run request that job submission, job recovery and the offline compiler of this package use.
-  The compiler trace examples of the Studio name Qiskit 2.6.3 and were written again by the code that produces them;
-  the recorded passes are unchanged.
-- Fixed: the `ibm` and `providers` extras admit `qiskit-ibm-runtime` below 0.51. From 0.52 on, `SamplerV2` prepares
-  its jobs on the client and no longer stores the submitted circuits in the form that job recovery compares.
-- Fixed: the `quera` extra admits NumPy below 2.5. `bloqade-analog` 0.16 declares no upper limit, but it cannot be
-  imported with NumPy 2.5.
-- Fixed: the base locks stay inside the range that `scpn-studio-platform` declares for `cryptography`. The jobs install
-  that package without its dependencies, so a lock outside the range would have passed unseen; a test now compares them.
-- Changed: all five Rust locks are resolved again, with `ndarray` 0.17, `criterion` 0.8 and `rayon` 1.12. The extension
-  module no longer builds the crates that only the optional latency runner uses.
-- Changed: the pinned Rust toolchain is 1.100.1, and the container images are built on maturin 1.17.0, Rust 1.100.1 and
-  the current Python 3.15 image.
-- Security: `tools/check_secrets.py --range` reads the message and the added lines of every commit in a range, and the
-  hook does so when pre-commit runs for a range. Before, it read only staged changes and passed without checking there.
-- Security: the dependency audit reads every committed Python lock. Before, it read one of 24 beside those of the
-  provider SDKs. The CPU build of PyTorch and wheels named by their address are looked up as well. The audits keep
-  their cache in a folder of the job, because the new `platformdirs` refuses one that other users may write to.
-- Security: the dependency audits accept CVE-2026-137940 of Pillow 13.0.0 until 7 January 2027, because no release fixes
-  it. It affects `ImageMath`, which neither this package nor Matplotlib uses. All exceptions are now in one list,
-  `tools/audit_exceptions.py`. Each holds for one release of one package, and after its last day the audit fails.
-- Tests: seven test files stopped a child process or a workflow run after 15 to 60 seconds, which a busy computer needs
-  for the imports alone. They now wait up to 300 seconds, like the other tests that start a process.
-- Fixed: a denial in the operator dossier withdraws an earlier approval at the click. Before, the approval could still be
-  exported while the denial was recorded, and the denial was lost without a message when the source expired meanwhile.
-  A denial is also possible for a source that policy refuses or that has expired, as in the Python interface.
-- Fixed: the licence check accepts a header whose two copyright lines end with the same year from 2026 to the current
-  one in UTC. Before, it accepted 2026 only and would have refused every file written in 2027.
-- Fixed: generated documents carry the year of their last change. A generator keeps the year of an unchanged document
-  and writes the current year in UTC into a changed one; `SOURCE_DATE_EPOCH` replaces the clock. Before, every
-  generator wrote 2026.
+- Tests that start a process wait up to 300 seconds for it.
+- Seven test files of the Phase QNode inputs, counts and coordinates are part of the strictly typed tests.
 
 ## [1.4.1] - 2026-12-13
 
