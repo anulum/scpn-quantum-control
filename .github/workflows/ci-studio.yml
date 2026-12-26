@@ -384,7 +384,7 @@ jobs:
           node-version: "26"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
         with:
-          version: 12.17.0
+          version: 12.31.0
           run_install: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with: {python-version: "3.15"}

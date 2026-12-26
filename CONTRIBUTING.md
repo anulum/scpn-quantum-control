@@ -100,7 +100,7 @@ maturin build --release --features extension-module --out dist \
 python -m pip install --force-reinstall --no-deps dist/scpn_quantum_engine-*.whl
 
 # the pnpm the Studio jobs pin, project-scoped rather than global
-corepack prepare pnpm@12.17.0
+corepack prepare pnpm@12.31.0
 
 # the Julia tier, in its own environment as CI keeps it
 python3.15 -m venv .venv-julia

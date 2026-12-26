@@ -60,7 +60,7 @@ jobs:
           node-version: "26"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
         with:
-          version: 12.17.0
+          version: 12.31.0
           run_install: false
       # Reads package.json and the lock only, build and test tools included.
       - name: Audit the committed web lock
@@ -91,10 +91,10 @@ jobs:
           CARGO_HTTP_MULTIPLEXING: "false"
         run: |
           for attempt in 1 2 3; do
-            cargo install cargo-audit --locked --version 0.22.1 && exit 0
+            cargo install cargo-audit --locked --version 0.23.0 && exit 0
             sleep $((attempt * 10))
           done
-          cargo install cargo-audit --locked --version 0.22.1
+          cargo install cargo-audit --locked --version 0.23.0
       - name: Audit every tracked Rust dependency lock
         run: |
           set -euo pipefail

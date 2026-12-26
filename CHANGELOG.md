@@ -88,7 +88,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   `@biomejs/biome` 2.6.12; the other packages are renewed, six version overrides are gone and TypeScript stays at
   6.0.3. The compiler trace examples name Qiskit 2.6.3.
 - The workflows use `actions/checkout` 7.0.1, the CodeQL action 4.39.7, `upload-artifact` 7.0.2,
-  `upload-pages-artifact` 5.0.1, `create-issue-from-file` 6.1.0, `scorecard-action` 2.6.0 and `codecov-action` 7.2.0.
+  `upload-pages-artifact` 5.0.1, `create-issue-from-file` 6.1.0, `scorecard-action` 2.6.0 and `codecov-action` 7.2.0,
+  and the tools pnpm 12.31.0, `cargo-audit` 0.23.0 and `cargo-cyclonedx` 0.5.10.
   `scripts/provision_isolated_benchmark_runner.sh` installs GitHub Actions runner 2.339.1.
 
 ### Fixed

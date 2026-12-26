@@ -98,7 +98,7 @@ jobs:
           # One pnpm across the repository: ci-studio.yml and
           # studio-remote-release.yml already install and build this lockfile
           # with 11.9.0, so a second pin here only made the two disagree.
-          version: 12.17.0
+          version: 12.31.0
           run_install: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:

@@ -94,11 +94,11 @@ jobs:
       # Ubuntu runners come with a recent stable rustc + cargo in
       # PATH (`rustup show` resolves to 1.80+). No separate toolchain
       # install needed for the SBOM step.
-      - run: cargo install cargo-cyclonedx --locked --version 0.5.7
+      - run: cargo install cargo-cyclonedx --locked --version 0.5.10
       - name: Generate Rust CycloneDX SBOM
         run: cargo cyclonedx --format json --spec-version 1.5
       - name: Normalise filename
-        # cargo-cyclonedx 0.5.7 writes `<crate-name>.cdx.json` (dashed)
+        # cargo-cyclonedx writes `<crate-name>.cdx.json` (dashed)
         # next to the manifest — rename so the artifact upload step
         # has a predictable path.
         run: |
