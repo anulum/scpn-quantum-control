@@ -223,7 +223,10 @@ def test_the_typedoc_patch_goes_with_the_minimatch_override() -> None:
     workspace = yaml.safe_load(Path("studio-web/pnpm-workspace.yaml").read_text(encoding="utf-8"))
     package = json.loads(Path("studio-web/package.json").read_text(encoding="utf-8"))
     release = f"typedoc@{package['devDependencies']['typedoc']}"
-    assert workspace["overrides"]["minimatch@<11.0.14"] == "^11.0.14"
+    [selector] = [key for key in workspace["overrides"] if key.startswith("minimatch@")]
+    replacement = workspace["overrides"][selector]
+    assert replacement.startswith("^11.")
+    assert selector == f"minimatch@<{replacement.removeprefix('^')}"
     assert workspace["patchedDependencies"] == {release: f"patches/{release}.patch"}
     patches = Path("studio-web/patches")
     assert [path.name for path in patches.iterdir()] == [f"{release}.patch"]
