@@ -106,8 +106,8 @@ FORBIDDEN_SEAT_IDS = frozenset(
 )
 
 # A commit message is a public surface, so no trailer may attribute the work to
-# a vendor or model identity (BROADCAST_2026-04-17 agent-name hygiene, and the
-# single-authorship-line rule). Agent harnesses append these automatically —
+# a vendor or model identity: one line names the author. Agent harnesses append these
+# automatically —
 # `Co-Authored-By: <model> <noreply@vendor>` and `<Vendor>-Session: <url>` are
 # the two shapes seen in practice — so the check is on the trailer shape rather
 # than on one vendor's wording. The project's legacy trailer is not vendor

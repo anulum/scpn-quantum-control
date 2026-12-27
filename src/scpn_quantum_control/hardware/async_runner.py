@@ -9,7 +9,7 @@
 # asyncio-based hardware-bridge / I/O adapter over the IBM Python
 # client. The compute happens inside Qiskit and IBM's cloud; the role
 # here is orchestration. See docs/language_policy.md §"Current-state
-# audit" and feedback_rustify_all.md (memory) carve-out.
+# audit".
 """Original asynchronous sampling with optional durable request custody.
 
 The legacy ansatz wrapper shares one in-flight submission and retains original

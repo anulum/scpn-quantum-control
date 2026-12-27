@@ -167,7 +167,7 @@ def main() -> int:
     rows = benchmark_knm() + benchmark_dense_hamiltonian()
     summary = {
         "date": DATE,
-        "command": "PYTHONDONTWRITEBYTECODE=1 /home/anulum/.local/bin/python scripts/benchmark_rust_core_methods.py",
+        "command": "PYTHONDONTWRITEBYTECODE=1 python scripts/benchmark_rust_core_methods.py",
         "environment": {
             "python": platform.python_version(),
             "platform": platform.platform(),

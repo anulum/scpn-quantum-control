@@ -23,7 +23,7 @@ before submission and the count-to-statistic reproduction path is committed.
 Command:
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 /home/anulum/.local/bin/python scripts/run_dla_parity_suite.py --verify-integrity
+PYTHONDONTWRITEBYTECODE=1 python scripts/run_dla_parity_suite.py --verify-integrity
 ```
 
 Result:
@@ -49,7 +49,7 @@ counts and remains the promoted raw-count hardware dataset.
 Command:
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 /home/anulum/.local/bin/python scripts/bench_quantum_advantage_classical_matrix.py --sizes 4,6 --output /tmp/scpn_quantum_advantage_guardrail_smoke.json
+PYTHONDONTWRITEBYTECODE=1 python scripts/bench_quantum_advantage_classical_matrix.py --sizes 4,6 --output /tmp/scpn_quantum_advantage_guardrail_smoke.json
 ```
 
 Result:

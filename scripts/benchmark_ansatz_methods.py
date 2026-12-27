@@ -94,7 +94,7 @@ def main() -> int:
                 )
     summary = {
         "date": DATE,
-        "command": "PYTHONDONTWRITEBYTECODE=1 /home/anulum/.local/bin/python scripts/benchmark_ansatz_methods.py",
+        "command": "PYTHONDONTWRITEBYTECODE=1 python scripts/benchmark_ansatz_methods.py",
         "environment": {"python": platform.python_version(), "platform": platform.platform()},
         "timing_caveat": (
             "Opportunistic local timing on a shared workstation. CPU load from other "

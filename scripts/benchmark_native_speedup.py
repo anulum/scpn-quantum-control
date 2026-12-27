@@ -8,11 +8,9 @@
 # SCPN Quantum Control — Native dense-Hamiltonian speedup benchmark
 """Reproducible Rust-vs-Qiskit benchmark for dense XY-Hamiltonian construction.
 
-This harness follows the unified GOTM benchmark standard
-(`agentic-shared/BENCHMARK_STANDARD.md`) and mirrors the SCPN-CONTROL regression
-apparatus: warm-up then repeats, P50/P95/P99 percentiles, one row per
-(operation, backend), explicit unavailable backends, full provenance, and a
-tamper-detection payload digest. It re-measures the dense XY-Hamiltonian build
+This harness mirrors the SCPN-CONTROL regression apparatus: warm-up then
+repeats, P50/P95/P99 percentiles, one row per (operation, backend), explicit
+unavailable backends, full provenance, and a tamper-detection payload digest. It re-measures the dense XY-Hamiltonian build
 that the obsolete "5401x faster than Qiskit" headline referred to; the backends
 are the Rust PyO3 kernel and the Qiskit ``SparsePauliOp`` dense path, fed
 identical ``K``/``omega`` so the ratio is apples-to-apples and parity-checked.

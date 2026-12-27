@@ -211,7 +211,7 @@ def render(ci: dict[str, Any] | None, local: dict[str, Any] | None) -> str:
         "Per-call **P50** latency (microseconds) of every registered Kuramoto compute",
         "primitive across the Rust, Julia, and Python tiers. The canonical column is",
         "the fixed CI runner (Rust engine built from source); the local column is the",
-        "GOTM workstation. Both are reproducible evidence, not published latency claims",
+        "development workstation. Both are reproducible evidence, not published latency claims",
         "— hosted-runner CPU differs from the workstation. A `—` marks a tier not",
         "measured in that run (excluded subset or unavailable binding); see the",
         "per-environment artefacts under `docs/benchmarks/tiers/` for the full",

@@ -1,6 +1,6 @@
 # Adopters and Case Studies
 
-## Self-adoption (GOTM ecosystem)
+## Self-adoption (projects of the same author)
 
 `scpn-quantum-control` is consumed inside the same ecosystem that
 builds it. These repos depend on its public API and ship changes
@@ -12,7 +12,7 @@ alongside it.
 | [scpn-phase-orchestrator](https://github.com/anulum/scpn-phase-orchestrator) | SCPN phase-dynamics orchestrator. Invokes `scpn_quantum_control.bridge.ssgf_adapter.SSGFQuantumLoop` for the quantum-in-the-loop phase-update step. | `src/scpn_quantum_control/bridge/ssgf_adapter.py`. |
 | `scpn-control` | Plasma / disruption control. Uses `scpn_quantum_control.control.q_disruption_iter` as the ITER 11-feature quantum backend behind a fail-closed CONTROL facade. The backend advertises the bridge dependency contract, classifier API, Qiskit core dependencies, optional provider families, report schemas, feature ordering, and non-admission policy via `scpn_control_bridge_dependency_contract()`. | `src/scpn_quantum_control/control/q_disruption_iter.py` + `scpn_control_bridge_dependency_contract()`. |
 | `scpn-fusion-core` | Tokamak digital twin. Cross-references the DLA parity asymmetry result (Phase 1 campaign on `ibm_kingston`) for quantum-informed stability analysis. | `docs/results.md` §Phase 1; `data/phase1_dla_parity/`. |
-| remanentia | Persistent-memory MCP. Indexes `docs/`, `paper/`, and `CHANGELOG.md` for cross-repo recall via `remanentia_recall`. | `.mcp.json` at the GOTM root. |
+| remanentia | Persistent-memory MCP. Indexes `docs/`, `paper/`, and `CHANGELOG.md` for cross-repo recall via `remanentia_recall`. | `.mcp.json` of the author's workspace. |
 
 ## External adopters
 

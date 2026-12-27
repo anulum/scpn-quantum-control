@@ -32,7 +32,7 @@ Lambda trends:
 Reproduction command:
 
 ```bash
-env PYTHONPATH=src /home/anulum/.local/bin/python scripts/analyse_fim_ibm_pilot.py --verify-integrity
+env PYTHONPATH=src python scripts/analyse_fim_ibm_pilot.py --verify-integrity
 ```
 
 ## Run size

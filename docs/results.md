@@ -249,7 +249,7 @@ depth/sector at 4096 shots, plus a same-run readout baseline. Blocks B-F
   retention from 95.0% to 99.2%.
 
 Reproduce from raw counts via
-`PYTHONDONTWRITEBYTECODE=1 /home/anulum/.local/bin/python scripts/analyse_phase2_dla_parity.py --verify-integrity`.
+`PYTHONDONTWRITEBYTECODE=1 python scripts/analyse_phase2_dla_parity.py --verify-integrity`.
 
 ### Phase 2 — B-C Scaling Continuation (May 2026, ibm_kingston)
 
@@ -278,7 +278,7 @@ positive, but `n=6` has negative significant depths. It falsifies a simple
 monotone scaling story and must not be cited as broad scaling validation.
 
 Reproduce from raw counts via
-`PYTHONDONTWRITEBYTECODE=1 /home/anulum/.local/bin/python scripts/analyse_phase2_scaling_bc.py data/phase2_scaling_bc/phase2_scaling_bc_2026-05-05T124722Z.json --sha256 f9718c3789329dbaa96a1667f8a581e3d1774632b961a1760c044138ccab6550`.
+`PYTHONDONTWRITEBYTECODE=1 python scripts/analyse_phase2_scaling_bc.py data/phase2_scaling_bc/phase2_scaling_bc_2026-05-05T124722Z.json --sha256 f9718c3789329dbaa96a1667f8a581e3d1774632b961a1760c044138ccab6550`.
 
 ### Phase 2 Publication Package
 
@@ -319,7 +319,7 @@ Raw JSON SHA256:
 
 Reproduce:
 
-`PYTHONDONTWRITEBYTECODE=1 /home/anulum/.local/bin/python scripts/analyse_phase2_popcount_control.py --verify-integrity`
+`PYTHONDONTWRITEBYTECODE=1 python scripts/analyse_phase2_popcount_control.py --verify-integrity`
 
 ### Legacy ibm_fez Results (March 2026)
 

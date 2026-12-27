@@ -1313,7 +1313,7 @@ explicit QPU-time estimate before submission.
 - [x] **Metriq local readiness smoke.** Completed 2026-05-06:
   `docs/publication/metriq_local_smoke_2026-05-06.md` records a no-QPU
   `metriq-gym` Bernstein--Vazirani local simulator dispatch and poll
-  using the isolated `/home/anulum/.venvs/scpn-metriq` environment.
+  using the isolated `~/.venvs/scpn-metriq` environment.
   This proves the Metriq CLI path is executable without treating SCPN
   paper benchmark tables as Metriq-native results.
 - [x] **Metriq submission decision.** Completed 2026-05-07:
@@ -1646,7 +1646,7 @@ be executed until individually activated.
   quantum-advantage claim.
 - [x] **S2 ML350 `n=14` full no-QPU slice.** Implemented 2026-05-07:
   the resource-gated `n=14` slice was executed on ML350 in the non-SAS
-  workspace `/home/anulum/scpn_quantum_control_ntfs_worktree` from NTFS
+  workspace `~/scpn_quantum_control_ntfs_worktree` from NTFS
   source commit `842c529da89f88b68a75582fba7a0076a1a34c1f`. The generated
   artefacts are
   `data/s2_advantage_scaling/s2_full_campaign_slice_n14_2026-05-07.json`,

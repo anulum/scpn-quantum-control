@@ -9,8 +9,7 @@
 
 This module is the deterministic core shared by the consolidated tier-benchmark
 runner (``scripts/bench_kuramoto_tiers.py``) and the side-by-side documentation
-renderer (``tools/render_tier_benchmarks.py``). It follows the unified GOTM
-benchmark standard (``agentic-shared/BENCHMARK_STANDARD.md``) and the dispatcher
+renderer (``tools/render_tier_benchmarks.py``). It follows the dispatcher
 contract in ``docs/language_policy.md``:
 
 * **Reproducible measurement, never a single run.** :func:`measure` warms up

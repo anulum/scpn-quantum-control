@@ -73,6 +73,9 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Changed
 
+- The commands in the texts and in the summaries that the benchmark scripts write no longer carry the paths of one
+  computer. `scripts/wsl_bootstrap.sh` finds the checkout by its own place.
+- The texts name no internal document that a reader cannot open.
 - The locks of the CI images and of the IQM kit take `coverage` 7.18.1, `sse-starlette` 4.0.4, `types-protobuf`
   7.37.0.20261227 and `types-tqdm` 4.70.0.20261227.
 - The guides of the layout methods and of the XY compiler, the preregistration of the layout relaxation and the roadmap

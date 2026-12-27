@@ -21,8 +21,7 @@ anti-pattern. This policy document is the explicit carve-out that rule
 
 ## Multi-language acceleration chain (CRITICAL)
 
-Per the ecosystem-wide rule codified in
-`feedback_multi_language_accel.md` (2026-04-17), every compute function
+By the rule of 17 April 2026 every compute function
 in every ANULUM project may have **one or more** acceleration backends
 drawn from this palette:
 
@@ -194,7 +193,7 @@ Is the module performing numerical compute or structured parsing?
 | `kuramoto_trajectory` | Euler-step loop, ~10 k steps × N oscillators | Rust | same — PyO3 beats numpy for N ≤ 32 |
 | `order_parameter` | sum of cis(θ_k) over N values | Rust (measured), Julia provisional | see §"Multi-language accel chain" in `docs/pipeline_performance.md` |
 | `_xy_hamiltonian_pl` (PennyLane) | Pauli string assembly + coefficient lookup | Python only | Pennylane's own kernel is already compiled; re-wrapping is pure overhead |
-| DLA commutator closure | dense matrix product over 2^(2N-1) basis | Rust today; Julia + GPU candidates for large N | `feedback_rust_everything.md` covers exactly this |
+| DLA commutator closure | dense matrix product over 2^(2N-1) basis | Rust today; Julia + GPU candidates for large N | — |
 | `capture_provenance` | dict assembly + admitted absolute-path git subprocess | Python only | I/O adapter; no compute |
 
 ## Tier-specific guidance
@@ -251,7 +250,7 @@ Is the module performing numerical compute or structured parsing?
 * A Go tier implicitly adds a second deployment surface (the
   binary). Every Go module MUST ship with a Dockerfile and a
   `docker-compose` entry for reproducibility.
-* Per `feedback_multi_language_accel.md` §"Fallback chain ordering",
+* The measured fastest tier comes first, so
   a Go tier is only at the top of the chain for a workload class it
   actually wins; for in-process compute, Rust always wins, so Go
   lives in a different pool (distinct from the `order_parameter`

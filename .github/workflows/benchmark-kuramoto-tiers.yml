@@ -7,7 +7,7 @@
 # SCPN Quantum Control — Multi-tier Kuramoto benchmark on the fixed CI runner.
 #
 # Regenerates the canonical multi-language tier benchmark for every registered
-# Kuramoto compute primitive per agentic-shared/BENCHMARK_STANDARD.md. The Rust
+# Kuramoto compute primitive per docs/pipeline_performance.md. The Rust
 # engine is built fresh from source so every Rust tier is present (a stale
 # locally-installed wheel would mark most Rust tiers unavailable). Julia is
 # measured on schedule / manual dispatch — it pays a one-off JIT boot, so the

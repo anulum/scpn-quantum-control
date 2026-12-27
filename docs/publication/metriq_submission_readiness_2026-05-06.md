@@ -48,20 +48,20 @@ Reason:
 `metriq-gym` was installed into an isolated user-level virtual environment:
 
 ```text
-/home/anulum/.venvs/scpn-metriq
+~/.venvs/scpn-metriq
 ```
 
 The command-line entry point is:
 
 ```text
-/home/anulum/.venvs/scpn-metriq/bin/mgym
+~/.venvs/scpn-metriq/bin/mgym
 ```
 
 Validation:
 
 ```bash
-/home/anulum/.venvs/scpn-metriq/bin/python -m pip check
-/home/anulum/.venvs/scpn-metriq/bin/mgym --help
+~/.venvs/scpn-metriq/bin/python -m pip check
+~/.venvs/scpn-metriq/bin/mgym --help
 ./.venv-linux/bin/python -m pip check
 ```
 

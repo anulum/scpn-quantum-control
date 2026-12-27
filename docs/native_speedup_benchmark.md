@@ -2,9 +2,8 @@
 
 This page documents the reproducible Rust-vs-Qiskit benchmark for dense
 XY-Hamiltonian construction — the operation the retired "5401× faster than
-Qiskit" headline referred to. It follows the unified GOTM benchmark standard
-(`agentic-shared/BENCHMARK_STANDARD.md`) and mirrors the SCPN-CONTROL regression
-apparatus.
+Qiskit" headline referred to. It warms up, repeats, reports percentiles and
+provenance, and mirrors the SCPN-CONTROL regression apparatus.
 
 ## What is measured, and what is claimed
 
@@ -31,8 +30,8 @@ is a downstream cost, excluded from this construction-kernel comparison.
 
 ## Declared-hardware baseline (committed)
 
-Committed at `benchmarks/baselines/native_speedup.json`, measured on the GOTM
-workstation (i5-11600K @ 3.90 GHz), pinned to one core for tight samples:
+Committed at `benchmarks/baselines/native_speedup.json`, measured on the
+development workstation (i5-11600K @ 3.90 GHz), pinned to one core for tight samples:
 
 | System | Rust kernel p50 | Qiskit p50 | Speedup (p50) | Parity |
 |--------|-----------------|------------|---------------|--------|

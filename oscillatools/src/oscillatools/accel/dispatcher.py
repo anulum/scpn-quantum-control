@@ -7,7 +7,7 @@
 # SCPN Quantum Control — Multi-language dispatch mechanism
 """Fallback-chain dispatcher mechanism for multi-language compute functions.
 
-Per the multi-language acceleration rule (``feedback_multi_language_accel.md``):
+Per the multi-language acceleration rule (``docs/language_policy.md``):
 the *measured fastest* tier runs first; if unavailable, fall through to the
 next-fastest; Python is always the final floor.
 

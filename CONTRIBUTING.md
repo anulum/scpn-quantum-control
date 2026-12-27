@@ -23,7 +23,7 @@ against an operator directly editing Git's own files.
 The project hook installer never replaces an existing hook or symlink.
 Reinstalling its identical executable is a no-op; an older, modified or
 nonexecutable hook requires explicit review of the existing chain. This also
-protects shared GOTM wrappers: do not remove them to make installation pass.
+protects wrappers that several repositories share: do not remove them to make installation pass.
 New hooks are published as complete executables through an atomic, exclusive
 hard link; unsupported storage or competing installation fails without an
 overwrite fallback. Git's configured hook directory is respected.

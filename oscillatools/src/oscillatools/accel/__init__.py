@@ -7,7 +7,7 @@
 # SCPN Quantum Control — Multi-language acceleration package
 """Multi-language acceleration chain.
 
-Implements the rule codified in ``feedback_multi_language_accel.md``:
+Implements the acceleration rule of ``docs/language_policy.md``:
 every compute function may have one or more acceleration backends
 (Rust, Julia, Go, Mojo) with the *measured fastest* at the top of the
 fallback chain. Python is always the final fallback.

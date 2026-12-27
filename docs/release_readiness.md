@@ -464,7 +464,7 @@ The release scope is:
   the no-credential v0.10 quickstarts;
 - a release-readiness gate that reflects the current repository ownership:
   Paper 0 artefacts are no longer package release blockers because the Paper 0
-  register was intentionally extracted to the GOTM root;
+  register was intentionally extracted into a register of its own;
 - local documentation, version, behaviour-quality, release-readiness, build, and
   package checks before push, followed by green GitHub Actions before tagging.
 

@@ -1362,8 +1362,8 @@ are recorded. The raw JSON is at
 The per-primitive sections below are the original 2026-04-17 workstation
 snapshot (one reproducer script per primitive). The whole Kuramoto compute
 surface — every registered dispatcher, all three tiers — is now measured by a
-single consolidated runner that conforms to the unified benchmark standard
-(`agentic-shared/BENCHMARK_STANDARD.md`): warm-up plus repeats, the full
+single consolidated runner with the rules of every benchmark of this project:
+warm-up plus repeats, the full
 `P50 / P95 / P99 / mean / min / max` set with throughput, one row per
 (operation, backend), explicit unavailable rows with their reason, and a full
 provenance block.

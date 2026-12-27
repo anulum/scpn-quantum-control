@@ -8,10 +8,10 @@
 # SCPN Quantum Control — WSL Ubuntu 24.04 bootstrap
 #
 # WSL Ubuntu 24.04 bootstrap for scpn-quantum-control
-# Run from Windows: wsl -d Ubuntu-24.04 -- bash /mnt/c/aaa_God_of_the_Math_Collection/03_CODE/scpn-quantum-control/scripts/wsl_bootstrap.sh
+# Run in WSL from any folder: bash scripts/wsl_bootstrap.sh
 set -euo pipefail
 
-REPO="/mnt/c/aaa_God_of_the_Math_Collection/03_CODE/scpn-quantum-control"
+REPO="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 VENV="$REPO/.venv-wsl"
 
 echo "=== scpn-quantum-control WSL bootstrap ==="

@@ -46,14 +46,14 @@ pending dashboard reconciliation and are not included in that total.
 Phase 2 A+G:
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 /home/anulum/.local/bin/python \
+PYTHONDONTWRITEBYTECODE=1 python \
   scripts/analyse_phase2_dla_parity.py --verify-integrity
 ```
 
 Phase 2 B-C:
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 /home/anulum/.local/bin/python \
+PYTHONDONTWRITEBYTECODE=1 python \
   scripts/analyse_phase2_scaling_bc.py \
   data/phase2_scaling_bc/phase2_scaling_bc_2026-05-05T124722Z.json \
   --sha256 f9718c3789329dbaa96a1667f8a581e3d1774632b961a1760c044138ccab6550
@@ -62,14 +62,14 @@ PYTHONDONTWRITEBYTECODE=1 /home/anulum/.local/bin/python \
 Figures:
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 /home/anulum/.local/bin/python \
+PYTHONDONTWRITEBYTECODE=1 python \
   scripts/plot_phase2_dla_parity.py
 ```
 
 Phase 2 popcount control:
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 /home/anulum/.local/bin/python \
+PYTHONDONTWRITEBYTECODE=1 python \
   scripts/analyse_phase2_popcount_control.py --verify-integrity
 ```
 

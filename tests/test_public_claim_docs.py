@@ -273,8 +273,7 @@ def test_results_summary_is_marked_as_historical_record() -> None:
     )
 
 
-# CEO directive 2026-07-07 (BROADCAST_2026-07-07_no_superlatives_outward): outward
-# surfaces carry no self-applied superlatives — they are internal quality targets.
+# Public texts carry no self-applied superlatives — they are internal quality targets.
 # Tokens here are the unambiguous marketing tier; factual baseline comparisons
 # ("not yet category-leading", scorecards) do not use these words.
 _BOAST_TOKENS = (
@@ -311,8 +310,7 @@ def test_public_markdown_carries_no_self_applied_superlatives() -> None:
             if token in text:
                 offenders.append(f"{path.relative_to(_REPO_ROOT)}: {token!r}")
     assert not offenders, (
-        "self-applied superlatives are internal quality targets, not public "
-        f"claims (BROADCAST_2026-07-07): {offenders}"
+        f"self-applied superlatives are internal quality targets, not public claims: {offenders}"
     )
 
 

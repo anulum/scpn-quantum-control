@@ -24,7 +24,7 @@ and did not submit an SCPN-specific benchmark to Metriq.
 Metriq-Gym was executed from the isolated environment:
 
 ```text
-/home/anulum/.venvs/scpn-metriq
+~/.venvs/scpn-metriq
 ```
 
 The project environment remained separate:
@@ -56,12 +56,12 @@ Metriq-Gym smoke input, not a scientific SCPN benchmark artefact.
 ## Commands
 
 ```bash
-/home/anulum/.venvs/scpn-metriq/bin/mgym job dispatch \
+~/.venvs/scpn-metriq/bin/mgym job dispatch \
   /tmp/scpn_metriq_bv_local_smoke_2026-05-06.json \
   --provider local \
   --device aer_simulator
 
-/home/anulum/.venvs/scpn-metriq/bin/mgym job poll \
+~/.venvs/scpn-metriq/bin/mgym job poll \
   b96914ac-2e2f-461e-84a8-b61d81300fb2
 ```
 

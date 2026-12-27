@@ -227,7 +227,7 @@ API is placed under an explicit stable-contract commitment.
 ### Changed
 - Removed obsolete Paper 0 artifact requirements from the package release
   readiness gate after Paper 0 was intentionally extracted from this repository
-  into the GOTM root register.
+  into a register of its own.
 - Hardened MLIR compiler record validation so malformed transform-plan rows and
   non-integer kernel-verification sample counts fail closed with typed
   `ValueError` diagnostics.

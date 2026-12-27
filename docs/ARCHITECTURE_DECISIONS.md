@@ -57,8 +57,8 @@ installable and correct with pure Python only.
 
 **Decision.** A compute function may carry one or more acceleration backends
 (Rust, Julia, Go, Mojo) and dispatches to the *measured fastest* available one,
-with pure Python as the always-present final fallback. The rule is codified in
-`agentic-shared/feedback_multi_language_accel.md` and implemented in the
+with pure Python as the always-present final fallback. The rule is described in
+the [language policy](language_policy.md) and implemented in the
 `accel` package (`accel/__init__.py`, `accel/dispatcher.py`). Today Rust (the
 `scpn_quantum_engine` PyO3 wheel at the repo root) and Julia (`accel/julia`, via
 `juliacall`) are shipped; Go and Mojo are tracked as future tiers and not shipped
@@ -115,8 +115,7 @@ vs variational paths.
 toy model. Solver ownership is split across the SCPN ecosystem: the canonical
 physics-solver laboratory is `scpn-fusion-core` and the control-grade integration
 laboratory is `scpn-control`; this repository is the quantum-native path (see
-[Architecture → Cross-Repository Integration](architecture.md) and
-`agentic-shared/BROADCAST_2026-05-31_scpn_cross_repo_solver_ownership.md`).
+[Architecture → Cross-Repository Integration](architecture.md)).
 
 ---
 

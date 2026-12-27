@@ -28,7 +28,7 @@ claims.
 The upload path was checked with Metriq-Gym dry-run mode:
 
 ```bash
-/home/anulum/.venvs/scpn-metriq/bin/mgym job upload \
+~/.venvs/scpn-metriq/bin/mgym job upload \
   b96914ac-2e2f-461e-84a8-b61d81300fb2 \
   --dry-run \
   --repo unitaryfoundation/metriq-data

@@ -10,8 +10,7 @@
 
 Consumes the ``scpn-quantum-control.tier-benchmark.v1`` artefacts emitted by
 ``scripts/bench_kuramoto_tiers.py`` for the ``ci`` and ``local`` environments
-and writes a single Markdown document that places the two side by side, per the
-unified benchmark standard (``agentic-shared/BENCHMARK_STANDARD.md`` §5). The
+and writes a single Markdown document that places the two side by side. The
 document carries:
 
 * the toolchain and host provenance of both runs, so a reader can see exactly
@@ -193,7 +192,7 @@ def render(ci: dict[str, Any] | None, local: dict[str, Any] | None) -> str:
         "Per-call **P50** latency (microseconds) of every registered Kuramoto compute",
         "primitive across the Rust, Julia, and Python tiers, measured by",
         "`scripts/bench_kuramoto_tiers.py`. The canonical column is the fixed CI runner",
-        "(Rust engine built from source); the local column is the GOTM workstation. Both",
+        "(Rust engine built from source); the local column is a workstation. Both",
         "are reproducible evidence, not published latency claims — hosted-runner CPU",
         "differs from the workstation. A `—` marks a tier not measured in that run",
         "(excluded subset or unavailable binding); see the per-environment artefacts",
