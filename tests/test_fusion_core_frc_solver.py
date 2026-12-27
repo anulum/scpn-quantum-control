@@ -146,6 +146,25 @@ def test_source_folder_is_on_the_path_only_during_the_import(source: str) -> Non
 
 
 @pytest.mark.usefixtures("without_loaded_solver")
+@pytest.mark.parametrize("named", [True, False])
+def test_solver_on_the_path_is_imported_and_the_path_stays(source: str, named: bool) -> None:
+    """A folder that the caller has on the path already is used from there and left there."""
+    folder = os.path.realpath(source)
+    sys.path.insert(0, folder)
+    try:
+        before = list(sys.path)
+        calibration = calibrate_frc_surrogate_from_inputs(
+            **_INPUTS, repo_src=source if named else None
+        )[1]
+        assert sys.path == before
+    finally:
+        sys.path.remove(folder)
+    loaded = sys.modules["scpn_fusion"].__file__
+    assert loaded is not None and os.path.realpath(loaded).startswith(folder)
+    assert calibration == _calibration(source)
+
+
+@pytest.mark.usefixtures("without_loaded_solver")
 def test_missing_solver_is_reported_with_its_package(tmp_path: Path) -> None:
     """A folder whose package lacks the solver names what to install."""
     package = tmp_path / "scpn_fusion"

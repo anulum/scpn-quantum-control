@@ -73,6 +73,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Changed
 
+- A test covers the FRC solver that the caller has on the import path already.
 - Two tests share their plan and their register through module fixtures.
 - The IQM job of CI runs the lattice tests only.
 - The commands in the texts and in the summaries that the benchmark scripts write no longer carry the paths of one
