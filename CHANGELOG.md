@@ -213,6 +213,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Repository hygiene
 
+- The hanging runner in the tests of the mutation gate outlasts the time limit of the mutation tool on a busy machine.
 - The component tests of the result import, the Results view, the workflow editor, runner and run hook and the Atlas
   selection wait up to 300 seconds for a state. The tests of the result import read real files and run the real
   inspection.

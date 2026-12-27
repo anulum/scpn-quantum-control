@@ -32,13 +32,15 @@ DIGEST = hashlib.sha256(SOURCE.encode()).hexdigest()
 _RUNNER_SCRIPT = """#!/bin/sh
 # Runs the target's tests. With CALC_SLOW set, a mutated module makes the
 # runner hang instead: once (until a marker exists) or always.
+# The tool ends it after ten times its own first run, which a busy machine
+# stretches beyond a minute.
 if ! cmp -s src/calc.py tests/calc_original.txt; then
   case "${CALC_SLOW:-}" in
-    always) exec sleep 60 ;;
+    always) exec sleep 3600 ;;
     once)
       if [ ! -e .slow-marker ]; then
         : > .slow-marker
-        exec sleep 60
+        exec sleep 3600
       fi
       ;;
   esac
