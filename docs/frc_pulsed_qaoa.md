@@ -12,6 +12,11 @@ physics is owned by SCPN-FUSION-CORE. The cost function evaluates the published
 closed forms of the quantities the scheduler trades off, and the
 `FRCPlasmaSurrogate` parameters can be matched to a FUSION run.
 
+Each of the ten `FRCPlasmaSurrogate` fields takes one finite real number and
+stores it as a float. Booleans, text, arrays, complex numbers, infinities and NaN
+raise a `ValueError` that names the field. `s_compression_exponent` may have
+either sign, `atwood_number` lies in `(0, 1]` and the other eight are positive.
+
 The package-level [Control Scope Boundary](control_scope.md) applies here:
 FRC pulsed-shot QAOA is schedule-selection support for a surrogate objective,
 not generic pulse-shape optimisation, provider-native pulse calibration,

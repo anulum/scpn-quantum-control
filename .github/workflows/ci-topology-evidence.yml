@@ -525,12 +525,16 @@ jobs:
           python-version: "3.15"
           cache: 'pip'
       - name: Install dependencies
-        run: python -m pip install --require-hashes -r requirements-ci-py315-linux.txt
+        run: |
+          python -m pip install --require-hashes -r requirements-ci-py315-linux.txt
+          python -m pip install --no-deps --require-hashes --target "$RUNNER_TEMP/scpn-fusion" -r requirements-integration-scpn-fusion.txt
       - name: Type-check fusion-core FRC bridge quality cohort
         run: >-
           python -m mypy --strict --explicit-package-bases
           src/scpn_quantum_control/bridge/fusion_core_frc.py
           src/scpn_quantum_control/control/qaoa_pulsed_cost.py
+          tests/test_fusion_core_frc.py
+          tests/test_fusion_core_frc_solver.py
           tests/test_qaoa_pulsed_cost.py
           tests/test_qaoa_pulsed_cost_branches.py
           tools/fusion_core_frc_bridge_quality_gates.py
@@ -542,6 +546,7 @@ jobs:
           src/scpn_quantum_control/bridge/fusion_core_frc.py
           src/scpn_quantum_control/control/qaoa_pulsed_cost.py
           tests/test_fusion_core_frc.py
+          tests/test_fusion_core_frc_solver.py
           tests/test_frc_pulsed_qaoa_branches.py
           tests/test_qaoa_pulsed_cost.py
           tests/test_qaoa_pulsed_cost_branches.py
@@ -549,12 +554,14 @@ jobs:
           tests/test_fusion_core_frc_bridge_quality_gate.py
       - name: Run fusion-core FRC bridge focused coverage
         run: >-
+          SCPN_FUSION_SOURCE="$RUNNER_TEMP/scpn-fusion"
           python -m coverage run
           --rcfile=/dev/null
           --data-file=/tmp/scpn-qc-fusion-core-frc-bridge-quality.coverage
           --branch
           -m pytest -q
           tests/test_fusion_core_frc.py
+          tests/test_fusion_core_frc_solver.py
           tests/test_frc_pulsed_qaoa_branches.py
           tests/test_qaoa_pulsed_cost.py
           tests/test_qaoa_pulsed_cost_branches.py

@@ -18,6 +18,7 @@ FUSION_CORE_FRC_BRIDGE_SOURCE = "src/scpn_quantum_control/bridge/fusion_core_frc
 FRC_PULSED_COST_SOURCE = "src/scpn_quantum_control/control/qaoa_pulsed_cost.py"
 FUSION_CORE_FRC_BRIDGE_COVERAGE_COHORT = [
     "tests/test_fusion_core_frc.py",
+    "tests/test_fusion_core_frc_solver.py",
     "tests/test_frc_pulsed_qaoa_branches.py",
     "tests/test_qaoa_pulsed_cost.py",
     "tests/test_qaoa_pulsed_cost_branches.py",
@@ -25,6 +26,8 @@ FUSION_CORE_FRC_BRIDGE_COVERAGE_COHORT = [
 FUSION_CORE_FRC_BRIDGE_TYPING_RATCHET = [
     FUSION_CORE_FRC_BRIDGE_SOURCE,
     FRC_PULSED_COST_SOURCE,
+    "tests/test_fusion_core_frc.py",
+    "tests/test_fusion_core_frc_solver.py",
     "tests/test_qaoa_pulsed_cost.py",
     "tests/test_qaoa_pulsed_cost_branches.py",
     "tools/fusion_core_frc_bridge_quality_gates.py",

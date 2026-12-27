@@ -7,24 +7,20 @@
 # SCPN Quantum Control — Tests for the fusion-core FRC calibration bridge
 """Tests for bridge/fusion_core_frc.py.
 
-The pure calibration core is exercised against a duck-typed equilibrium stand-in that
-satisfies :class:`FRCEquilibriumLike` without importing scpn-fusion-core; the
-fusion-core import path is exercised through a monkeypatched module, mirroring the
-optional-dependency convention of ``test_control_plasma_knm_mock.py``.
+The calibration reads any object that satisfies :class:`FRCEquilibriumLike`, so these
+tests supply the values of an equilibrium themselves. ``test_fusion_core_frc_solver.py``
+runs the SCPN-FUSION-CORE solver.
 """
 
 from __future__ import annotations
 
-import sys
-from dataclasses import dataclass
-from types import ModuleType, SimpleNamespace
+import json
+from dataclasses import asdict, dataclass, fields, replace
 from typing import Any
 
 import numpy as np
 import pytest
-from numpy.typing import NDArray
 
-from scpn_quantum_control.bridge import fusion_core_frc as fcf
 from scpn_quantum_control.bridge.fusion_core_frc import (
     FusionCoreFRCCalibration,
     calibrate_frc_surrogate_from_equilibrium,
@@ -37,11 +33,13 @@ _S_PARAM = 2.6
 _DENSITY_PEAK = 3.0e21
 _R_NULL = 0.18
 _R_S = 0.25
+_DEUTERIUM_MASS_AMU = 2.014
+_ATOMIC_MASS_KG = 1.66053906660e-27  # CODATA 2018
 
 
 @dataclass(frozen=True)
-class _FakeEquilibrium:
-    """Minimal stand-in satisfying the FRCEquilibriumLike structural contract."""
+class _SuppliedEquilibrium:
+    """Equilibrium values that a caller supplies through :class:`FRCEquilibriumLike`."""
 
     s_parameter: float = _S_PARAM
     density_peak_m3: float = _DENSITY_PEAK
@@ -51,7 +49,7 @@ class _FakeEquilibrium:
 
 
 def _expected_mass_density(density_peak: float, mass_amu: float) -> float:
-    return density_peak * mass_amu * fcf._ATOMIC_MASS_KG
+    return density_peak * mass_amu * _ATOMIC_MASS_KG
 
 
 # ---------------------------------------------------------------------------
@@ -65,7 +63,7 @@ class TestCalibrateFromEquilibrium:
     def test_returns_surrogate_and_calibration(self) -> None:
         """Return both the scheduler surrogate and provenance record."""
         surrogate, calibration = calibrate_frc_surrogate_from_equilibrium(
-            _FakeEquilibrium(), reference_field_T=_B_EXT
+            _SuppliedEquilibrium(), reference_field_T=_B_EXT
         )
         assert isinstance(surrogate, FRCPlasmaSurrogate)
         assert isinstance(calibration, FusionCoreFRCCalibration)
@@ -73,7 +71,7 @@ class TestCalibrateFromEquilibrium:
     def test_field_and_s_parameter_are_taken_from_equilibrium(self) -> None:
         """Derive the reference field and separation parameter exactly."""
         surrogate, _ = calibrate_frc_surrogate_from_equilibrium(
-            _FakeEquilibrium(), reference_field_T=_B_EXT
+            _SuppliedEquilibrium(), reference_field_T=_B_EXT
         )
         assert surrogate.reference_field_T == pytest.approx(_B_EXT)
         assert surrogate.reference_s_parameter == pytest.approx(_S_PARAM)
@@ -81,17 +79,17 @@ class TestCalibrateFromEquilibrium:
     def test_mass_density_is_number_density_times_ion_mass(self) -> None:
         """Convert peak number density with the configured ion mass."""
         surrogate, _ = calibrate_frc_surrogate_from_equilibrium(
-            _FakeEquilibrium(), reference_field_T=_B_EXT, mass_amu=fcf._DEUTERIUM_MASS_AMU
+            _SuppliedEquilibrium(), reference_field_T=_B_EXT, mass_amu=_DEUTERIUM_MASS_AMU
         )
         assert surrogate.plasma_mass_density_kg_per_m3 == pytest.approx(
-            _expected_mass_density(_DENSITY_PEAK, fcf._DEUTERIUM_MASS_AMU)
+            _expected_mass_density(_DENSITY_PEAK, _DEUTERIUM_MASS_AMU)
         )
 
     def test_surrogate_is_self_consistent_at_reference_field(self) -> None:
         """Reproduce the equilibrium separation at the reference field."""
         # By construction s(reference_field_T) must reproduce the fusion-core s parameter.
         surrogate, _ = calibrate_frc_surrogate_from_equilibrium(
-            _FakeEquilibrium(), reference_field_T=_B_EXT
+            _SuppliedEquilibrium(), reference_field_T=_B_EXT
         )
         assert surrogate.s_parameter(_B_EXT) == pytest.approx(_S_PARAM)
 
@@ -101,7 +99,7 @@ class TestCalibrateFromEquilibrium:
             atwood_number=0.5, perturbation_wavelength_m=0.02, elongation=7.0
         )
         surrogate, _ = calibrate_frc_surrogate_from_equilibrium(
-            _FakeEquilibrium(), reference_field_T=_B_EXT, base_surrogate=base
+            _SuppliedEquilibrium(), reference_field_T=_B_EXT, base_surrogate=base
         )
         assert surrogate.atwood_number == pytest.approx(0.5)
         assert surrogate.perturbation_wavelength_m == pytest.approx(0.02)
@@ -111,7 +109,7 @@ class TestCalibrateFromEquilibrium:
         """Retain base elongation when no override is supplied."""
         base = FRCPlasmaSurrogate(elongation=6.5)
         surrogate, calibration = calibrate_frc_surrogate_from_equilibrium(
-            _FakeEquilibrium(), reference_field_T=_B_EXT, base_surrogate=base
+            _SuppliedEquilibrium(), reference_field_T=_B_EXT, base_surrogate=base
         )
         assert surrogate.elongation == pytest.approx(6.5)
         assert "elongation" not in calibration.fusion_core_derived_fields
@@ -119,7 +117,7 @@ class TestCalibrateFromEquilibrium:
     def test_supplied_elongation_overrides_and_is_recorded(self) -> None:
         """Apply and record an explicit elongation override."""
         surrogate, calibration = calibrate_frc_surrogate_from_equilibrium(
-            _FakeEquilibrium(), reference_field_T=_B_EXT, elongation=9.0
+            _SuppliedEquilibrium(), reference_field_T=_B_EXT, elongation=9.0
         )
         assert surrogate.elongation == pytest.approx(9.0)
         assert "elongation" in calibration.fusion_core_derived_fields
@@ -137,13 +135,15 @@ class TestCalibrateFromEquilibriumGuards:
         """Reject unconverged equilibrium evidence by default."""
         with pytest.raises(ValueError, match="did not converge"):
             calibrate_frc_surrogate_from_equilibrium(
-                _FakeEquilibrium(converged=False), reference_field_T=_B_EXT
+                _SuppliedEquilibrium(converged=False), reference_field_T=_B_EXT
             )
 
     def test_unconverged_allowed_when_not_required(self) -> None:
         """Permit explicitly diagnostic use of unconverged evidence."""
         surrogate, _ = calibrate_frc_surrogate_from_equilibrium(
-            _FakeEquilibrium(converged=False), reference_field_T=_B_EXT, require_converged=False
+            _SuppliedEquilibrium(converged=False),
+            reference_field_T=_B_EXT,
+            require_converged=False,
         )
         assert surrogate.reference_field_T == pytest.approx(_B_EXT)
 
@@ -152,28 +152,28 @@ class TestCalibrateFromEquilibriumGuards:
         """Reject non-positive and non-finite reference fields."""
         with pytest.raises(ValueError, match="reference_field_T"):
             calibrate_frc_surrogate_from_equilibrium(
-                _FakeEquilibrium(), reference_field_T=bad_field
+                _SuppliedEquilibrium(), reference_field_T=bad_field
             )
 
     def test_non_positive_s_parameter_rejected(self) -> None:
         """Reject a non-positive equilibrium separation parameter."""
         with pytest.raises(ValueError, match="s_parameter"):
             calibrate_frc_surrogate_from_equilibrium(
-                _FakeEquilibrium(s_parameter=0.0), reference_field_T=_B_EXT
+                _SuppliedEquilibrium(s_parameter=0.0), reference_field_T=_B_EXT
             )
 
     def test_non_positive_density_rejected(self) -> None:
         """Reject a non-positive equilibrium peak density."""
         with pytest.raises(ValueError, match="density_peak_m3"):
             calibrate_frc_surrogate_from_equilibrium(
-                _FakeEquilibrium(density_peak_m3=-1.0), reference_field_T=_B_EXT
+                _SuppliedEquilibrium(density_peak_m3=-1.0), reference_field_T=_B_EXT
             )
 
     def test_non_positive_mass_rejected(self) -> None:
         """Reject a non-positive configured ion mass."""
         with pytest.raises(ValueError, match="mass_amu"):
             calibrate_frc_surrogate_from_equilibrium(
-                _FakeEquilibrium(), reference_field_T=_B_EXT, mass_amu=0.0
+                _SuppliedEquilibrium(), reference_field_T=_B_EXT, mass_amu=0.0
             )
 
 
@@ -187,7 +187,7 @@ class TestCalibrationArtifact:
 
     def _make(self) -> FusionCoreFRCCalibration:
         _, calibration = calibrate_frc_surrogate_from_equilibrium(
-            _FakeEquilibrium(), reference_field_T=_B_EXT, elongation=5.0
+            _SuppliedEquilibrium(), reference_field_T=_B_EXT, elongation=5.0
         )
         return calibration
 
@@ -261,159 +261,184 @@ class TestCalibrationArtifact:
 
 
 # ---------------------------------------------------------------------------
-# _default_rho_grid
+# Input domain and issued records, with values of a real SCPN-FUSION-CORE solve
 # ---------------------------------------------------------------------------
 
 
-class TestDefaultRhoGrid:
-    """Verify the deterministic fusion-core radial grid helper."""
+@dataclass(frozen=True)
+class _RecordedEquilibrium:
+    """Equilibrium values that the SCPN-FUSION-CORE 4.1.0 rigid-rotor solver returned.
 
-    def test_grid_satisfies_fusion_core_constraints(self) -> None:
-        """Start at the axis and extend monotonically past the separatrix."""
-        grid = fcf._default_rho_grid(_R_S, 64)
-        assert grid.size == 64
-        assert grid[0] == 0.0
-        assert np.all(np.diff(grid) > 0.0)
-        assert grid[-1] > _R_S
+    The inputs were ``n0=4.1390292564722964e21``, ``T_i_eV=10000``, ``T_e_eV=5000``,
+    ``R_s=0.2``, ``B_ext=5``, ``delta=0.02`` and no rotation on 257 grid points.
+    """
 
-    @pytest.mark.parametrize("n_points", [3, 0, -5])
-    def test_too_few_points_rejected(self, n_points: int) -> None:
-        """Reject grids below the fusion-core minimum width."""
-        with pytest.raises(ValueError, match="n_grid_points"):
-            fcf._default_rho_grid(_R_S, n_points)
-
-    def test_non_positive_radius_rejected(self) -> None:
-        """Reject a non-positive separatrix radius."""
-        with pytest.raises(ValueError, match="separatrix_radius_m"):
-            fcf._default_rho_grid(0.0, 64)
+    s_parameter: float = 21.077499295267437
+    density_peak_m3: float = 4.137447659812923e21
+    converged: bool = True
+    R_null: float = 0.19999913749657666
+    target_separatrix_radius_m: float = 0.2
 
 
-# ---------------------------------------------------------------------------
-# calibrate_frc_surrogate_from_inputs — fusion-core import path (mocked)
-# ---------------------------------------------------------------------------
+_SOLVER_INPUTS = {
+    "n0": 4.1390292564722964e21,
+    "T_i_eV": 10000.0,
+    "T_e_eV": 5000.0,
+    "R_s": 0.2,
+    "delta": 0.02,
+}
+
+# The two records that both public calibration functions issued for that equilibrium
+# in releases 1.3.0, 1.4.0 and 1.4.1.
+_ISSUED_RECORD = """{
+  "elongation": 5.0,
+  "fusion_core_derived_fields": [
+    "reference_field_T",
+    "reference_s_parameter",
+    "plasma_mass_density_kg_per_m3"
+  ],
+  "ion_density_peak_m3": 4.137447659812923e+21,
+  "mass_amu": 2.014,
+  "metadata": {},
+  "null_radius_m": 0.19999913749657666,
+  "plasma_mass_density_kg_per_m3": 1.3836972458916057e-05,
+  "reference_field_T": 5.0,
+  "reference_s_parameter": 21.077499295267437,
+  "separatrix_radius_m": 0.2,
+  "source": "scpn-fusion-core"
+}"""
+_ISSUED_RECORD_WITH_GRID = _ISSUED_RECORD.replace(
+    '"metadata": {}',
+    '"metadata": {\n    "n_grid_points": 257,\n    "solver_separatrix_radius_m": 0.2\n  }',
+)
+_POSITIVE_RECORD_FIELDS = (
+    "reference_field_T",
+    "reference_s_parameter",
+    "plasma_mass_density_kg_per_m3",
+    "mass_amu",
+    "elongation",
+    "ion_density_peak_m3",
+    "separatrix_radius_m",
+)
+_NO_FINITE_REAL_NUMBER = [
+    pytest.param(True, id="true"),
+    pytest.param(np.True_, id="numpy-true"),
+    pytest.param("5.0", id="text"),
+    pytest.param(np.array([5.0]), id="array-of-one"),
+    pytest.param(5.0 + 0.0j, id="complex"),
+    pytest.param(float("nan"), id="nan"),
+    pytest.param(float("inf"), id="infinity"),
+    pytest.param(10**400, id="integer-beyond-double"),
+]
 
 
-def _make_mock_frc_module() -> tuple[ModuleType, dict[str, Any]]:
-    """Build a fake scpn_fusion.core.frc_rigid_rotor module and a capture dict."""
-    captured: dict[str, Any] = {}
-    mod = ModuleType("scpn_fusion.core.frc_rigid_rotor")
+def _restored_surrogate(name: str, value: object) -> FRCPlasmaSurrogate:
+    """Restore a surrogate from stored state, which bypasses its constructor.
 
-    def _inputs(**kwargs: Any) -> SimpleNamespace:
-        captured["inputs"] = kwargs
-        return SimpleNamespace(**kwargs)
-
-    def _solve(inputs: SimpleNamespace, grid: NDArray[np.float64]) -> _FakeEquilibrium:
-        captured["grid"] = np.asarray(grid)
-        captured["solved_with"] = inputs
-        return _FakeEquilibrium()
-
-    mod.RigidRotorFRCInputs = _inputs  # type: ignore[attr-defined]
-    mod.solve_frc_equilibrium = _solve  # type: ignore[attr-defined]
-    return mod, captured
+    Unpickling and copying a frozen dataclass work in the same way, so an instance
+    that an earlier release accepted can still reach the calibration.
+    """
+    restored = object.__new__(FRCPlasmaSurrogate)
+    vars(restored).update({**asdict(FRCPlasmaSurrogate()), name: value})
+    return restored
 
 
-@pytest.fixture
-def mock_frc_module(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    """Inject an offline fusion-core module and return captured inputs."""
-    mod, captured = _make_mock_frc_module()
+class TestCalibrationInputDomain:
+    """Verify that both calibration paths refuse values that are no finite real numbers."""
 
-    def _mock_import(name: str) -> ModuleType:
-        if name == "scpn_fusion.core.frc_rigid_rotor":
-            return mod
-        raise ImportError(name)
+    @pytest.mark.parametrize("value", _NO_FINITE_REAL_NUMBER)
+    @pytest.mark.parametrize("name", ["reference_field_T", "elongation", "mass_amu"])
+    def test_equilibrium_path_refuses_an_argument(self, name: str, value: Any) -> None:
+        """Name the argument instead of reading a Boolean or text as a number."""
+        arguments = {"reference_field_T": 5.0, name: value}
+        with pytest.raises(ValueError, match=name):
+            calibrate_frc_surrogate_from_equilibrium(_RecordedEquilibrium(), **arguments)
 
-    monkeypatch.setattr(fcf, "import_module", _mock_import)
-    return captured
+    @pytest.mark.parametrize("value", _NO_FINITE_REAL_NUMBER)
+    @pytest.mark.parametrize(
+        "name", ["s_parameter", "density_peak_m3", "target_separatrix_radius_m"]
+    )
+    def test_equilibrium_path_refuses_a_solver_value(self, name: str, value: Any) -> None:
+        """Name the equilibrium value that is no finite real number."""
+        equilibrium = replace(_RecordedEquilibrium(), **{name: value})
+        with pytest.raises(ValueError, match=f"equilibrium.{name}"):
+            calibrate_frc_surrogate_from_equilibrium(equilibrium, reference_field_T=5.0)
 
+    @pytest.mark.parametrize("value", _NO_FINITE_REAL_NUMBER)
+    @pytest.mark.parametrize("name", [item.name for item in fields(FRCPlasmaSurrogate)])
+    def test_equilibrium_path_refuses_a_restored_base(self, name: str, value: Any) -> None:
+        """Check all ten base fields, also those that the equilibrium replaces."""
+        with pytest.raises(ValueError, match=name):
+            calibrate_frc_surrogate_from_equilibrium(
+                _RecordedEquilibrium(),
+                reference_field_T=5.0,
+                base_surrogate=_restored_surrogate(name, value),
+            )
 
-class TestCalibrateFromInputs:
-    """Verify lazy fusion-core input solving and calibration."""
+    @pytest.mark.parametrize("value", _NO_FINITE_REAL_NUMBER)
+    @pytest.mark.parametrize("name", ["reference_field_T", "elongation", "mass_amu"])
+    def test_solver_path_refuses_an_argument_before_solving(self, name: str, value: Any) -> None:
+        """Refuse the argument without the optional solver being installed or run."""
+        arguments: dict[str, Any] = {**_SOLVER_INPUTS, "B_ext": 5.0}
+        arguments["B_ext" if name == "reference_field_T" else name] = value
+        with pytest.raises(ValueError, match=name):
+            calibrate_frc_surrogate_from_inputs(**arguments)
 
-    def test_returns_calibrated_surrogate(self, mock_frc_module: dict[str, Any]) -> None:
-        """Return calibrated values through the lazy solver entry point."""
-        surrogate, calibration = calibrate_frc_surrogate_from_inputs(
-            n0=_DENSITY_PEAK, T_i_eV=300.0, T_e_eV=250.0, R_s=_R_S, B_ext=_B_EXT
+    @pytest.mark.parametrize("value", _NO_FINITE_REAL_NUMBER)
+    @pytest.mark.parametrize("name", [item.name for item in fields(FRCPlasmaSurrogate)])
+    def test_solver_path_refuses_a_restored_base_before_solving(
+        self, name: str, value: Any
+    ) -> None:
+        """Apply the check of the ten base fields before the equilibrium is solved."""
+        arguments: dict[str, Any] = {**_SOLVER_INPUTS, "B_ext": 5.0}
+        with pytest.raises(ValueError, match=name):
+            calibrate_frc_surrogate_from_inputs(
+                **arguments, base_surrogate=_restored_surrogate(name, value)
+            )
+
+    def test_calibration_keeps_an_unusual_finite_exponent(self) -> None:
+        """Carry an inherited finite exponent into the model with an unchanged record."""
+        base = FRCPlasmaSurrogate(s_compression_exponent=-0.25)
+        surrogate, calibration = calibrate_frc_surrogate_from_equilibrium(
+            _RecordedEquilibrium(), reference_field_T=5.0, base_surrogate=base
         )
-        assert surrogate.reference_field_T == pytest.approx(_B_EXT)
-        assert surrogate.reference_s_parameter == pytest.approx(_S_PARAM)
-        assert calibration.source == "scpn-fusion-core"
-
-    def test_builds_a_valid_default_grid(self, mock_frc_module: dict[str, Any]) -> None:
-        """Build a valid default radial grid at the requested width."""
-        calibrate_frc_surrogate_from_inputs(
-            n0=_DENSITY_PEAK, T_i_eV=300.0, T_e_eV=250.0, R_s=_R_S, B_ext=_B_EXT, n_grid_points=80
+        assert surrogate == replace(
+            base,
+            reference_field_T=5.0,
+            reference_s_parameter=21.077499295267437,
+            plasma_mass_density_kg_per_m3=1.3836972458916057e-05,
         )
-        grid = mock_frc_module["grid"]
-        assert grid.size == 80
-        assert grid[0] == 0.0
-        assert grid[-1] > _R_S
-
-    def test_passes_inputs_through(self, mock_frc_module: dict[str, Any]) -> None:
-        """Forward physical inputs to the fusion-core constructor unchanged."""
-        calibrate_frc_surrogate_from_inputs(
-            n0=1.0e21, T_i_eV=320.0, T_e_eV=260.0, R_s=_R_S, B_ext=_B_EXT
-        )
-        passed = mock_frc_module["inputs"]
-        assert passed["n0"] == pytest.approx(1.0e21)
-        assert passed["B_ext"] == pytest.approx(_B_EXT)
-        assert passed["theta_dot"] == 0.0
-
-    def test_custom_grid_is_used(self, mock_frc_module: dict[str, Any]) -> None:
-        """Forward a caller-supplied radial grid without replacement."""
-        custom = np.linspace(0.0, 2.0 * _R_S, 16, dtype=np.float64)
-        calibrate_frc_surrogate_from_inputs(
-            n0=_DENSITY_PEAK, T_i_eV=300.0, T_e_eV=250.0, R_s=_R_S, B_ext=_B_EXT, rho_grid=custom
-        )
-        np.testing.assert_allclose(mock_frc_module["grid"], custom)
-
-    def test_metadata_records_grid_and_radius(self, mock_frc_module: dict[str, Any]) -> None:
-        """Record solved grid width and separatrix radius in metadata."""
-        _, calibration = calibrate_frc_surrogate_from_inputs(
-            n0=_DENSITY_PEAK, T_i_eV=300.0, T_e_eV=250.0, R_s=_R_S, B_ext=_B_EXT, n_grid_points=96
-        )
-        assert calibration.metadata["n_grid_points"] == 96
-        assert calibration.metadata["solver_separatrix_radius_m"] == pytest.approx(_R_S)
+        assert calibration.to_json() == _ISSUED_RECORD
 
 
-# ---------------------------------------------------------------------------
-# _import_frc_module — optional dependency import + sys.path management
-# ---------------------------------------------------------------------------
+class TestIssuedRecords:
+    """Verify that records of earlier releases load and keep their bytes."""
 
+    @pytest.mark.parametrize("payload", [_ISSUED_RECORD, _ISSUED_RECORD_WITH_GRID])
+    def test_issued_record_loads_with_identical_bytes(self, payload: str) -> None:
+        """Load a real issued record and write the same text again."""
+        assert FusionCoreFRCCalibration.from_json(payload).to_json() == payload
 
-class TestImportFrcModule:
-    """Verify lazy optional import and temporary path custody."""
+    def test_record_with_integers_loads(self) -> None:
+        """Read a JSON integer as the number it is."""
+        payload = json.loads(_ISSUED_RECORD)
+        payload["reference_field_T"] = 5
+        assert FusionCoreFRCCalibration.from_dict(payload).to_json() == _ISSUED_RECORD
 
-    def test_repo_src_inserted_and_cleaned(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Insert a fallback source path temporarily and remove it."""
-        mod, _ = _make_mock_frc_module()
+    def test_record_with_an_undefined_null_radius_loads(self) -> None:
+        """Load a null radius of NaN, which earlier releases write and read as well."""
+        payload = json.loads(_ISSUED_RECORD)
+        payload["null_radius_m"] = float("nan")
+        assert np.isnan(FusionCoreFRCCalibration.from_dict(payload).null_radius_m)
 
-        def _mock_import(name: str) -> ModuleType:
-            if name == "scpn_fusion.core.frc_rigid_rotor":
-                return mod
-            raise ImportError(name)
-
-        monkeypatch.setattr(fcf, "import_module", _mock_import)
-        fake_src = "/tmp/fake_scpn_fusion/src"
-        path_before = sys.path.copy()
-        result = fcf._import_frc_module(repo_src=fake_src)
-        assert result is mod
-        assert fake_src not in sys.path or sys.path == path_before
-
-    def test_without_repo_src_keeps_sys_path(self, mock_frc_module: dict[str, Any]) -> None:
-        """Leave the interpreter path unchanged without a fallback."""
-        path_before = sys.path.copy()
-        fcf._import_frc_module()
-        assert sys.path == path_before
-
-    def test_missing_module_raises_with_guidance(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Raise actionable guidance when fusion-core is unavailable."""
-
-        def _mock_import(name: str) -> ModuleType:
-            raise ImportError(name)
-
-        monkeypatch.setattr(fcf, "import_module", _mock_import)
-        with pytest.raises(ImportError, match="scpn-fusion-core"):
-            fcf._import_frc_module()
+    @pytest.mark.parametrize("value", [True, "5.0", None, [5.0]])
+    @pytest.mark.parametrize("name", _POSITIVE_RECORD_FIELDS)
+    def test_record_with_a_value_of_another_type_is_refused(self, name: str, value: Any) -> None:
+        """Refuse a Boolean, text, null or list where the record holds a number."""
+        payload = json.loads(_ISSUED_RECORD)
+        payload[name] = value
+        with pytest.raises(ValueError, match=name):
+            FusionCoreFRCCalibration.from_json(json.dumps(payload))
 
 
 # ---------------------------------------------------------------------------

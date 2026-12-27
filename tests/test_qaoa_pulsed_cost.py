@@ -7,6 +7,10 @@
 # SCPN Quantum Control — Tests for the FRC pulsed-shot QAOA cost
 """Tests for control/qaoa_pulsed_cost.py and control/frc_pulsed_qaoa.py."""
 
+import json
+from dataclasses import asdict, fields
+from decimal import Decimal
+from fractions import Fraction
 from typing import Any
 
 import numpy as np
@@ -77,6 +81,72 @@ def test_surrogate_rejects_bad_params(kw: dict[str, float]) -> None:
     """Reject invalid Atwood numbers and non-positive surrogate scales."""
     with pytest.raises(ValueError):
         FRCPlasmaSurrogate(**kw)
+
+
+_SURROGATE_FIELDS = tuple(item.name for item in fields(FRCPlasmaSurrogate))
+
+
+@pytest.mark.parametrize("name", _SURROGATE_FIELDS)
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param(float("nan"), id="nan"),
+        pytest.param(float("inf"), id="infinity"),
+        pytest.param(float("-inf"), id="negative-infinity"),
+        pytest.param(np.longdouble("1e400"), id="long-double-beyond-double"),
+        pytest.param(10**400, id="integer-beyond-double"),
+        pytest.param(True, id="true"),
+        pytest.param(False, id="false"),
+        pytest.param(np.True_, id="numpy-true"),
+        pytest.param("0.5", id="text"),
+        pytest.param(None, id="none"),
+        pytest.param(0.5 + 0.0j, id="complex"),
+        pytest.param(np.complex128(0.5), id="numpy-complex"),
+        pytest.param(np.array(0.5), id="array-without-dimension"),
+        pytest.param(np.array([0.5]), id="array-of-one"),
+        pytest.param(Decimal("0.5"), id="decimal"),
+    ],
+)
+def test_surrogate_refuses_a_value_that_is_no_finite_real_number(name: str, value: Any) -> None:
+    """Every one of the ten fields names itself when it refuses a value."""
+    with pytest.raises(ValueError, match=name):
+        FRCPlasmaSurrogate(**{name: value})
+
+
+@pytest.mark.parametrize("name", _SURROGATE_FIELDS)
+@pytest.mark.parametrize("value", [1, 1.0, np.int64(1), np.float32(1.0), Fraction(1)])
+def test_surrogate_stores_every_real_number_as_a_float(name: str, value: Any) -> None:
+    """Integers, fractions and NumPy numbers become plain floats of equal value."""
+    stored = getattr(FRCPlasmaSurrogate(**{name: value}), name)
+    assert type(stored) is float
+    assert stored == 1.0
+
+
+@pytest.mark.parametrize("exponent", [-0.5, 0.0, 2.0])
+def test_surrogate_accepts_every_finite_compression_exponent(exponent: float) -> None:
+    """The exponent has no sign restriction and scales the s-parameter as a power."""
+    surrogate = FRCPlasmaSurrogate(s_compression_exponent=exponent)
+    assert surrogate.s_parameter(6.0) == pytest.approx(2.0 * 2.0**exponent)
+
+
+def test_default_surrogate_values_are_strict_json_numbers() -> None:
+    """The ten documented defaults pass through strict JSON unchanged."""
+    values = asdict(FRCPlasmaSurrogate())
+    assert values == {
+        "reference_field_T": 3.0,
+        "reference_s_parameter": 2.0,
+        "s_compression_exponent": 0.5,
+        "atwood_number": 0.9,
+        "perturbation_wavelength_m": 0.05,
+        "areal_mass_kg_per_m2": 200.0,
+        "plasma_mass_density_kg_per_m3": 2.0,
+        "elongation": 5.0,
+        "initial_perturbation_m": 1.0e-4,
+        "tilt_kinetic_threshold": 3.5,
+    }
+    assert FRCPlasmaSurrogate(**json.loads(json.dumps(values, allow_nan=False))) == (
+        FRCPlasmaSurrogate()
+    )
 
 
 def test_decode_schedule_to_field() -> None:

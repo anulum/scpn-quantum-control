@@ -69,6 +69,9 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Changed
 
+- `FRCPlasmaSurrogate` stores each of its ten fields as a Python float.
+- `calibrate_frc_surrogate_from_inputs` checks the field, the elongation, the ion mass and the base surrogate before it
+  imports the solver.
 - Gradient verification raises `ValueError` when a finite-difference step leaves a trainable coordinate unchanged at
   machine precision.
 - Local execution of Phase QNode transforms refuses `shift_terms` above one without an explicit rule before it calls
@@ -111,6 +114,13 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Fixed
 
+- `FRCPlasmaSurrogate` refuses an infinite `s_compression_exponent` or NaN, and Booleans, arrays and other objects that
+  are no real number in all ten fields. Both calibration functions refuse them in the reference field, the elongation,
+  the ion mass, the base surrogate and the equilibrium's `s_parameter`, `density_peak_m3` and
+  `target_separatrix_radius_m`.
+- `FusionCoreFRCCalibration` refuses a Boolean or text in place of a positive quantity, also when it reads a record.
+- The error of a missing solver names the package `scpn-fusion`, and the guide of `calibrate_frc_surrogate_from_inputs`
+  describes the rotating equilibria of `scpn-fusion` 4.1.
 - The interval of `zne_extrapolate_with_uncertainty` without `standard_errors` or `covariance` uses the Student t
   quantile with `n_points - order - 1` degrees of freedom instead of the normal quantile, and is wider: 6.48 times with
   three points of a linear fit, 2.20 times with four and 1.62 times with five at 95 % coverage. The Studio action
@@ -192,6 +202,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Repository hygiene
 
+- The FRC calibration is tested with the solver of `scpn-fusion` 4.1.0 from `requirements-integration-scpn-fusion.txt`.
 - The hosted checks build the Enzyme plugin from its pinned source and differentiate real C kernels with it.
 - `tools/audit_derived_records.py` compares the committed records with a fresh build and fails when a generator is not
   checked at all. The preflight checks the documented module counts too.

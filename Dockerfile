@@ -91,7 +91,7 @@ COPY requirements-ci-torch-cpu-py313-linux.txt ./
 COPY requirements-ci-jax-py315-linux.txt requirements-ci-torch-cpu-py315-linux.txt ./
 COPY requirements-ci-native-ad-py313-linux.txt ./
 # Reproduction audits inspect these workflow inputs without installing them.
-COPY requirements-ci-julia-tier.txt requirements-integration-sc-neurocore.txt requirements-publish.txt rust-toolchain.toml ./
+COPY requirements-ci-julia-tier.txt requirements-integration-sc-neurocore.txt requirements-integration-scpn-fusion.txt requirements-publish.txt rust-toolchain.toml ./
 # The workflow environment audit reads the lock of every tool a job installs;
 # the shell-lint, licence-lint and mutation tools are not installed here.
 COPY requirements-ci-shell-lint.txt requirements-ci-licence-lint.txt requirements-ci-mutation.txt ./

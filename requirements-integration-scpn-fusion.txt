@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later | Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# scpn-quantum-control — Hashed SCPN-FUSION-CORE Integration Dependency
+scpn-fusion==4.1.0 \
+    --hash=sha256:2774927a386de26735af7da69c81edbc1264c9d9fcca9a34043c621be5979aaf \
+    --hash=sha256:f3ddf6ab05c6e0b77b0a6eb31a60d25fdff55cef84273c56ff2d18bb37c89ce2

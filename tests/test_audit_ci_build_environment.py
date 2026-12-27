@@ -35,6 +35,7 @@ def test_docker_preserves_optional_workflow_audit_inputs() -> None:
         "requirements-ci-studio-browser.txt",
         "requirements-ci-julia-tier.txt",
         "requirements-integration-sc-neurocore.txt",
+        "requirements-integration-scpn-fusion.txt",
         "requirements-publish.txt",
         "rust-toolchain.toml",
     }

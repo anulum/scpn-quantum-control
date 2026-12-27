@@ -36,7 +36,8 @@ MRTI growth and the tilt margin inside their limits.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
+from numbers import Real
 from typing import Literal, overload
 
 import numpy as np
@@ -44,6 +45,36 @@ from numpy.typing import NDArray
 
 _MU0 = 4.0e-7 * np.pi  # vacuum permeability [H/m]
 _MAX_GROWTH = 700.0  # cap on integrated MRTI e-foldings to keep exp(growth) finite
+
+
+def _real_scalar(name: str, value: object) -> float:
+    """Return a real number as a float.
+
+    Parameters
+    ----------
+    name
+        Field name used in the error message.
+    value
+        Candidate value.
+
+    Returns
+    -------
+    float
+        The value in double precision; it can still be infinite or not a number.
+
+    Raises
+    ------
+    ValueError
+        If the value is a Boolean, text, an array, a complex number or any other
+        object that is no real number, or an exact number beyond double precision.
+
+    """
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be a real number, got {type(value).__name__}")
+    try:
+        return float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{name} must fit into a double-precision number") from exc
 
 
 @dataclass(frozen=True)
@@ -80,6 +111,17 @@ class FRCPlasmaSurrogate:
     Every relation is a published closed form; this is not a transport solver.
     Defaults describe a compact pulsed FRC and should be matched to a
     SCPN-FUSION-CORE run when one is available.
+
+    Each of the ten fields takes one finite real number and stores it as a float.
+    ``s_compression_exponent`` may have either sign, ``atwood_number`` lies in
+    ``(0, 1]`` and the other eight are positive.
+
+    Raises
+    ------
+    ValueError
+        If a field holds a Boolean, text, an array, a complex number or a non-finite
+        value, or lies outside its range. The message names the field.
+
     """
 
     # Defaults are calibrated to a representative compact pulsed-FRC compression
@@ -99,6 +141,9 @@ class FRCPlasmaSurrogate:
 
     def __post_init__(self) -> None:
         """Validate the control-surrogate parameter domain."""
+        for item in fields(FRCPlasmaSurrogate):
+            value = _real_scalar(item.name, getattr(self, item.name))
+            object.__setattr__(self, item.name, value)
         positives = (
             "reference_field_T",
             "reference_s_parameter",
@@ -113,6 +158,8 @@ class FRCPlasmaSurrogate:
             value = getattr(self, name)
             if not np.isfinite(value) or value <= 0.0:
                 raise ValueError(f"{name} must be finite and positive")
+        if not np.isfinite(self.s_compression_exponent):
+            raise ValueError("s_compression_exponent must be finite")
         if not (0.0 < self.atwood_number <= 1.0):
             raise ValueError("atwood_number must lie in (0, 1]")
 

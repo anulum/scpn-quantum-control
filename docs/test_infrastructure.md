@@ -176,6 +176,20 @@ dependency and skip dependency-gated tests. Record the actual environment,
 executed tests and skips; neither enrolment nor workflow configuration proves
 that a hosted run passed.
 
+### FRC calibration with the published solver
+
+The lane `fusion-core-frc-bridge-quality` installs `requirements-integration-scpn-fusion.txt`
+beside its environment and names the folder in `SCPN_FUSION_SOURCE`. The tests in
+`tests/test_fusion_core_frc_solver.py` pass it to the bridge as `repo_src`. Without the
+variable they are skipped, and the exact coverage of the bridge is then not reached. For a
+local run:
+
+```bash
+python -m pip install --no-deps --require-hashes --target build/scpn-fusion \
+  -r requirements-integration-scpn-fusion.txt
+SCPN_FUSION_SOURCE=build/scpn-fusion python -m pytest tests/test_fusion_core_frc_solver.py
+```
+
 ## Realtime runtime quality ratchet
 
 The runtime source and its two direct test owners form a fixed three-file

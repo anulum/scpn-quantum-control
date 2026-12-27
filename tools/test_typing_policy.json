@@ -1227,6 +1227,7 @@
         "tests/test_forecast_uncertainty.py",
         "tests/test_fusion_core_frc.py",
         "tests/test_fusion_core_frc_bridge_quality_gate.py",
+        "tests/test_fusion_core_frc_solver.py",
         "tests/test_gauge_lattice_crosscheck.py",
         "tests/test_general_unitary_quality_gate.py",
         "tests/test_generalised_parameter_shift_quality_gate.py",

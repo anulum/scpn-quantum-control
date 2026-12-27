@@ -597,13 +597,21 @@ Pure core; needs no fusion-core import. Accepts any object satisfying
 - `plasma_mass_density_kg_per_m3` ← `density_peak_m3 * mass_amu * u`
 
 Returns `(FRCPlasmaSurrogate, FusionCoreFRCCalibration)`. Fails closed on an
-unconverged equilibrium unless `require_converged=False`.
+unconverged equilibrium unless `require_converged=False`. Raises `ValueError` when
+`reference_field_T`, `elongation`, `mass_amu`, the equilibrium's `s_parameter`,
+`density_peak_m3` or `target_separatrix_radius_m`, or one of the ten fields of
+`base_surrogate` is no finite real number in its range. Booleans and text are not
+read as numbers. `R_null` is copied into the record without a range check.
 
 #### `calibrate_frc_surrogate_from_inputs(*, n0, T_i_eV, T_e_eV, R_s, B_ext, ..., repo_src=None)`
 
-Solves a fusion-core equilibrium (no-rotation Steinhauer limit) and delegates to
-the pure core. Builds a valid radial grid when none is supplied and imports
-`scpn_fusion.core.frc_rigid_rotor` lazily with an optional `repo_src` fallback.
+Solves a fusion-core equilibrium and delegates to the pure core. `theta_dot=0` gives
+the Steinhauer limit without rotation, any other rate the rotating closure of Rostoker
+and Qerushi. Builds a valid radial grid when none is supplied and imports
+`scpn_fusion.core.frc_rigid_rotor` lazily, from the folder `repo_src` when one is
+given. The solver is in the PyPI package `scpn-fusion`.
+`B_ext`, `elongation`, `mass_amu` and `base_surrogate` are checked before the
+solver is imported.
 
 #### `FRCEquilibriumLike`
 
@@ -618,7 +626,9 @@ the fusion-core-derived quantities and which surrogate fields were physics-deriv
 versus retained from the control-grade base surrogate. Every other surrogate field
 (compression exponent, Atwood number, perturbation wavelength, areal mass, initial
 perturbation, tilt threshold) is retained from the base surrogate because the radial
-equilibrium does not determine it.
+equilibrium does not determine it. Records issued by earlier releases load
+unchanged; a record that holds a Boolean or text in place of a positive quantity
+raises `ValueError`.
 
 ---
 
@@ -627,7 +637,7 @@ equilibrium does not determine it.
 | Module | External Package | Required? |
 |--------|-----------------|-----------|
 | `control_plasma_knm` | scpn-control | Optional (ImportError with instructions) |
-| `fusion_core_frc` | scpn-fusion-core | Optional (ImportError with instructions) |
+| `fusion_core_frc` | scpn-fusion | Optional (ImportError with instructions) |
 | `snn_adapter.ArcaneNeuronBridge` | sc-neurocore >= 3.14 | Optional (ImportError with instructions) |
 | `ssgf_adapter.SSGFQuantumLoop` | SCPN-CODEBASE (SSGFEngine) | Optional (runtime only) |
 | `orchestrator_adapter` | scpn-phase-orchestrator | No (works with any dict/object) |
