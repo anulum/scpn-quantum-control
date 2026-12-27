@@ -115,6 +115,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Fixed
 
+- The guide and the docstrings of CPDR state that the ideal values come from the complete state vector, whose cost
+  grows as 2^n. They promised a simulation in polynomial time.
 - **Inspect producer result** of the Studio can be used again when a file that replaced a running inspection could not
   be read.
 - An edit or a new file in the result import of the Studio withdraws the message about the earlier input. The view

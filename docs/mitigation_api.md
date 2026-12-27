@@ -307,15 +307,16 @@ Quantum Error Mitigation", arXiv:2412.09518 (Dec 2024).
 
 Generate near-Clifford training circuits by snapping non-Clifford
 rotation gates to their nearest Clifford angle (multiples of pi/2)
-and adding small perturbations. Since near-Clifford circuits can be
-simulated efficiently, compute their ideal expectation values. Run the
-same circuits on the noisy backend. Fit a linear regression
+and adding small perturbations. Compute their ideal expectation values
+from the complete state vector; time and memory grow as 2^n with the
+number of qubits. Run the same circuits on the noisy backend. Fit a
+linear regression
 `noisy = slope * ideal + intercept`. Invert the regression to correct
 the target circuit's noisy output.
 
-CPDR outperforms ZNE on IBM Eagle/Heron for deep circuits because it
-does not require circuit depth amplification. The training circuits
-have the same depth as the target — they just have different angles.
+The reference reports smaller errors than ZNE for deep circuits on IBM
+Eagle and Heron. CPDR does not amplify the depth: the training circuits
+have the depth of the target and different angles.
 
 #### `generate_training_circuits(target_circuit, n_training=20, perturbation_scale=0.1, seed=42)`
 

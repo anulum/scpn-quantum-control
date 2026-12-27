@@ -9,13 +9,13 @@
 
 Constructs near-Clifford training circuits by replacing non-Clifford
 rotation gates (RZ, RY, RX) with their nearest Clifford equivalent
-plus small perturbations. Ideal values are computed via Clifford
-simulation (polynomial time). Noisy values are measured on hardware.
-A regression model trained on (ideal, noisy) pairs corrects the
-target circuit's noisy output.
+plus small perturbations. Ideal values come from the complete state
+vector, so time and memory grow as 2^n with the number of qubits.
+Noisy values are measured on hardware. A regression model trained on
+(ideal, noisy) pairs corrects the target circuit's noisy output.
 
-Outperforms ZNE on IBM Eagle/Heron for deep circuits. Unlike ZNE,
-does not require circuit depth amplification.
+The reference reports smaller errors than ZNE for deep circuits on IBM
+Eagle and Heron. Unlike ZNE, the method does not amplify the depth.
 
 Reference:
     Zhang et al., "Clifford Perturbation Data Regression for Quantum
@@ -71,8 +71,8 @@ def generate_training_circuits(
     1. Snap to nearest Clifford angle
     2. Add a small random perturbation (Gaussian, σ = perturbation_scale)
 
-    This creates circuits that are structurally similar to the target
-    but close enough to Clifford for efficient ideal simulation.
+    The circuits have the structure and depth of the target and angles close to
+    Clifford angles.
     """
     rng = np.random.default_rng(seed)
     base = target_circuit.remove_final_measurements(inplace=False)
@@ -109,10 +109,11 @@ def compute_ideal_values(
     circuits: list[QuantumCircuit],
     observable_qubits: list[int] | None = None,
 ) -> list[float]:
-    """Compute ideal (noiseless) expectation values via statevector simulation.
+    """Compute ideal (noiseless) expectation values from the complete state vector.
 
-    For near-Clifford circuits this is efficient. Returns ⟨Z⟩ averaged
-    over observable_qubits, or all qubits if not specified.
+    Time and memory grow as 2^n with the number of qubits, near-Clifford angles
+    included. Returns ⟨Z⟩ averaged over observable_qubits, or all qubits if not
+    specified.
     """
     ideal_values = []
     for circuit in circuits:
