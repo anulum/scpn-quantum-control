@@ -156,6 +156,15 @@ def test_evidence_markdown_and_json_are_deterministic(
     markdown = render_topology_kernel_markdown(evidence)
     assert "representability, not independent generalisation" in markdown
     assert "| `ring` | 16 | 16 | 1.000000 |" in markdown
+    record = evidence.to_dict()
+    for label, field in (
+        ("Minimum teacher margin", "minimum_teacher_margin"),
+        ("Gram symmetry max error", "gram_symmetry_max_abs_error"),
+        ("Gram diagonal max error", "gram_diagonal_max_abs_error"),
+        ("Gram minimum eigenvalue", "gram_minimum_eigenvalue"),
+        ("Simultaneous relabeling max error", "permutation_max_abs_error"),
+    ):
+        assert f"- {label}: `{record[field]!r}`\n" in markdown
     json_path = tmp_path / "evidence.json"
     markdown_path = tmp_path / "evidence.md"
     returned = write_topology_kernel_evidence(evidence, json_path, markdown_path)
@@ -175,13 +184,16 @@ def test_check_accepts_another_processor_and_refuses_another_result(
     evidence: TopologyKernelEvidence,
     tmp_path: Path,
 ) -> None:
-    """The last bits and the kernel digests may differ; a result may not."""
+    """The last bits, the rounding noise and the kernel digests may differ; a result may not."""
     paths = (tmp_path / "evidence.json", tmp_path / "evidence.md")
 
     def commit(minimum_teacher_margin: float) -> None:
         changed = replace(
             evidence,
             minimum_teacher_margin=minimum_teacher_margin,
+            gram_symmetry_max_abs_error=6.661338147750939e-16,
+            gram_diagonal_max_abs_error=3.1e-15,
+            permutation_max_abs_error=8.881784197001252e-16,
             ring=replace(evidence.ring, kernel_digest="a" * 64),
         )
         digest = content_digest(changed.to_dict())

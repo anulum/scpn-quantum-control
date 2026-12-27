@@ -122,6 +122,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 - `--check` of the chimera, DLA/topology, topology-kernel and quantum-reservoir evidence programs accepts files that
   were built on another processor. The record carries the digest of its own content, and its report the numbers and
   digests of the record.
+- The report of the topology-kernel evidence gives its five numerical invariants with the twelve decimal places of the
+  record.
 - The reservoir guide names the content digest of the committed evidence.
 - The test-name audit, the public-artefact audit, the to-do policy guard and `scpn-bench` read tracked files whose
   names are not ASCII. `scpn-bench` says why Git could not compare the regenerated artefacts.

@@ -149,8 +149,8 @@ frozen dataset/evidence payloads.
 `permute_topology` and `permute_edge_features` use the same convention:
 `permutation[new_node]` is the original node represented at the new position.
 Applying both transformations together must preserve every fidelity. The
-committed four-node cyclic relabeling changes the primary probe Gram matrix by
-at most `4.441e-16`.
+committed four-node cyclic relabeling changes no entry of the primary probe Gram
+matrix by more than half of the twelfth decimal place, the last one of the record.
 
 Relabeling only the topology or only the edge features is a different
 experiment and is not required to preserve the kernel.
@@ -198,9 +198,9 @@ same features, split, ridge regularisation, and evaluation labels.
 | Zero-coupling topology | 8 | 16 | 0.5000 |
 | Classical RBF, gamma 0.2 | 8 | 16 | 0.5000 |
 
-The primary Gram matrix is symmetric to machine precision, has maximum
-diagonal error `1.998e-15`, and has minimum symmetrised eigenvalue
-`0.0015427469852438568`. These checks support correct finite-kernel
+The record keeps twelve decimal places. To this precision the primary Gram
+matrix is symmetric, its diagonal is one, and its minimum symmetrised eigenvalue
+is `0.001542746985`. These checks support correct finite-kernel
 construction; they do not promote the comparison into an advantage claim.
 
 Evidence content digest:

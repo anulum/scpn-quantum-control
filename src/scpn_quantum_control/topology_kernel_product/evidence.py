@@ -74,11 +74,16 @@ _TOPOLOGY_KERNEL_SUPPORT_CONTRACT: tuple[tuple[str, SupportStatus, str, str], ..
 )
 
 
+def _recorded_number(value: float) -> float:
+    """Return a number as the record keeps it, without platform drift."""
+    rounded = round(value, _NUMERIC_CUSTODY_DECIMALS)
+    return 0.0 if rounded == 0.0 else rounded
+
+
 def _canonicalise_evidence_numbers(value: object) -> object:
     """Normalise sub-precision platform drift before evidence custody."""
     if isinstance(value, float):
-        rounded = round(value, _NUMERIC_CUSTODY_DECIMALS)
-        return 0.0 if rounded == 0.0 else rounded
+        return _recorded_number(value)
     if isinstance(value, dict):
         return {str(key): _canonicalise_evidence_numbers(child) for key, child in value.items()}
     if isinstance(value, (list, tuple)):
@@ -508,11 +513,19 @@ def render_topology_kernel_markdown(evidence: TopologyKernelEvidence) -> str:
             "",
             "## Numerical invariants",
             "",
-            f"- Minimum teacher margin: `{evidence.minimum_teacher_margin:.16g}`",
-            f"- Gram symmetry max error: `{evidence.gram_symmetry_max_abs_error:.3e}`",
-            f"- Gram diagonal max error: `{evidence.gram_diagonal_max_abs_error:.3e}`",
-            f"- Gram minimum eigenvalue: `{evidence.gram_minimum_eigenvalue:.16g}`",
-            f"- Simultaneous relabeling max error: `{evidence.permutation_max_abs_error:.3e}`",
+            f"The record keeps {_NUMERIC_CUSTODY_DECIMALS} decimal places. An error of zero is "
+            "smaller than half of the last place.",
+            "",
+            *(
+                f"- {label}: `{_recorded_number(value)!r}`"
+                for label, value in (
+                    ("Minimum teacher margin", evidence.minimum_teacher_margin),
+                    ("Gram symmetry max error", evidence.gram_symmetry_max_abs_error),
+                    ("Gram diagonal max error", evidence.gram_diagonal_max_abs_error),
+                    ("Gram minimum eigenvalue", evidence.gram_minimum_eigenvalue),
+                    ("Simultaneous relabeling max error", evidence.permutation_max_abs_error),
+                )
+            ),
             "",
             "## Scope ledger",
             "",
