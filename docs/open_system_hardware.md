@@ -20,14 +20,23 @@ Full Lindblad evolution requires the density matrix ($4^n$ elements) —
 impossible on quantum hardware. The single-ancilla method avoids this by
 simulating dissipation through repeated system-environment interactions:
 
-1. **Coherent step:** Trotterised XY evolution on system qubits
-2. **Dissipation step:** Controlled-$R_y$ from each system qubit to
-   one ancilla qubit, with rotation angle $\theta = 2\arcsin(\sqrt{\gamma \cdot dt})$
-3. **Reset:** Measure and reset the ancilla
+1. **Coherent step:** first-order product formula of
+   [`compile_xy_trotter`](xy_compiler.md) on the system qubits
+2. **Dissipation step:** for each system qubit an $R_y(\theta)$ on the ancilla,
+   controlled by the state $|0\rangle$ of the system qubit, with
+   $\theta = 2\arcsin\sqrt{p}$ and $p = 1 - e^{-\gamma\,dt}$, then a CNOT from the
+   ancilla back to the system qubit
+3. **Reset** of the ancilla after each interaction
 
-After tracing out the ancilla, the system state has undergone amplitude
-damping at rate $\gamma$ per qubit per step. Repeating for $n_\text{steps}$
-dissipation rounds approximates continuous Lindblad dynamics.
+Tracing out the ancilla leaves the amplitude-damping channel with the Kraus operators
+$\mathrm{diag}(\sqrt{1-p}, 1)$ and $\sqrt{p}\,|1\rangle\langle 0|$ on each qubit. It is
+exact for one step $dt = t / n_\text{steps}$. The jump has the direction of
+[`LindbladKuramotoSolver`](lindblad.md) and of the trajectories below, so with
+`gamma_amp = gamma` all three follow the same master equation. The splitting between
+the coherent and the dissipative part gives an error that falls as $1/n_\text{steps}$.
+
+The CNOT is what makes the interaction damping. Without it the ancilla would only record
+the state of the qubit, which is dephasing.
 
 **Limitation:** This implements amplitude damping only. Pure dephasing
 requires a different ancilla protocol (not implemented).
@@ -67,9 +76,9 @@ stats = ancilla_circuit_stats(K, omega, t=0.1, trotter_reps=5,
     "n_qubits": int,          # total qubits (system + ancilla)
     "n_system": int,           # system qubits
     "n_ancilla": int,          # always 1
-    "n_cx_gates": int,         # CNOT count
+    "n_cx_gates": int,         # CNOTs; a controlled rotation is not counted as CNOTs
     "n_resets": int,           # ancilla reset count
-    "total_gates": int,        # analytic gate-count estimate
+    "total_gates": int,        # all instructions before the final measurement
     "n_dissipation_steps": int,
     "gamma": float,
 }
@@ -111,7 +120,7 @@ print(f"Resets: {stats['n_resets']}")
 | Ancilla count | 1 | 1 | 1 |
 | Reset protocol | Mid-circuit reset | Mid-circuit reset | Post-selection |
 | Hamiltonian | Kuramoto-XY | Generic | Heisenberg |
-| Hardware tested | IBM (via scpn-qc) | IBM | Simulation only |
+| Hardware tested | No, simulation only | IBM | Simulation only |
 
 ---
 
@@ -289,10 +298,10 @@ confidence claim from same-seed reproducibility.
 
 | Criterion | Lindblad | MCWF | Ancilla circuit |
 |-----------|----------|------|-----------------|
-| Error components | Adaptive integration tolerance | Sampling and jump-step error | Trotter error |
+| Error components | Adaptive integration tolerance | Sampling and jump-step error | Splitting and product-formula error, shot noise |
 | Memory | $O(4^n)$ | $O(2^n)$ | $O(n)$ qubits |
 | Capacity | Admit the full density workspace/history | Admit state and complete sample histories | Target-specific admission |
-| Hardware-executable | No | No | Yes (IBM, etc.) |
+| Hardware-executable | No | No | On targets with mid-circuit reset |
 | Parallelisable | No | Yes (per trajectory) | Yes (shots) |
 
 ---

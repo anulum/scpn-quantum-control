@@ -140,42 +140,28 @@ class TestOpenSystemPipeline:
         assert mcwf["total_jumps"] == 0, "No jumps expected at zero damping"
 
     def test_ancilla_circuit_consistent_with_lindblad(self) -> None:
-        """The ancilla Lindblad circuit is valid for the Lindblad solver's parameters."""
-        from scpn_quantum_control.phase.ancilla_lindblad import (
-            ancilla_circuit_stats,
-            build_ancilla_lindblad_circuit,
-        )
+        """The ancilla circuit reaches the purity and the synchronisation of the solver."""
+        from qiskit.quantum_info import DensityMatrix, partial_trace
+
+        from scpn_quantum_control.phase.ancilla_lindblad import build_ancilla_lindblad_circuit
         from scpn_quantum_control.phase.lindblad import LindbladKuramotoSolver
+        from scpn_quantum_control.phase.xy_compiler import compile_xy_trotter
 
         n = 2
         K = np.array([[0, 0.5], [0.5, 0]])
         omega = np.array([1.0, 1.2])
 
-        # Lindblad result (reference)
-        solver = LindbladKuramotoSolver(n, K, omega, gamma_amp=0.05)
-        lindblad = solver.run(t_max=0.5, dt=0.1)
-        assert lindblad["purity"][-1] < 1.0
+        solver = LindbladKuramotoSolver(n, K, omega, gamma_amp=0.3)
+        prepared = DensityMatrix(compile_xy_trotter(K, omega, t=0.0)).data
+        lindblad = solver.run(t_max=0.5, dt=0.1, initial_density_matrix=prepared)
+        assert lindblad["purity"][-1] < 0.99
 
-        # Ancilla circuit for the same system
-        qc = build_ancilla_lindblad_circuit(
-            K,
-            omega,
-            t=0.5,
-            gamma=0.05,
-            n_dissipation_steps=3,
-        )
-        stats = ancilla_circuit_stats(
-            K,
-            omega,
-            t=0.5,
-            gamma=0.05,
-            n_dissipation_steps=3,
-        )
-
-        assert qc.num_qubits == n + 1
-        assert stats["n_system"] == n
-        assert stats["n_ancilla"] == 1
-        assert stats["n_resets"] > 0
+        qc = build_ancilla_lindblad_circuit(K, omega, t=0.5, gamma=0.3, n_dissipation_steps=20)
+        qc.remove_final_measurements()
+        rho = partial_trace(DensityMatrix(qc), [n]).data
+        np.testing.assert_allclose(rho, lindblad["rho_final"], atol=5e-3)
+        np.testing.assert_allclose(solver.purity(rho), lindblad["purity"][-1], atol=5e-3)
+        np.testing.assert_allclose(solver.order_parameter(rho), lindblad["R"][-1], atol=5e-3)
 
 
 class TestHardwareReadyPipeline:

@@ -114,11 +114,12 @@ Hardware-executable circuit for open-system dynamics using 1 ancilla qubit
 with repeated reset. Each dissipation step:
 
 1. Coherent Trotter evolution on system qubits
-2. Controlled-Ry from each system qubit to ancilla ($\theta \propto \sqrt{\gamma \cdot dt}$)
-3. Reset ancilla
+2. For each system qubit an $R_y$ on the ancilla, controlled by its state $|0\rangle$, with
+   $\theta = 2\arcsin\sqrt{1 - e^{-\gamma\,dt}}$, and a CNOT from the ancilla back
+3. Reset of the ancilla after each interaction
 
-This implements amplitude damping without density matrix representation.
-Runs on IBM hardware with mid-circuit measurement and reset.
+This implements amplitude damping without density matrix representation, with the
+jump direction of the [Lindblad solver](lindblad.md). A target needs mid-circuit reset.
 
 Based on Cattaneo et al., PRR 6, 043321 (2024).
 
@@ -136,13 +137,13 @@ print(f"CX gates: {stats['n_cx_gates']}, Resets: {stats['n_resets']}")
 ```
 
 `ancilla_circuit_stats(...)` returns the typed `AncillaCircuitStats` envelope:
-qubit counts, CX/reset counts, total gate estimate, dissipation-step count, and
-the validated damping rate. The circuit and stats APIs use explicit `float64`
-array contracts for `K` and `omega`.
+qubit counts, CX/reset counts, the total of all instructions before the measurement,
+dissipation-step count, and the validated damping rate. The circuit and stats APIs use
+explicit `float64` array contracts for `K` and `omega`.
 
-**Tests:** module and contract suites cover circuit shape, reset scaling,
-finite-time damping angles, validation, stats consistency, and QASM-export
-workflow integration.
+**Tests:** the analytic channel of one oscillator, convergence to the exact master
+equation, counts against the built circuit, validation, and QASM-export workflow
+integration.
 
 ---
 

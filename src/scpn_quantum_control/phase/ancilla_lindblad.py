@@ -8,14 +8,25 @@
 """Simulate open-system Kuramoto-XY dynamics with one ancilla qubit.
 
 Instead of representing the full density matrix (exponentially expensive),
-this method uses repeated interactions with a single environment qubit
-that is reset after each interaction step. Each step applies:
+this method lets every system qubit interact with one environment qubit that is
+reset after each interaction. One dissipation step applies:
 
-  1. System-ancilla entangling gate (controlled Ry with angle ∝ √γ·dt)
-  2. Measure and reset ancilla
-  3. Continue with system in partially decohered state
+  1. the coherent evolution of :func:`~scpn_quantum_control.phase.xy_compiler.compile_xy_trotter`,
+  2. for each system qubit a ``Ry`` on the ancilla controlled by the state ``|0>`` of
+     the system qubit, then a CNOT from the ancilla back to it,
+  3. a reset of the ancilla after each interaction.
 
-This implements amplitude damping at rate γ per qubit per step.
+The rotation excites the ancilla with probability ``p = 1 - exp(-gamma dt)``, and the
+CNOT moves the system qubit to ``|1>`` in that case. Tracing out the ancilla leaves the
+amplitude-damping channel with the Kraus operators ``diag(sqrt(1 - p), 1)`` and
+``sqrt(p) |1><0|``. This is the jump ``sigma_minus`` of
+:class:`~scpn_quantum_control.phase.lindblad.LindbladKuramotoSolver` and of the
+trajectories in :mod:`~scpn_quantum_control.phase.tensor_jump`, so that all three follow
+the same master equation. Without the CNOT the interaction would only record the state
+of the qubit, which is dephasing.
+
+The channel is exact for one step. Splitting it from the coherent evolution, and the
+product formula inside a step, give errors that fall with the number of steps.
 
 Reference: Cattaneo et al., PRR 6, 043321 (2024);
 Hu et al., arXiv:2312.05371 (2023).
@@ -29,11 +40,19 @@ import numpy as np
 from numpy.typing import NDArray
 from qiskit import ClassicalRegister, QuantumCircuit, QuantumRegister
 
+from .xy_compiler import compile_xy_trotter, xy_terms
+
 FloatArray: TypeAlias = NDArray[np.float64]
 
 
+#: Instructions of one coupling gate: two CNOTs and six rotations.
+_GATES_PER_COUPLING = 8
+#: Instructions of one interaction: ``X``, controlled rotation, ``X``, CNOT and reset.
+_GATES_PER_INTERACTION = 5
+
+
 class AncillaCircuitStats(TypedDict):
-    """Resource estimate for a single-ancilla Lindblad circuit."""
+    """Resources of a single-ancilla Lindblad circuit."""
 
     n_qubits: int
     n_system: int
@@ -82,69 +101,52 @@ def build_ancilla_lindblad_circuit(
     Parameters
     ----------
     K : array (n, n)
-        Coupling matrix.
+        Real coupling matrix, symmetrised before use.
     omega : array (n,)
         Natural frequencies.
     t : float
         Total evolution time.
     trotter_reps : int
-        Trotter steps for coherent evolution.
+        First-order product-formula steps in each dissipation round.
     gamma : float
-        Amplitude damping rate.
+        Amplitude damping rate of every oscillator.
     n_dissipation_steps : int
         Number of dissipation rounds (ancilla reset cycles).
 
     Returns
     -------
     QuantumCircuit
-        Circuit with n system qubits + 1 ancilla qubit.
+        Circuit with n system qubits + 1 ancilla qubit. It starts with the product
+        state ``Ry(omega_i mod 2 pi)`` and ends with a measurement of the system.
 
     Raises
     ------
     ValueError
-        If the evolution time or damping rate is non-finite or negative, or if
-        either step count is non-positive.
+        If the evolution time or damping rate is non-finite or negative, if
+        either step count is non-positive, or for a malformed problem.
 
     """
     _validate_parameters(t, trotter_reps, gamma, n_dissipation_steps)
-    n = K.shape[0]
+    n = len(omega)
     sys_reg = QuantumRegister(n, "sys")
     anc_reg = QuantumRegister(1, "anc")
     cl_reg = ClassicalRegister(n, "meas")
     qc = QuantumCircuit(sys_reg, anc_reg, cl_reg)
 
-    # Initial state preparation
+    dt = t / n_dissipation_steps
+    coherent = compile_xy_trotter(K, omega, dt, trotter_reps, prepare=False)
+    angle = _amplitude_damping_angle(gamma, dt)
+
     for i in range(n):
         qc.ry(float(omega[i]) % (2 * np.pi), sys_reg[i])
-
-    dt_coherent = t / n_dissipation_steps
-    dt_trotter = dt_coherent / trotter_reps
-
-    for _diss_step in range(n_dissipation_steps):
-        # Coherent evolution (Trotter)
-        for _rep in range(trotter_reps):
-            # Z terms
-            for i in range(n):
-                if abs(omega[i]) > 1e-15:
-                    qc.rz(omega[i] * dt_trotter, sys_reg[i])
-            # XY coupling terms
-            for i in range(n):
-                for j in range(i + 1, n):
-                    if abs(K[i, j]) > 1e-15:
-                        qc.cx(sys_reg[i], sys_reg[j])
-                        qc.rx(2 * K[i, j] * dt_trotter, sys_reg[j])
-                        qc.cx(sys_reg[i], sys_reg[j])
-
-        # Dissipation: interact each system qubit with ancilla.  The finite-time
-        # amplitude-damping probability is p = 1 - exp(-gamma * dt), so the
-        # controlled rotation angle is 2 asin(sqrt(p)).
-        angle = _amplitude_damping_angle(gamma, dt_coherent)
-
+    for _ in range(n_dissipation_steps):
+        qc.compose(coherent, sys_reg, inplace=True)
         for i in range(n):
+            qc.x(sys_reg[i])
             qc.cry(angle, sys_reg[i], anc_reg[0])
+            qc.x(sys_reg[i])
+            qc.cx(anc_reg[0], sys_reg[i])
             qc.reset(anc_reg[0])
-
-    # Final measurement
     qc.measure(sys_reg, cl_reg)
 
     return qc
@@ -158,56 +160,53 @@ def ancilla_circuit_stats(
     gamma: float = 0.05,
     n_dissipation_steps: int = 3,
 ) -> AncillaCircuitStats:
-    """Estimate circuit resources without building the full circuit.
+    """Count the instructions of the circuit without building it.
 
     Parameters
     ----------
     K : array (n, n)
-        Coupling matrix whose non-zero upper-triangle entries define exchange
-        interactions.
+        Real coupling matrix, symmetrised before use.
     omega : array (n,)
-        Natural-frequency vector retained for parity with the circuit builder.
+        Natural frequencies.
     t : float
         Total evolution time. It is validated but does not change gate counts.
     trotter_reps : int
-        Trotter steps per dissipation round.
+        First-order product-formula steps in each dissipation round.
     gamma : float
-        Amplitude-damping rate recorded in the returned estimate.
+        Amplitude-damping rate recorded in the result.
     n_dissipation_steps : int
         Number of dissipation rounds and ancilla-reset cycles.
 
     Returns
     -------
     AncillaCircuitStats
-        System/ancilla qubit counts, controlled-X and reset counts, total gate
-        estimate, dissipation-step count, and damping rate.
+        System/ancilla qubit counts, CNOT and reset counts, the total of all
+        instructions before the final measurement, dissipation-step count, and damping
+        rate. A controlled rotation is counted once and not as CNOTs.
 
     Raises
     ------
     ValueError
-        If the evolution time or damping rate is non-finite or negative, or if
-        either step count is non-positive.
+        If the evolution time or damping rate is non-finite or negative, if
+        either step count is non-positive, or for a malformed problem.
 
     """
     _validate_parameters(t, trotter_reps, gamma, n_dissipation_steps)
-    n = K.shape[0]
-    n_couplings = sum(1 for i in range(n) for j in range(i + 1, n) if abs(K[i, j]) > 1e-15)
-
-    cx_per_trotter = 2 * n_couplings
-    rz_per_trotter = n
-    rx_per_trotter = n_couplings
-
-    gates_per_trotter = rz_per_trotter + cx_per_trotter + rx_per_trotter
-    gates_coherent = gates_per_trotter * trotter_reps * n_dissipation_steps
-    gates_dissipation = 2 * n * n_dissipation_steps  # cry + reset per qubit per step
+    terms = xy_terms(K, omega)
+    n = len(omega)
+    couplings = sum(term.second is not None for term in terms)
+    fields = len(terms) - couplings
+    per_step = fields + _GATES_PER_COUPLING * couplings
+    rounds = trotter_reps * n_dissipation_steps
+    interactions = n * n_dissipation_steps
 
     return {
         "n_qubits": n + 1,
         "n_system": n,
         "n_ancilla": 1,
-        "n_cx_gates": cx_per_trotter * trotter_reps * n_dissipation_steps,
-        "n_resets": n * n_dissipation_steps,
-        "total_gates": gates_coherent + gates_dissipation + n,  # +n for initial Ry
+        "n_cx_gates": 2 * couplings * rounds + interactions,
+        "n_resets": interactions,
+        "total_gates": n + per_step * rounds + _GATES_PER_INTERACTION * interactions,
         "n_dissipation_steps": n_dissipation_steps,
         "gamma": gamma,
     }

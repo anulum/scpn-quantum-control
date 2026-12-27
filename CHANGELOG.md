@@ -107,6 +107,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   and 1.1.
 - `scripts/generate_native_decomposition_readiness.py` names its files after the day of the record and refuses to
   replace one.
+- `ancilla_circuit_stats` counts every instruction before the measurement and the CNOTs of the dissipation.
 
 ### Fixed
 
@@ -114,6 +115,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   Kuramoto-XY Hamiltonian. The former gate only rotated the second qubit, and the former field had half of the angle
   and the opposite sign.
 - `routed_layout_depth` accepts an iterable of edges, as documented.
+- `build_ancilla_lindblad_circuit` applies amplitude damping with the jump of `LindbladKuramotoSolver` and the coherent
+  evolution of `compile_xy_trotter`. The former circuit applied dephasing.
 - The hardening audit of the differentiable modules lists `phase/qnode_execution_counts.py` and
   `phase/qnode_shared_probes.py` with their tests.
 - The coverage of the Studio's browser journeys leaves out the statements that React Fast Refresh adds to a component
