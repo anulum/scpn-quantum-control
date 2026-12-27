@@ -516,7 +516,8 @@ The run fails closed when `base_config` pins an explicit search or relaxation
 configuration (the sweep must bind each instance's seed into both arms) and
 shares one host-readiness verdict across every instance. Providers are
 injectable as in §2d. The CLI is `scripts/run_layout_relaxation_experiment.py`;
-the artifact lands in `data/layout_relaxation_experiment/`.
+the artifact lands in `data/layout_relaxation_experiment/`, named after all settings, and
+an existing one is never overwritten.
 
 ---
 

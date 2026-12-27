@@ -1,0 +1,419 @@
+{
+  "baseline_cost_std": 0.668042657122685,
+  "baseline_mean_cost": 99.9638909090909,
+  "config": {
+    "base": {
+      "candidate_region": "dynq_region",
+      "dynq_min_qubits": 3,
+      "dynq_resolution": 1.0,
+      "include_relaxation": false,
+      "optimization_level": 1,
+      "order": 1,
+      "relaxation": null,
+      "reps": 5,
+      "reserved_core": 0,
+      "search": {
+        "max_sweeps": 20,
+        "n_restarts": 4,
+        "order": 1,
+        "reps": 5,
+        "seed": 0,
+        "t": 0.1,
+        "weights": null
+      },
+      "seed": 0,
+      "t": 0.1
+    },
+    "instances": [
+      {
+        "candidate_region": "dynq_region",
+        "label": "two_cluster_seed0",
+        "seed": 0
+      },
+      {
+        "candidate_region": "dynq_region",
+        "label": "two_cluster_seed1",
+        "seed": 1
+      },
+      {
+        "candidate_region": "dynq_region",
+        "label": "two_cluster_seed2",
+        "seed": 2
+      },
+      {
+        "candidate_region": "dynq_region",
+        "label": "two_cluster_seed3",
+        "seed": 3
+      },
+      {
+        "candidate_region": "dynq_region",
+        "label": "two_cluster_seed4",
+        "seed": 4
+      },
+      {
+        "candidate_region": "dynq_region",
+        "label": "two_cluster_seed5",
+        "seed": 5
+      },
+      {
+        "candidate_region": "dynq_region",
+        "label": "two_cluster_seed6",
+        "seed": 6
+      },
+      {
+        "candidate_region": "dynq_region",
+        "label": "two_cluster_seed7",
+        "seed": 7
+      },
+      {
+        "candidate_region": "dynq_region",
+        "label": "two_cluster_seed8",
+        "seed": 8
+      },
+      {
+        "candidate_region": "dynq_region",
+        "label": "two_cluster_seed9",
+        "seed": 9
+      },
+      {
+        "candidate_region": "full_device",
+        "label": "full_device_seed0",
+        "seed": 0
+      }
+    ]
+  },
+  "host": {
+    "blockers": [
+      "cpu0 governor is 'powersave'; set it to 'performance' for stable benchmark timing",
+      "host load 78.80 exceeds the isolated threshold 1.00; quiesce concurrent jobs"
+    ],
+    "frequency_mhz": 3600.0,
+    "governor": "powersave",
+    "governor_is_stable": false,
+    "load_average": [
+      78.7998046875,
+      76.6787109375,
+      75.255859375
+    ],
+    "load_is_low": false,
+    "ready": false,
+    "reserved_core": 0
+  },
+  "losses": 7,
+  "notes": [
+    "RESEARCH: relaxed-then-rounded layout search under a preregistered protocol; results are research observations, not a promoted capability",
+    "best true cost is the seeded routed-layout cost: a routed-depth measurement combined with Trotter-error and infidelity models, not a hardware measurement",
+    "the relaxation's true-cost budget is bound per instance to the discrete optimiser's n_evaluations (the preregistered budget match)",
+    "selection wall-times measured on a shared host: advisory only"
+  ],
+  "null_hypothesis_rejected": false,
+  "outcomes": [
+    {
+      "baseline_cost": 100.0548,
+      "baseline_depth": 100,
+      "baseline_layout": [
+        1,
+        0,
+        2,
+        3
+      ],
+      "baseline_success_probability": 0.803860356779136,
+      "budget": 24,
+      "candidate_region": "dynq_region",
+      "cost_delta": 6.0,
+      "label": "two_cluster_seed0",
+      "relaxation_cost": 106.0548,
+      "relaxation_depth": 106,
+      "relaxation_layout": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "relaxation_success_probability": 0.8022606940659914,
+      "relaxation_true_evaluations": 6,
+      "seed": 0
+    },
+    {
+      "baseline_cost": 99.0548,
+      "baseline_depth": 99,
+      "baseline_layout": [
+        1,
+        0,
+        2,
+        3
+      ],
+      "baseline_success_probability": 0.8070935768609834,
+      "budget": 20,
+      "candidate_region": "dynq_region",
+      "cost_delta": 6.0,
+      "label": "two_cluster_seed1",
+      "relaxation_cost": 105.0548,
+      "relaxation_depth": 105,
+      "relaxation_layout": [
+        3,
+        2,
+        1,
+        0
+      ],
+      "relaxation_success_probability": 0.7942557625143383,
+      "relaxation_true_evaluations": 4,
+      "seed": 1
+    },
+    {
+      "baseline_cost": 100.0548,
+      "baseline_depth": 100,
+      "baseline_layout": [
+        3,
+        1,
+        2,
+        0
+      ],
+      "baseline_success_probability": 0.8030565012721657,
+      "budget": 20,
+      "candidate_region": "dynq_region",
+      "cost_delta": 0.0,
+      "label": "two_cluster_seed2",
+      "relaxation_cost": 100.0548,
+      "relaxation_depth": 100,
+      "relaxation_layout": [
+        3,
+        1,
+        2,
+        0
+      ],
+      "relaxation_success_probability": 0.8030565012721657,
+      "relaxation_true_evaluations": 4,
+      "seed": 2
+    },
+    {
+      "baseline_cost": 99.0548,
+      "baseline_depth": 99,
+      "baseline_layout": [
+        2,
+        0,
+        1,
+        3
+      ],
+      "baseline_success_probability": 0.801447169606289,
+      "budget": 21,
+      "candidate_region": "dynq_region",
+      "cost_delta": 8.0,
+      "label": "two_cluster_seed3",
+      "relaxation_cost": 107.0548,
+      "relaxation_depth": 107,
+      "relaxation_layout": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "relaxation_success_probability": 0.7879049252918033,
+      "relaxation_true_evaluations": 5,
+      "seed": 3
+    },
+    {
+      "baseline_cost": 100.0548,
+      "baseline_depth": 100,
+      "baseline_layout": [
+        1,
+        2,
+        3,
+        0
+      ],
+      "baseline_success_probability": 0.7982365690543817,
+      "budget": 21,
+      "candidate_region": "dynq_region",
+      "cost_delta": 6.0,
+      "label": "two_cluster_seed4",
+      "relaxation_cost": 106.0548,
+      "relaxation_depth": 106,
+      "relaxation_layout": [
+        3,
+        2,
+        1,
+        0
+      ],
+      "relaxation_success_probability": 0.7990500499910526,
+      "relaxation_true_evaluations": 5,
+      "seed": 4
+    },
+    {
+      "baseline_cost": 100.0548,
+      "baseline_depth": 100,
+      "baseline_layout": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "baseline_success_probability": 0.8006529572041357,
+      "budget": 21,
+      "candidate_region": "dynq_region",
+      "cost_delta": 0.0,
+      "label": "two_cluster_seed5",
+      "relaxation_cost": 100.0548,
+      "relaxation_depth": 100,
+      "relaxation_layout": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "relaxation_success_probability": 0.8006529572041357,
+      "relaxation_true_evaluations": 6,
+      "seed": 5
+    },
+    {
+      "baseline_cost": 101.0548,
+      "baseline_depth": 101,
+      "baseline_layout": [
+        1,
+        0,
+        2,
+        3
+      ],
+      "baseline_success_probability": 0.8014463633287104,
+      "budget": 22,
+      "candidate_region": "dynq_region",
+      "cost_delta": 5.0,
+      "label": "two_cluster_seed6",
+      "relaxation_cost": 106.0548,
+      "relaxation_depth": 106,
+      "relaxation_layout": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "relaxation_success_probability": 0.7974471427763521,
+      "relaxation_true_evaluations": 6,
+      "seed": 6
+    },
+    {
+      "baseline_cost": 101.0548,
+      "baseline_depth": 101,
+      "baseline_layout": [
+        2,
+        0,
+        1,
+        3
+      ],
+      "baseline_success_probability": 0.79903801139279,
+      "budget": 23,
+      "candidate_region": "dynq_region",
+      "cost_delta": 0.0,
+      "label": "two_cluster_seed7",
+      "relaxation_cost": 101.0548,
+      "relaxation_depth": 101,
+      "relaxation_layout": [
+        2,
+        0,
+        1,
+        3
+      ],
+      "relaxation_success_probability": 0.79903801139279,
+      "relaxation_true_evaluations": 5,
+      "seed": 7
+    },
+    {
+      "baseline_cost": 100.0548,
+      "baseline_depth": 100,
+      "baseline_layout": [
+        2,
+        0,
+        1,
+        3
+      ],
+      "baseline_success_probability": 0.8006433108604453,
+      "budget": 24,
+      "candidate_region": "dynq_region",
+      "cost_delta": 6.0,
+      "label": "two_cluster_seed8",
+      "relaxation_cost": 106.0548,
+      "relaxation_depth": 106,
+      "relaxation_layout": [
+        3,
+        2,
+        0,
+        1
+      ],
+      "relaxation_success_probability": 0.7998498950605005,
+      "relaxation_true_evaluations": 4,
+      "seed": 8
+    },
+    {
+      "baseline_cost": 99.0548,
+      "baseline_depth": 99,
+      "baseline_layout": [
+        1,
+        3,
+        2,
+        0
+      ],
+      "baseline_success_probability": 0.8014471696062891,
+      "budget": 21,
+      "candidate_region": "dynq_region",
+      "cost_delta": 0.0,
+      "label": "two_cluster_seed9",
+      "relaxation_cost": 99.0548,
+      "relaxation_depth": 99,
+      "relaxation_layout": [
+        1,
+        3,
+        2,
+        0
+      ],
+      "relaxation_success_probability": 0.8014471696062891,
+      "relaxation_true_evaluations": 6,
+      "seed": 9
+    },
+    {
+      "baseline_cost": 100.0548,
+      "baseline_depth": 100,
+      "baseline_layout": [
+        1,
+        0,
+        2,
+        3
+      ],
+      "baseline_success_probability": 0.803860356779136,
+      "budget": 214,
+      "candidate_region": "full_device",
+      "cost_delta": 22.0,
+      "label": "full_device_seed0",
+      "relaxation_cost": 122.0548,
+      "relaxation_depth": 122,
+      "relaxation_layout": [
+        2,
+        1,
+        3,
+        4
+      ],
+      "relaxation_success_probability": 0.19481558315206624,
+      "relaxation_true_evaluations": 5,
+      "seed": 0
+    }
+  ],
+  "preregistration": "docs/layout_relaxation_preregistration.md",
+  "provenance": {
+    "command": "scripts/run_layout_relaxation_experiment.py",
+    "dependencies": {
+      "numpy": "2.5.5",
+      "python": "3.12.16",
+      "qiskit": "2.6.3",
+      "quimb": "not installed",
+      "qutip": "5.4.0",
+      "scipy": "1.18.1"
+    },
+    "git_commit": "459536e37f973f2d9d32011dbfeaeeed005f7dcb"
+  },
+  "relaxation_cost_std": 6.016506221008835,
+  "relaxation_mean_cost": 105.32752727272727,
+  "research_label": "RESEARCH: relaxed-then-rounded layout search under a preregistered protocol; results are research observations, not a promoted capability",
+  "schema_version": "1.1",
+  "ties": 4,
+  "timing_grade": "advisory_shared_host",
+  "verdict": "no_gain: the relaxation does not beat the discrete baseline's mean best true cost at matched budget (the preregistered null hypothesis stands)",
+  "wins": 0
+}

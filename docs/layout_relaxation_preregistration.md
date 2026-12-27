@@ -121,7 +121,22 @@ discrete baseline's `n_evaluations`:
   optimiser (`dynq_qubit_mapping.md` §7.5) remains the production
   recommendation, and no isolated-host promotion case exists on this evidence.
 
-Measured table and honest reading: `dynq_qubit_mapping.md` §8.5; artifact:
+### Repetition on the corrected circuit (2026-12-27)
+
+The circuit of the first run used a two-qubit gate that did not couple the oscillators,
+so its costs do not belong to the Kuramoto-XY evolution. The protocol of §4 was repeated
+unchanged with the exact interaction gate:
+
+- **wins/ties/losses = 0/4/7**; baseline mean best cost 99.964 ± 0.668, relaxation
+  105.328 ± 6.017 (population std).
+- **The null hypothesis stands again: no gain.** On the full-device instance the
+  relaxation lost by +22 at a budget of 214 evaluations. The consequences above
+  are unchanged.
+
+Record:
+`data/layout_relaxation_experiment/layout_relaxation_experiment_n4_t0.1_reps5_order1_seeds0-9_device0.json`.
+
+Measured table and honest reading: `dynq_qubit_mapping.md` §8.5; artifact of the first run:
 `data/layout_relaxation_experiment/layout_relaxation_experiment_n4_seeds0-9.json`.
 The callable configuration, result, projection, surrogate, and search contracts
 are documented in the

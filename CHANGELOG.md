@@ -37,6 +37,9 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Added
 
+- Records of 2026-12-27 for the corrected Kuramoto-XY circuit: the layout-method comparison in both orders of the
+  product formula, the layout-relaxation experiment and the readiness of the native decomposition. The earlier records
+  are unchanged.
 - `scpn-studio-run differentiate` names on its error output whether the native engine is missing, incomplete, cannot
   be loaded or lacks the function. The sealed record is unchanged.
 - `gradient_debugger_unit_specs` returns copies of the committed specifications, and
@@ -70,6 +73,9 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Changed
 
+- The guides of the layout methods and of the XY compiler, the preregistration of the layout relaxation and the roadmap
+  state the new measurements. The relaxation shows no gain again (0 wins, 4 ties, 7 losses), and the decision on the
+  native decomposition is `blocked_no_resource_gain_vs_current_xy`.
 - `FRCPlasmaSurrogate` stores each of its ten fields as a Python float.
 - `calibrate_frc_surrogate_from_inputs` checks the field, the elongation, the ion mass and the base surrogate before it
   imports the solver.

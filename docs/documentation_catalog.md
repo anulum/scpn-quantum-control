@@ -4,7 +4,7 @@ The primary navigation stays intentionally compact. This catalog keeps every
 public guide, evidence note, contract, campaign protocol, and reference page
 discoverable without crowding the main learning path.
 
-Current inventory: **385 public pages**; **164** are in the
+Current inventory: **386 public pages**; **164** are in the
 primary navigation and the remainder are indexed here.
 
 Labels marked `catalog` are intentionally outside the primary navigation; they
@@ -123,6 +123,7 @@ are still built, link-checked, searchable, and public.
 | [Phase 3 Multi-Circuit QEC Readiness](campaigns/phase3_multicircuit_qec_readiness_2026-05-07.md) | catalog | Date: 2026-05-07 |
 | [Phase 3 Multi-Device DLA Manifest](campaigns/phase3_multidevice_dla_manifest_2026-05-06.md) | catalog | Date: 2026-05-06 |
 | [Phase 3 Native Decomposition Readiness](campaigns/phase3_native_decomposition_readiness_2026-05-07.md) | catalog | Date: 2026-05-07 |
+| [Phase 3 Native Decomposition Readiness](campaigns/phase3_native_decomposition_readiness_2026-12-27.md) | catalog | Date: 2026-12-27 |
 | [Phase 3 State/Layout DLA Manifest](campaigns/phase3_state_layout_dla_manifest_2026-05-07.md) | catalog | Date: 2026-05-07 Backend: ibm_marrakesh Jobs: ibm-run-aabcf620230b1438, ibm-run-eea172711aa52b78 Raw-count SHA256: 03068ddaa9794f1ac19614e700887a84dd013cd5af107f49b39c3cff9e5674ac |
 | [Phase 3 VQS Alternative Readiness](campaigns/phase3_vqs_alternative_readiness_2026-05-07.md) | catalog | Date: 2026-05-07 |
 | [QBER Re-Run With Committed Basis Metadata](campaigns/qkd_qber_basis_metadata_prereg_2026-07-17.md) | catalog | Date: 2026-07-17 |

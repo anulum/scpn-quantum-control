@@ -17,7 +17,7 @@
 | Example files | 43 |
 | Optional extras | 43 |
 | Python test files | 1709 |
-| Public documentation pages | 385 |
+| Public documentation pages | 386 |
 | GitHub Actions workflows | 45 |
 
 Evidence boundary: this snapshot is a static inventory. Performance, coverage, hardware, and scientific-fidelity claims require their own committed evidence artefacts.

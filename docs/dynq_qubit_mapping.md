@@ -757,8 +757,8 @@ module) and is measured in §8.4.
 `hardware/kuramoto_layout_relaxation.py` carries a **research-labelled**
 alternative to the §7.5 discrete search: an annealed Sinkhorn relaxation over
 placement logits (Mena et al., arXiv:1802.08665) descending a differentiable
-SWAP-distance surrogate `S(P) = Σ K_ij (P D Pᵀ)_ij` (closed-form gradient
-`K P D`, straight-through to the logits per Jang et al., arXiv:1611.01144),
+SWAP-distance surrogate `S(P) = Σ |K_ij| (P D Pᵀ)_ij` (closed-form gradient
+`|K| P D`, straight-through to the logits per Jang et al., arXiv:1611.01144),
 with Hungarian rounding after each temperature. Every rounded candidate is
 scored with the **true seeded §7.4 cost** under a preregistered evaluation
 budget — the surrogate never enters the comparison. The open question,
@@ -813,16 +813,27 @@ coupler (3, 4) with error 0.05, a noisier cluster 4–7), 4-qubit all-to-all XY
 problem, `t = 0.1`, `reps = 5`, shared seed 7. Reproduce with:
 
 ```bash
-PYTHONPATH=. python scripts/run_layout_method_comparison.py
+PYTHONPATH=. python scripts/run_layout_method_comparison.py --out-dir OUTPUT
+PYTHONPATH=. python scripts/run_layout_method_comparison.py --order 2 --out-dir OUTPUT
 ```
 
-| Method | Layout | Routed depth | 2Q gates | Est. success prob. | R proxy | Selection time (s) |
-|---|---|---|---|---|---|---|
-| dynq | [0, 1, 2, 3] | 104 | 81 | 0.7958 | 0.7412 | 0.019 |
-| dynq+kuramoto_opt | [2, 1, 0, 3] | **98** | **78** | **0.8063** | **0.7509** | 8.245 |
-| sabre | [6, 5, 4, 7] | 98 | 78 | 0.4028 | 0.3751 | 0.052 |
+First-order circuit:
 
-Reading the table honestly:
+| Method | Layout | Routed depth | 2Q gates | Est. success prob. | R proxy |
+|---|---|---|---|---|---|
+| dynq | [0, 1, 2, 3] | 106 | 81 | 0.7935 | 0.7445 |
+| dynq+kuramoto_opt | [2, 0, 1, 3] | 101 | 78 | 0.7990 | 0.7497 |
+| sabre | [2, 1, 0, 3] | 104 | 78 | 0.7998 | 0.7504 |
+
+Second-order circuit:
+
+| Method | Layout | Routed depth | 2Q gates | Est. success prob. | R proxy |
+|---|---|---|---|---|---|
+| dynq | [0, 1, 2, 3] | 184 | 136 | 0.6828 | 0.6374 |
+| dynq+kuramoto_opt | [1, 0, 2, 3] | 179 | 134 | 0.6911 | 0.6451 |
+| sabre | [3, 2, 1, 4] | 170 | 130 | 0.1021 | 0.0953 |
+
+Reading the tables honestly:
 
 - **Routed depth and 2Q gate counts are measured** on the transpiled circuits
   (shared basis `cx/rz/rx/ry`, optimisation level 1, seeded routing — the run
@@ -830,21 +841,24 @@ Reading the table honestly:
 - **Estimated success probability and R proxy are analytic models, not
   hardware measurements**: the success probability is the product of
   `1 − gate_error` over every routed two-qubit gate priced at its calibrated
-  edge, and `R proxy = p · R_ideal` under a global depolarising model, with
-  `R_ideal = 0.9313` method-independent (every layout routes the same logical
-  unitary).
-- **The optimiser beats plain DynQ on every metric** (depth 104 → 98, 2Q gates
-  81 → 78, success probability 0.796 → 0.806) and matches SABRE's depth while
-  keeping the low-error cluster: SABRE, being fidelity-blind, places the
-  circuit on the noisier cluster and pays for it in the success model
-  (0.403 vs 0.806).
-- **Selection wall-times are advisory**: measured on the shared development
-  workstation (host-isolation grade `advisory_shared_host`), and the optimiser
-  time includes its transpile-per-candidate search loop (22 distinct layouts
-  scored). None of these numbers is a hardware-execution claim.
+  edge, and `R proxy = p · R_ideal` under a global depolarising model. `R_ideal`
+  (0.9382 and 0.9335) is method-independent: every layout routes the same
+  logical circuit.
+- **The optimiser lowers the depth of the plain DynQ layout** in both orders
+  (106 → 101 and 184 → 179).
+- **Against SABRE the result is mixed.** For the first-order circuit SABRE also picks
+  the low-error cluster: it is three layers deeper and has a slightly higher estimated
+  success (0.7998 vs 0.7990). For the second-order circuit it finds a shallower routing
+  (170 vs 179) that crosses the high-error bridge, which it does not see, and the
+  estimated success falls to 0.102 against 0.691.
+- One topology and one seed do not rank the methods in general. The records also hold
+  the selection wall-times; on a shared host they are advisory.
 
-The full artifact (rows, host verdict, provenance, honest-labelling notes) is
-written to `data/layout_method_comparison/`.
+The records `layout_method_comparison_n4_t0.1_reps5_order1_seed7.json` and
+`…_order2_seed7.json` lie in `data/layout_method_comparison/`. The older record
+`layout_method_comparison_n4_seed7.json` (schema 1.2) is kept unchanged. Its circuit used
+a two-qubit gate that did not couple the oscillators, so its depths and layouts do not
+describe the Kuramoto-XY evolution.
 
 ---
 
@@ -859,46 +873,45 @@ preregistered in
 per instance to the discrete optimiser's `n_evaluations`. Reproduce with:
 
 ```bash
-PYTHONPATH=. python scripts/run_layout_relaxation_experiment.py
+PYTHONPATH=. python scripts/run_layout_relaxation_experiment.py --out-dir OUTPUT
 ```
 
 | Instance | Candidates | Budget | Baseline cost | Relaxation cost | Δ (relax − base) | Outcome |
 |---|---|---|---|---|---|---|
-| two_cluster_seed0 | dynq_region | 22 | 97.0068 | 100.0068 | +3.0 | loss |
-| two_cluster_seed1 | dynq_region | 20 | 97.0068 | 102.0068 | +5.0 | loss |
-| two_cluster_seed2 | dynq_region | 22 | 97.0068 | 98.0068 | +1.0 | loss |
-| two_cluster_seed3 | dynq_region | 21 | 96.0068 | 96.0068 | +0.0 | tie |
-| two_cluster_seed4 | dynq_region | 23 | 97.0068 | 98.0068 | +1.0 | loss |
-| two_cluster_seed5 | dynq_region | 21 | 97.0068 | 97.0068 | +0.0 | tie |
-| two_cluster_seed6 | dynq_region | 20 | 98.0068 | 98.0068 | +0.0 | tie |
-| two_cluster_seed7 | dynq_region | 22 | 98.0068 | 98.0068 | +0.0 | tie |
-| two_cluster_seed8 | dynq_region | 22 | 97.0068 | 101.0068 | +4.0 | loss |
-| two_cluster_seed9 | dynq_region | 21 | 97.0068 | 97.0068 | +0.0 | tie |
-| full_device_seed0 | full_device | 208 | 97.0068 | 112.0068 | +15.0 | loss |
+| two_cluster_seed0 | dynq_region | 24 | 100.0548 | 106.0548 | +6.0 | loss |
+| two_cluster_seed1 | dynq_region | 20 | 99.0548 | 105.0548 | +6.0 | loss |
+| two_cluster_seed2 | dynq_region | 20 | 100.0548 | 100.0548 | +0.0 | tie |
+| two_cluster_seed3 | dynq_region | 21 | 99.0548 | 107.0548 | +8.0 | loss |
+| two_cluster_seed4 | dynq_region | 21 | 100.0548 | 106.0548 | +6.0 | loss |
+| two_cluster_seed5 | dynq_region | 21 | 100.0548 | 100.0548 | +0.0 | tie |
+| two_cluster_seed6 | dynq_region | 22 | 101.0548 | 106.0548 | +5.0 | loss |
+| two_cluster_seed7 | dynq_region | 23 | 101.0548 | 101.0548 | +0.0 | tie |
+| two_cluster_seed8 | dynq_region | 24 | 100.0548 | 106.0548 | +6.0 | loss |
+| two_cluster_seed9 | dynq_region | 21 | 99.0548 | 99.0548 | +0.0 | tie |
+| full_device_seed0 | full_device | 214 | 100.0548 | 122.0548 | +22.0 | loss |
 
-Aggregate: baseline mean ± std **97.098 ± 0.514**, relaxation mean ± std
-**99.734 ± 4.245**; wins/ties/losses **0/5/6**. Verdict:
+Aggregate: baseline mean ± std **99.964 ± 0.668**, relaxation mean ± std
+**105.328 ± 6.017**; wins/ties/losses **0/4/7**. Verdict:
 **no_gain — the preregistered null hypothesis stands.**
 
 Reading the result honestly:
 
 - **The relaxation never beat the discrete baseline.** At matched budget it
-  tied on 5 of 11 instances (typically when both converge to the DynQ-seeded
-  local optimum) and lost on 6, including by +15 cost on the full-device
-  instance where its larger relaxed space proposes rounded layouts the
-  hill climber would never visit — and they are worse, not better.
+  tied on 4 of 11 instances and lost on 7, including by +22 cost on the
+  full-device instance.
 - **The cost is the true seeded §7.4 cost** (routed-depth measurement plus
   Trotter-error and infidelity models); the SWAP-distance surrogate that
   drives the relaxation's gradient descent never enters the comparison.
-- **This is the preregistered outcome, not a rescue.** The falsification
-  criterion was fixed before the optimiser existed; per the design doc, the
-  research label stays, the discrete optimiser (§7.5) remains the production
-  recommendation, and no isolated-host promotion case exists on this evidence.
+- **This is a repetition of the preregistered protocol on the corrected circuit.** The
+  first run (0/5/6, `layout_relaxation_experiment_n4_seeds0-9.json`, schema 1.0) used the
+  gate without coupling named in §8.4. Both runs reach the same verdict. The research
+  label stays, the discrete optimiser (§7.5) remains the recommendation, and no
+  isolated-host promotion case exists on this evidence.
 - Same honest labels as §8.4: analytic models are not hardware measurements,
   and selection wall-times on a shared host are advisory.
 
-The full artifact (per-instance outcomes, aggregate, provenance, notes) is
-written to `data/layout_relaxation_experiment/`.
+The full record (per-instance outcomes, aggregate, provenance, notes) is
+`data/layout_relaxation_experiment/layout_relaxation_experiment_n4_t0.1_reps5_order1_seeds0-9_device0.json`.
 
 ---
 

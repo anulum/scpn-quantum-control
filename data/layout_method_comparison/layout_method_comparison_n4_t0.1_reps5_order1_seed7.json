@@ -1,0 +1,137 @@
+{
+  "config": {
+    "candidate_region": "dynq_region",
+    "dynq_min_qubits": 3,
+    "dynq_resolution": 1.0,
+    "include_relaxation": false,
+    "optimization_level": 1,
+    "order": 1,
+    "relaxation": null,
+    "reps": 5,
+    "reserved_core": 0,
+    "search": {
+      "max_sweeps": 20,
+      "n_restarts": 4,
+      "order": 1,
+      "reps": 5,
+      "seed": 7,
+      "t": 0.1,
+      "weights": null
+    },
+    "seed": 7,
+    "t": 0.1
+  },
+  "host": {
+    "blockers": [
+      "cpu0 governor is 'powersave'; set it to 'performance' for stable benchmark timing",
+      "host load 78.75 exceeds the isolated threshold 1.00; quiesce concurrent jobs"
+    ],
+    "frequency_mhz": 3700.0,
+    "governor": "powersave",
+    "governor_is_stable": false,
+    "load_average": [
+      78.7470703125,
+      76.72509765625,
+      75.28564453125
+    ],
+    "load_is_low": false,
+    "ready": false,
+    "reserved_core": 0
+  },
+  "notes": [
+    "estimated_success_probability and r_noisy_proxy are analytic models (per-edge calibration product, global depolarising), not hardware measurements",
+    "r_ideal is method-independent: every layout routes the same logical unitary",
+    "selection wall-times measured on a shared host: advisory only"
+  ],
+  "provenance": {
+    "command": "scripts/run_layout_method_comparison.py",
+    "dependencies": {
+      "numpy": "2.5.5",
+      "python": "3.12.16",
+      "qiskit": "2.6.3",
+      "quimb": "not installed",
+      "qutip": "5.4.0",
+      "scipy": "1.18.1"
+    },
+    "git_commit": "459536e37f973f2d9d32011dbfeaeeed005f7dcb",
+    "optimiser": {
+      "best_cost": {
+        "depth_term": 101.0,
+        "infidelity_term": 0.0028000000000000247,
+        "mean_gate_fidelity": 0.9972,
+        "routed_depth": 101,
+        "total": 101.0548,
+        "trotter_error": 0.05200000000000001,
+        "trotter_error_term": 0.05200000000000001
+      },
+      "best_layout": [
+        2,
+        0,
+        1,
+        3
+      ],
+      "converged": true,
+      "n_evaluations": 23,
+      "n_restarts": 4
+    }
+  },
+  "r_ideal": 0.9382391326008426,
+  "rows": [
+    {
+      "estimated_success_probability": 0.7934567220929912,
+      "layout": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "method": "dynq",
+      "notes": [
+        "estimated_success_probability and r_noisy_proxy are analytic models (per-edge calibration product, global depolarising), not hardware measurements"
+      ],
+      "r_ideal": 0.9382391326008426,
+      "r_noisy_proxy": 0.7444521466928359,
+      "routed_depth": 106,
+      "selection_time_s": 0.007652523927390575,
+      "two_qubit_gates": 81
+    },
+    {
+      "estimated_success_probability": 0.79903801139279,
+      "layout": [
+        2,
+        0,
+        1,
+        3
+      ],
+      "method": "dynq+kuramoto_opt",
+      "notes": [
+        "estimated_success_probability and r_noisy_proxy are analytic models (per-edge calibration product, global depolarising), not hardware measurements"
+      ],
+      "r_ideal": 0.9382391326008426,
+      "r_noisy_proxy": 0.7496887307242734,
+      "routed_depth": 101,
+      "selection_time_s": 10.318218220723793,
+      "two_qubit_gates": 78
+    },
+    {
+      "estimated_success_probability": 0.7998394537311981,
+      "layout": [
+        2,
+        1,
+        0,
+        3
+      ],
+      "method": "sabre",
+      "notes": [
+        "estimated_success_probability and r_noisy_proxy are analytic models (per-edge calibration product, global depolarising), not hardware measurements"
+      ],
+      "r_ideal": 0.9382391326008426,
+      "r_noisy_proxy": 0.7504406752886911,
+      "routed_depth": 104,
+      "selection_time_s": 0.16548281186260283,
+      "two_qubit_gates": 78
+    }
+  ],
+  "schema_version": "1.3",
+  "timing_grade": "advisory_shared_host"
+}

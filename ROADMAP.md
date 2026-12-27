@@ -1198,6 +1198,11 @@ explicit QPU-time estimate before submission.
   the current XY compiler comparator fails equivalence and cannot be used
   as a valid resource baseline. Optional hardware execution is therefore
   not promoted.
+  Repeated 2026-12-27 with the corrected compiler (records of that date beside the
+  first ones): all three constructions pass equivalence, with median depth 102
+  for the compiler and 103 for the other two and 40 two-qubit gates each.
+  Decision: `blocked_no_resource_gain_vs_current_xy`. Hardware execution stays
+  not promoted.
 - [ ] **Depth-optimal native decomposition hardware execution.** Blocked
   until a revised equivalent candidate shows a resource gain in the
   offline gate, then passes backend selection, live transpilation,

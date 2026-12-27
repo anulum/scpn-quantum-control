@@ -143,7 +143,9 @@ $t = 0.1$, five steps, all-to-all connectivity and Qiskit 2.6.3 at optimisation 
 | 2 | 189 | 151 | 122 | 102 |
 
 The numbers belong to this problem and this Qiskit version. `depth_comparison` measures
-any other problem.
+any other problem. On nearest-neighbour chains of 4 to 8 oscillators the two are almost
+equal: median depth 102 against 103 and the same CNOTs in the
+[readiness record](campaigns/phase3_native_decomposition_readiness_2026-12-27.md).
 
 ---
 
