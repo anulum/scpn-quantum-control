@@ -73,6 +73,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Changed
 
+- The locks of the CI images and of the IQM kit take `coverage` 7.18.1, `sse-starlette` 4.0.4, `types-protobuf`
+  7.37.0.20261227 and `types-tqdm` 4.70.0.20261227.
 - The guides of the layout methods and of the XY compiler, the preregistration of the layout relaxation and the roadmap
   state the new measurements. The relaxation shows no gain again (0 wins, 4 ties, 7 losses), and the decision on the
   native decomposition is `blocked_no_resource_gain_vs_current_xy`.
