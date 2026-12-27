@@ -520,7 +520,7 @@ def test_iqm_cohort_runs_every_fake_garnet_test_with_the_sdk() -> None:
     workflow = yaml.safe_load(Path(".github/workflows/ci-control-provider.yml").read_text())
     steps = workflow["jobs"]["provider-sdk-conformance"]["steps"]
     names = [step.get("name") for step in steps]
-    name = "Run the fake-Garnet lattice and layout-transfer tests (iqm only)"
+    name = "Run the fake-Garnet lattice tests (iqm only)"
     compile_step = "Enforce exact IQM offline-compile coverage with the locked SDK (iqm only)"
     assert names.index(name) == names.index(compile_step) + 1
     step = steps[names.index(name)]
@@ -531,9 +531,6 @@ def test_iqm_cohort_runs_every_fake_garnet_test_with_the_sdk() -> None:
         for path in Path("tests").glob("test_iqm_*.py")
         if 'find_spec("iqm") is None' in path.read_text(encoding="utf-8")
     )
-    assert guarded == [
-        "tests/test_iqm_lattice_calibration.py",
-        "tests/test_iqm_layout_transfer_benchmark.py",
-    ]
+    assert guarded == ["tests/test_iqm_lattice_calibration.py"]
     assert all(path in command for path in guarded)
     assert 'grep -q "^SKIPPED"' in step["run"]

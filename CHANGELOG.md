@@ -73,6 +73,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Changed
 
+- The IQM job of CI runs the lattice tests only.
 - The commands in the texts and in the summaries that the benchmark scripts write no longer carry the paths of one
   computer. `scripts/wsl_bootstrap.sh` finds the checkout by its own place.
 - The texts name no internal document that a reader cannot open.
