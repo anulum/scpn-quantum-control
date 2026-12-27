@@ -8,15 +8,13 @@
 
 import { requirePresent } from "../../../test-support/requirePresent";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { ResultInspector } from "./ResultInspector";
 import { admitResultSnapshot } from "../../shared/results/resultModel";
 import { resultCsv, resultPanelSvg } from "./resultExport";
 
 afterEach(() => {
   cleanup();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
 });
 const digest = "0123456789abcdef".repeat(4);
 const sample = (coordinate: number, value: number | null, status = "finite", objectId = "R") => ({
@@ -59,7 +57,7 @@ const snapshot = (
 
 it("test_result_value_inspector_01 retains actual nonuniform coordinates in chart and raw table", () => {
   render(<ResultInspector result={snapshot()} />);
-  const chart = screen.getByRole("img", { name: "Native order chart" });
+  const chart = screen.getByRole("document", { name: "Native order chart" });
   const points = chart.querySelectorAll("[data-coordinate]");
   expect(Array.from(points, (point) => point.getAttribute("data-coordinate"))).toEqual([
     "0",
@@ -90,7 +88,7 @@ it("test_result_value_inspector_03 exports original values despite rounded chart
   render(<ResultInspector result={result} />);
   expect(
     Array.from(
-      screen.getByRole("img", { name: "Native order chart" }).querySelectorAll("text"),
+      screen.getByRole("document", { name: "Native order chart" }).querySelectorAll("text"),
       (node) => node.textContent,
     ),
   ).toContain("0.123");
@@ -119,7 +117,7 @@ it("test_result_value_inspector_04 keeps missing, NaN and refused source samples
   for (const state of ["Missing", "NaN", "Refused"])
     expect(within(table).getAllByText(state)).toHaveLength(2);
   expect(
-    screen.getByRole("img", { name: "Native order chart" }).querySelectorAll("polyline"),
+    screen.getByRole("document", { name: "Native order chart" }).querySelectorAll("polyline"),
   ).toHaveLength(2);
 });
 
@@ -151,12 +149,12 @@ it("test_result_value_inspector_05 links selected coordinate to matrix, histogra
   expect(screen.getByRole("status", { name: "Result selection" }).textContent).toContain("2");
   expect(
     screen
-      .getByRole("img", { name: "Source matrix chart" })
+      .getByRole("document", { name: "Source matrix chart" })
       .querySelector('[data-selected="true"]'),
   ).toBeTruthy();
   expect(
     screen
-      .getByRole("img", { name: "Source histogram chart" })
+      .getByRole("document", { name: "Source histogram chart" })
       .querySelector('[data-selected="true"]'),
   ).toBeTruthy();
   expect(
@@ -197,7 +195,7 @@ it("pages complete raw series independently of bounded chart markers and linked 
   expect(screen.getByRole("button", { name: "Select Native order sample 20 R" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Previous Native order rows" }));
   expect(screen.getByRole("button", { name: "Select Native order sample 0 R" })).toBeTruthy();
-  const chart = screen.getByRole("img", { name: "Native order chart" });
+  const chart = screen.getByRole("document", { name: "Native order chart" });
   const point = requirePresent(chart.querySelector('[data-coordinate="40"]'));
   fireEvent.click(requirePresent(point.querySelector("title")));
   expect(screen.getByRole("status", { name: "Result selection" }).textContent).toContain("40");
@@ -205,7 +203,7 @@ it("pages complete raw series independently of bounded chart markers and linked 
     disabled: true,
   });
   expect(screen.getByRole("button", { name: "Select Other object sample 40 S" })).toBeTruthy();
-  expect(screen.getByRole("img", { name: "Sparse matrix chart" }).textContent).toContain(
+  expect(screen.getByRole("document", { name: "Sparse matrix chart" }).textContent).toContain(
     "No source samples",
   );
   expect(screen.getByRole("button", { name: "Select Sparse matrix sample 2 R R" })).toBeTruthy();
@@ -260,7 +258,7 @@ it("keeps partial output and each source estimator level explicit without generi
   expect(screen.getByText(/Partial source output/)).toBeTruthy();
   expect(screen.getByText("-0.5–0.5 · source percentile · level 0.95")).toBeTruthy();
   expect(screen.getByText("0.5–1.5 · source credible interval · level unspecified")).toBeTruthy();
-  const chart = screen.getByRole("img", { name: "Native order chart" });
+  const chart = screen.getByRole("document", { name: "Native order chart" });
   fireEvent.click(requirePresent(chart.querySelector("text")));
   expect(screen.getByRole("status", { name: "Result selection" }).textContent).toContain(
     "Selected Time: 0 model-time",
@@ -275,43 +273,26 @@ it("keeps partial output and each source estimator level explicit without generi
   }
 });
 
-it("exports both complete raw forms through public controls and visibly preserves a local failure", () => {
+it("keeps the source when the host offers no downloads", () => {
   const result = snapshot();
-  const create = vi.fn(() => "blob:source-inspector"),
-    revoke = vi.fn();
-  vi.stubGlobal(
-    "URL",
-    class extends URL {
-      static override createObjectURL = create;
-      static override revokeObjectURL = revoke;
-    },
-  );
-  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
   render(<ResultInspector result={result} />);
-  fireEvent.click(screen.getByRole("button", { name: "Export raw CSV" }));
-  fireEvent.click(screen.getByRole("button", { name: "Export SVG" }));
-  expect(create).toHaveBeenCalledTimes(2);
-  expect(revoke).toHaveBeenCalledTimes(2);
-  click.mockImplementationOnce(() => {
-    throw new Error("actual local download fault");
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Export raw CSV" }));
-  expect(screen.getByRole("alert").textContent).toContain(
-    "original samples and saved workspace retained",
-  );
+  // jsdom has no object URLs, so both exports really fail; the browser journey reads the downloaded files.
+  for (const name of ["Export SVG", "Export raw CSV"]) {
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(screen.getByRole("alert").textContent).toContain(
+      "original samples and saved workspace retained",
+    );
+  }
   expect(screen.getByRole("table", { name: "Native order raw values" }).textContent).toContain(
     "0.12345678901234568",
   );
   expect(resultCsv(result)).toContain('"-0"');
-  fireEvent.click(screen.getByRole("button", { name: "Export SVG" }));
-  expect(screen.queryByRole("alert")).toBeNull();
-  expect(revoke).toHaveBeenCalledTimes(4);
 });
 
 it("bounds displayed large-series markers and table pages while retaining the complete source", () => {
   const source = snapshot(Array.from({ length: 2001 }, (_, index) => sample(index, index)));
   render(<ResultInspector result={source} />);
-  const chart = screen.getByRole("img", { name: "Native order chart" });
+  const chart = screen.getByRole("document", { name: "Native order chart" });
   expect(chart.querySelectorAll("[data-index]").length).toBeLessThanOrEqual(1000);
   expect(chart.querySelector('[data-coordinate="2000"]')).toBeTruthy();
   expect(
@@ -363,7 +344,7 @@ it("renders original SVG geometry as escaped elements and links keyboard markers
   );
   const selection = { coordinate: 2, objectId: "R" };
   for (const source of result.panels) {
-    const native = screen.getByRole("img", { name: `${source.title} chart` });
+    const native = screen.getByRole("document", { name: `${source.title} chart` });
     const exported = new DOMParser().parseFromString(
       resultPanelSvg(source, selection),
       "image/svg+xml",
@@ -393,4 +374,14 @@ it("renders original SVG geometry as escaped elements and links keyboard markers
     screen.getByRole("region", { name: "Native order raw table scrolling" }),
   );
   expect(resultCsv(result)).toBe(original);
+});
+
+it("shows no sample control inside an image, which hides its content from a screen reader", () => {
+  render(<ResultInspector result={snapshot()} />);
+  const samples = screen.getAllByRole("button", { name: /^Select plotted / });
+  expect(samples).toHaveLength(3);
+  for (const sample of samples) {
+    expect(sample.closest('[role="img"]')).toBeNull();
+    expect(sample.closest("svg")?.getAttribute("aria-label")).toBe("Native order chart");
+  }
 });

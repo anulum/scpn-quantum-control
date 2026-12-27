@@ -540,7 +540,7 @@ def measure_trajectory(page: Page) -> tuple[dict[str, object], dict[str, object]
     detail: dict[str, object] = {"bytes": len(text.encode("utf-8")), "status": status.inner_text()}
     drawn: list[int] = []
     if detail["status"] == "Original producer metadata admitted; saved workspace unchanged.":
-        chart = loader.get_by_role("img", name=f"{TRAJECTORY_TITLE} chart")
+        chart = loader.get_by_role("document", name=f"{TRAJECTORY_TITLE} chart")
         expect(chart.locator("[data-index]").first).to_be_attached(timeout=600000)
         drawn = chart.locator("[data-index]").evaluate_all(
             "nodes => nodes.map(node => Number(node.dataset.index))"

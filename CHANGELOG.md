@@ -114,6 +114,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Fixed
 
+- The samples in the result charts of the Studio can be reached with a screen reader. A chart is a named document instead
+  of an image.
 - `FRCPlasmaSurrogate` refuses an infinite `s_compression_exponent` or NaN, and Booleans, arrays and other objects that
   are no real number in all ten fields. Both calibration functions refuse them in the reference field, the elongation,
   the ion mass, the base surrogate and the equilibrium's `s_parameter`, `density_peak_m3` and

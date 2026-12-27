@@ -254,14 +254,14 @@ def _check_native_selection(inspector: Locator, phases: int) -> None:
     """
     from playwright.sync_api import expect
 
-    chart = inspector.get_by_role("img", name="Original order parameter chart")
+    chart = inspector.get_by_role("document", name="Original order parameter chart")
     assert chart.locator("[data-index]").count() <= 1000
     final = chart.locator("[data-index]").last
     coordinate = final.get_attribute("data-coordinate")
     final.click()
     selection = inspector.get_by_role("status", name="Result selection")
     expect(selection).to_contain_text(str(coordinate))
-    phase_chart = inspector.get_by_role("img", name="Original final phases chart")
+    phase_chart = inspector.get_by_role("document", name="Original final phases chart")
     expect(phase_chart.locator("[data-index]")).to_have_count(phases)
 
 
@@ -323,7 +323,7 @@ def _check_betti_markers(imported: Locator) -> None:
     """
     from playwright.sync_api import expect
 
-    markers = imported.get_by_role("img", name="Betti H0 chart").locator("[data-index]")
+    markers = imported.get_by_role("document", name="Betti H0 chart").locator("[data-index]")
     coordinates = [markers.nth(i).get_attribute("data-coordinate") for i in range(3)]
     assert coordinates == ["0", "0.125", "2"]
     x = [float(markers.nth(i).get_attribute("cx") or "nan") for i in range(3)]
@@ -331,6 +331,36 @@ def _check_betti_markers(imported: Locator) -> None:
     imported.get_by_role("button", name="Select Betti H0 sample 0.125 H0").click()
     selection = imported.get_by_role("status", name="Result selection")
     expect(selection).to_contain_text("0.125 rad")
+
+
+def _check_accessible_charts(page: Page) -> dict[str, object]:
+    """Audit the page with axe while the charts of both results are on it.
+
+    Parameters
+    ----------
+    page : Page
+        Owned page that shows the native and the imported result.
+
+    Returns
+    -------
+    dict[str, object]
+        The observation with the number of passed rules.
+
+    Raises
+    ------
+    AssertionError
+        The audit reports a serious or critical finding.
+
+    """
+    from tools.studio_accessibility_checks import audit_page, read_auditor
+
+    reports: list[dict[str, object]] = []
+    audit_page(page, read_auditor(), "results/native-and-imported", reports)
+    report = cast(dict[str, list[object]], reports[0]["report"])
+    return {
+        "outcome": "actual-axe-audit-of-both-results-without-serious-finding",
+        "passed_rules": len(report["passes"]),
+    }
 
 
 def _check_refusals(
@@ -408,6 +438,7 @@ def _inspect(
     observations.append(observation)
     imported, observation = _check_cli_values(page, loader, original, source_sha)
     observations.append(observation)
+    observations.append(_check_accessible_charts(page))
     observations.append(_check_refusals(page, (loader, imported), original, saved, native))
 
 

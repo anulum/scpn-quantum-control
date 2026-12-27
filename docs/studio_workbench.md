@@ -642,7 +642,8 @@ Each panel declares its series, histogram, spectrum or matrix form. Charts use
 those source coordinates without deriving bins, spectra, timestamps or unit
 conversions. Choose a chart marker or a raw row's **Select** button to link the
 same coordinate and object across panels. Plot markers support **Enter** and
-**Space** as well as pointer selection. **Scroll … raw values** focuses
+**Space** as well as pointer selection. A screen reader finds each chart as a
+named document with one button per marker. **Scroll … raw values** focuses
 the named raw table region for keyboard scrolling. The live SVG and SVG export
 use the same original geometry; source labels render as text rather than HTML. Raw tables show at most 20 rows per
 page; **Previous** and **Next** retain access to every original sample. Charts
@@ -673,7 +674,8 @@ exports keep every sample.
 
 The original browser dispatcher checks actual shipped WASM values against their
 saved output identity, imports an actual CLI export with nonuniform thresholds,
-reads CSV/SVG downloads and refuses malformed imports without another worker:
+reads CSV/SVG downloads, audits the page with axe and refuses malformed imports
+without another worker:
 
 ```bash
 PYTHONPATH=src:oscillatools/src:. python tools/studio_browser_journey.py \

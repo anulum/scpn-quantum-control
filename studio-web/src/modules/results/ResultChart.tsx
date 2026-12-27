@@ -66,7 +66,12 @@ function chartNode(
   );
 }
 
-/** Render escaped SVG text and typed primitives; pointer and keyboard controls bind original samples. */
+/**
+ * Render escaped SVG text and typed primitives; pointer and keyboard controls bind original samples.
+ *
+ * The chart is a document and no image: a screen reader hides everything inside an image, and the samples
+ * are controls.
+ */
 export function ResultChart({ panel, selection, onSelect }: ResultChartProps) {
   const chart = projectResultChart(panel, selection);
   return (
@@ -75,7 +80,7 @@ export function ResultChart({ panel, selection, onSelect }: ResultChartProps) {
       viewBox="0 0 600 240"
       width="600"
       height="240"
-      role="img"
+      role="document"
       aria-label={chart.label}
     >
       {chart.elements.map((node) => chartNode(node, panel, onSelect))}

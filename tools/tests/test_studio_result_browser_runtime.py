@@ -50,6 +50,7 @@ def test_actual_result_journey_raw_values_and_saved_custody() -> None:
     rows = receipt["observations"]
     assert isinstance(rows, list)
     assert {row["outcome"] for row in rows} == {
+        "actual-axe-audit-of-both-results-without-serious-finding",
         "actual-native-raw-values-and-linked-final-coordinate",
         "actual-cli-nonuniform-coordinates-raw-int64-and-absent-intervals",
         "refused-import-and-complete-exports-retain-saved-source-and-worker-count",
