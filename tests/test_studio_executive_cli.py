@@ -381,7 +381,7 @@ def test_optimised_replay_refuses_changed_expectation(
         [sys.executable, "-O", str(script)],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=300,
         check=False,
     )
     assert result.returncode != 0

@@ -202,6 +202,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Repository hygiene
 
+- The tests of the hardware gate, the import cost, the Studio command line and the exported analysis script wait up to
+  300 seconds for a child process.
 - The FRC calibration is tested with the solver of `scpn-fusion` 4.1.0 from `requirements-integration-scpn-fusion.txt`.
 - The hosted checks build the Enzyme plugin from its pinned source and differentiate real C kernels with it.
 - `tools/audit_derived_records.py` compares the committed records with a fresh build and fails when a generator is not

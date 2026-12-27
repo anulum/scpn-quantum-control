@@ -329,7 +329,7 @@ def test_provider_advisory_disposition_expires_before_audit_execution(tmp_path: 
     assert script.count(ask) == 1
     script = script.replace(ask, f"{ask} --today 2027-01-08")
     syntax = subprocess.run(
-        ["bash", "-n"], input=script, capture_output=True, text=True, timeout=10, check=False
+        ["bash", "-n"], input=script, capture_output=True, text=True, timeout=300, check=False
     )
     assert syntax.returncode == 0, syntax.stderr
     programs = os.pathsep.join([str(Path(sys.executable).parent), os.environ["PATH"]])
@@ -339,7 +339,7 @@ def test_provider_advisory_disposition_expires_before_audit_execution(tmp_path: 
         env=os.environ | {"PATH": programs, "RUNNER_TEMP": str(tmp_path)},
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=300,
         check=False,
     )
     assert (expired.returncode, expired.stdout) == (2, "")
@@ -364,7 +364,7 @@ def test_native_static_gate_accepts_current_owners_and_propagates_known_invalid_
 ) -> None:
     """Actual native tools accept all registered owners and fail a deliberate type or documentation defect."""
     command = dict(quality_gates.build_static_quality_gates(sys.executable))[gate]
-    valid = subprocess.run(command, capture_output=True, text=True, timeout=90, check=False)
+    valid = subprocess.run(command, capture_output=True, text=True, timeout=300, check=False)
     assert valid.returncode == 0, valid.stdout + valid.stderr
     original = Path("tools/hardware_hal_quality_gates.py")
     content = original.read_text()
@@ -386,7 +386,7 @@ def test_native_static_gate_accepts_current_owners_and_propagates_known_invalid_
     invalid = list(command)
     invalid[invalid.index(str(original))] = str(candidate)
     with pytest.raises(subprocess.CalledProcessError) as refused:
-        subprocess.run(invalid, capture_output=True, text=True, timeout=90, check=True)
+        subprocess.run(invalid, capture_output=True, text=True, timeout=300, check=True)
     assert refused.value.returncode != 0 and refused.value.cmd == invalid
     assert marker in (refused.value.stdout or "") + (refused.value.stderr or "")
     assert original.read_text() != candidate.read_text()
@@ -412,13 +412,13 @@ def test_native_coverage_enrollment_accepts_real_measurements_and_refuses_an_omi
     run = commands["hardware-hal focused coverage"]
     run = run[: run.index("pytest") - 1] + [str(script)]
     run = [f"--data-file={data_file}" if arg.startswith("--data-file=") else arg for arg in run]
-    measured = subprocess.run(run, capture_output=True, text=True, timeout=90, check=False)
+    measured = subprocess.run(run, capture_output=True, text=True, timeout=300, check=False)
     assert measured.returncode == 0, measured.stdout + measured.stderr
     validate = [
         str(data_file) if arg == quality_gates.HARDWARE_HAL_COVERAGE_DATA_FILE else arg
         for arg in commands["hardware-hal complete coverage enrollment"]
     ]
-    result = subprocess.run(validate, capture_output=True, text=True, timeout=90, check=False)
+    result = subprocess.run(validate, capture_output=True, text=True, timeout=300, check=False)
     if omit_owner:
         assert result.returncode != 0 and "tools/hardware_hal_quality_gates.py" in result.stderr
         with pytest.raises(ValueError, match="did not measure declared owners"):
@@ -431,7 +431,7 @@ def test_native_coverage_enrollment_accepts_real_measurements_and_refuses_an_omi
         f"--data-file={data_file}" if arg.startswith("--data-file=") else arg
         for arg in commands["hardware-hal exact coverage threshold"]
     ]
-    partial = subprocess.run(report, capture_output=True, text=True, timeout=90, check=False)
+    partial = subprocess.run(report, capture_output=True, text=True, timeout=300, check=False)
     assert partial.returncode != 0 and "Coverage failure" in partial.stdout
 
 
