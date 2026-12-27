@@ -175,7 +175,7 @@ def _run_json(cmd: list[str], timeout_s: int = 60) -> tuple[list[dict[str, Any]]
         proc = subprocess.run(
             cmd, cwd=SRC_DIR, text=True, capture_output=True, timeout=timeout_s, check=False
         )
-    except Exception as exc:  # noqa: BLE001
+    except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
         return None, repr(exc)
     if proc.returncode != 0:
         return None, proc.stderr.strip() or proc.stdout.strip()

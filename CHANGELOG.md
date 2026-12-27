@@ -126,6 +126,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Fixed
 
+- The benchmark of the coupling matrix in several languages reports a program that is missing, too slow or unreadable, and
+  no longer hides other errors.
 - The document that `scripts/generate_native_decomposition_readiness.py` writes carries the complete licence header.
 - The guide and the docstrings of CPDR state that the ideal values come from the complete state vector, whose cost
   grows as 2^n. They promised a simulation in polynomial time.
@@ -225,6 +227,9 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Repository hygiene
 
+- The full IQM layout-transfer matrix is tested on the recorded calibrations of the Garnet model and of the live Garnet.
+- The version of an uninstalled source tree is tested in an interpreter that finds only the source and the standard library.
+- Eight suppression markers are gone from the Julia probe, two benchmark scripts, the commit message check and one test.
 - The hanging runner in the tests of the mutation gate outlasts the time limit of the mutation tool on a busy machine.
 - The component tests of the result import, the Results view, the workflow editor, runner and run hook and the Atlas
   selection wait up to 300 seconds for a state. The tests of the result import read real files and run the real

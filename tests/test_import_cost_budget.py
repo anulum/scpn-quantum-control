@@ -9,12 +9,10 @@
 
 from __future__ import annotations
 
-import importlib
 import json
 import os
 import subprocess
 import sys
-import sysconfig
 from pathlib import Path
 from typing import TypedDict, cast
 
@@ -105,24 +103,24 @@ print(json.dumps({
     assert not observed["lean_shell"]
 
 
-def test_public_version_survives_source_import_without_distribution_metadata(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Reload the genuine package with source and standard-library paths only.
-
-    Parameters
-    ----------
-    monkeypatch
-        Scoped import search path for the real uninstalled source configuration.
-
-    """
-    package = importlib.import_module("scpn_quantum_control")
-    original = package.__version__
-    try:
-        with monkeypatch.context() as patch:
-            patch.setattr(sys, "path", [str(ROOT / "src"), sysconfig.get_path("stdlib")])
-            assert importlib.reload(package).__version__ == "0.0.0+local"
-            assert package.__file__ == str(ROOT / "src/scpn_quantum_control/__init__.py")
-    finally:
-        importlib.reload(package)
-    assert package.__version__ == original
+def test_public_version_survives_source_import_without_distribution_metadata() -> None:
+    """Import the package where only its source and the standard library can be found."""
+    source = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import scpn_quantum_control as package
+print(json.dumps({'version': package.__version__, 'root_file': package.__file__}))
+"""
+    result = subprocess.run(
+        [sys.executable, "-I", "-S", "-c", source, str(ROOT / "src")],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert json.loads(result.stdout) == {
+        "version": "0.0.0+local",
+        "root_file": str(ROOT / "src/scpn_quantum_control/__init__.py"),
+    }

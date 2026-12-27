@@ -49,7 +49,7 @@ counts and remains the promoted raw-count hardware dataset.
 Command:
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 python scripts/bench_quantum_advantage_classical_matrix.py --sizes 4,6 --output /tmp/scpn_quantum_advantage_guardrail_smoke.json
+PYTHONDONTWRITEBYTECODE=1 python scripts/bench_quantum_advantage_classical_matrix.py --sizes 4,6 --output build/scpn_quantum_advantage_guardrail_smoke.json
 ```
 
 Result:

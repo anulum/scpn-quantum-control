@@ -40,10 +40,10 @@ def _rust_available() -> bool:
 
 def _julia_available() -> bool:
     try:
-        import juliacall  # noqa: F401
+        import juliacall
     except Exception:
         return False
-    return True
+    return hasattr(juliacall, "Main")
 
 
 def _go_available() -> bool:

@@ -303,7 +303,7 @@ def test_result_is_frozen() -> None:
     )
     assert isinstance(result, ZNEUncertaintyResult)
     with pytest.raises(AttributeError):
-        result.standard_error = 0.0  # type: ignore[misc]
+        cast(Any, result).standard_error = 0.0
 
 
 def test_full_covariance_retains_shared_offset_uncertainty() -> None:

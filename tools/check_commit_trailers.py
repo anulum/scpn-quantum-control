@@ -62,7 +62,7 @@ from __future__ import annotations
 
 import re
 import shutil
-import subprocess  # nosec B404
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -459,7 +459,7 @@ DEFAULT_AUDIT_RANGE = "v0.9.6..HEAD"
 
 def _run_git(git: str, repository: Path, *args: str) -> subprocess.CompletedProcess[str]:
     """Run a git command in ``repository`` without shell expansion."""
-    return subprocess.run(  # nosec B603
+    return subprocess.run(
         [git, "-C", str(repository), *args],
         capture_output=True,
         text=True,

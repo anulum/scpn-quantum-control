@@ -192,7 +192,7 @@ def _affinity() -> list[int] | None:
     """Return the CPU affinity set, or ``None`` where it is unavailable."""
     try:
         return sorted(os.sched_getaffinity(0))
-    except AttributeError:  # pragma: no cover - not on Linux.
+    except AttributeError:
         return None
 
 
@@ -200,7 +200,7 @@ def _loadavg() -> list[float] | None:
     """Return the 1/5/15-minute load average, or ``None`` where unavailable."""
     try:
         return [round(value, 2) for value in os.getloadavg()]
-    except (OSError, AttributeError):  # pragma: no cover - not on Linux.
+    except (OSError, AttributeError):
         return None
 
 
@@ -217,7 +217,7 @@ def _rust_release_profile() -> dict[str, Any]:
 
 def _peak_rss_mb() -> float:
     """Return peak resident set size in MiB, or ``0.0`` where unavailable."""
-    if not _HAS_RESOURCE:  # pragma: no cover - Windows has no resource module.
+    if not _HAS_RESOURCE:
         return 0.0
     import resource
 

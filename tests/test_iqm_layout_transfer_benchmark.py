@@ -10,6 +10,8 @@
 from __future__ import annotations
 
 import json
+from itertools import pairwise
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -36,6 +38,8 @@ from scpn_quantum_control.benchmarks.iqm_layout_transfer_benchmark import (
     per_qubit_readout_errors,
 )
 from scpn_quantum_control.hardware.iqm_lattice_calibration import LatticeCalibration
+
+CALIBRATIONS = Path(__file__).resolve().parents[1] / "data/iqm_layout_transfer"
 
 
 def _grid_calibration(rows: int = 3, cols: int = 4, seed: int = 7) -> LatticeCalibration:
@@ -335,33 +339,21 @@ class TestPlanAssembly:
         assert len(prep_ops) == len(plan.blocks[0].readout_qubits)
 
 
-@pytest.mark.skipif(
-    pytest.importorskip("importlib.util").find_spec("iqm") is None,
-    reason="iqm optional extra not installed",
+@pytest.mark.parametrize(
+    "record",
+    ["iqm_fake_garnet_calibration_2026-07-21", "iqm_garnet_live_calibration_2026-07-21"],
 )
-class TestAgainstRealFakeGarnet:
-    """The full matrix on the SDK's fake Garnet."""
-
-    def test_full_preregistered_matrix_on_fake_garnet(self) -> None:
-        """The full fifteen-circuit matrix builds on the fake Garnet."""
-        from iqm.qiskit_iqm.fake_backends.fake_garnet import IQMFakeGarnet
-
-        from scpn_quantum_control.hardware.iqm_lattice_calibration import (
-            lattice_calibration_from_backend,
-        )
-
-        calibration = lattice_calibration_from_backend(IQMFakeGarnet())
-        plan = build_layout_transfer_plan(calibration)
-        assert plan.circuit_count == 15
-        for block in plan.blocks:
-            assert block.exact_reference == pytest.approx(0.5)
-            optimised = block.arms[0]
-            layout = optimised.requested_initial_layout
-            assert layout is not None
-            edges = set(calibration.edges)
-            for a, b in zip(
-                layout,
-                layout[1:],
-                strict=False,
-            ):
-                assert (min(a, b), max(a, b)) in edges
+def test_full_preregistered_matrix_on_a_recorded_garnet_calibration(record: str) -> None:
+    """All fifteen circuits pass their gates on the supplier's device model and on the live device."""
+    payload = json.loads((CALIBRATIONS / f"{record}.json").read_text(encoding="utf-8"))
+    calibration = LatticeCalibration.from_dict(payload["calibration"])
+    plan = build_layout_transfer_plan(calibration)
+    assert plan.circuit_count == 15
+    assert plan.all_gates_pass
+    edges = set(calibration.edges)
+    for block, size in zip(plan.blocks, CHAIN_SIZES, strict=True):
+        assert block.exact_reference == pytest.approx(0.5)
+        layout = block.arms[0].requested_initial_layout
+        assert layout is not None
+        assert len(set(layout)) == size
+        assert all((min(pair), max(pair)) in edges for pair in pairwise(layout))
