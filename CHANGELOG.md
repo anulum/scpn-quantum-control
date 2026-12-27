@@ -75,6 +75,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Changed
 
+- The README lists the commercial licence tiers without amounts; prices are given on enquiry by e-mail.
 - The browser journeys take the limit of one action from one place, `tools/studio_browser_limits.py`.
 - The record of a failed browser journey holds `hidden_failures`: the errors that its last error replaced.
 - The tests of the symmetry-decay fit compare the native engine with the fallback in an environment without the engine.

@@ -1046,16 +1046,18 @@ source code, use the commercial route:
 1. Email **protoscience@anulum.li** with organisation name, product or
    service description, deployment model, expected users, and whether
    source redistribution is required.
-2. Select the licence tier below or request an enterprise quote.
+2. Select the licence tier below and ask for a quote.
 3. Execute the commercial licence grant before shipping the proprietary
    integration or offering it as a network service.
 
-| Tier | Price | Includes |
-|------|-------|----------|
-| **Indie** | CHF 49/month | Single developer, one product |
-| **Pro** | CHF 199/month | Team up to 10, unlimited products |
-| **Perpetual** | CHF 999 one-time | Permanent license, one major version |
-| **Enterprise** | Custom | SLA, priority support, custom modules |
+| Tier | Includes |
+|------|----------|
+| **Indie** | Single developer, one product |
+| **Pro** | Team up to 10, unlimited products |
+| **Perpetual** | Permanent licence, one major version |
+| **Enterprise** | SLA, priority support, custom modules |
+
+Prices are given on enquiry by e-mail.
 
 Reference files: [`LICENSE`](LICENSE), [`NOTICE.md`](NOTICE.md),
 [`docs/core_package_boundary.md`](docs/core_package_boundary.md), and
