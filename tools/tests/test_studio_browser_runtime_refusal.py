@@ -449,6 +449,25 @@ def test_panel_refusal_journey_waits_for_a_paused_runtime_start(preview_director
         run_panel_refusal_journey(native)
 
 
+def test_failed_journey_records_the_failure_behind_the_missing_counters(tmp_path: Path) -> None:
+    """A page that never loads is named beside the counters that are missing because of it.
+
+    Parameters
+    ----------
+    tmp_path
+        Folder of the evidence.
+
+    """
+    output = tmp_path / "refused.json"
+    with ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler) as server:
+        closed = f"http://127.0.0.1:{server.server_port}/"
+    arguments = ["--scenario", "workspace_panel_refusal", "--output", str(output)]
+    assert main([*arguments, "--base-url", closed]) == 1
+    evidence = json.loads(output.read_text(encoding="utf-8"))
+    assert evidence["error"].startswith("AssertionError: Missing current-page native owners")
+    assert any("ERR_CONNECTION_REFUSED" in text for text in evidence["hidden_failures"])
+
+
 @pytest.mark.parametrize(
     ("failing_import", "field"), [(1, "native_failure"), (2, "fresh_import_failure")]
 )

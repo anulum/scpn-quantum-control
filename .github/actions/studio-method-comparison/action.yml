@@ -46,14 +46,7 @@ runs:
           --host 127.0.0.1 --port 4174 --strictPort > "$RUNNER_TEMP/studio-method-comparison-source.log" 2>&1 &
         source_pid=$!
         trap 'kill "$preview_pid" "$source_pid" 2>/dev/null || true; wait "$preview_pid" || true; wait "$source_pid" || true' EXIT
-        for port in 4173 4174; do
-          for ((attempt = 1; attempt <= 5; attempt++)); do
-            kill -0 "$preview_pid" "$source_pid"
-            if curl --fail --silent "http://127.0.0.1:$port/" > /dev/null; then break; fi
-            sleep 1
-          done
-          curl --fail --silent "http://127.0.0.1:$port/" > /dev/null
-        done
+        bash tools/wait_for_studio_servers.sh "$preview_pid" http://127.0.0.1:4173/ "$source_pid" http://127.0.0.1:4174/
         python -m coverage run --rcfile=/dev/null --branch --concurrency=greenlet \
           --data-file="$RUNNER_TEMP/studio-method-comparison-browser.coverage" \
           --include="*/tools/studio_method_comparison_browser.py,*/tools/studio_browser_journey.py" \

@@ -37,6 +37,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Added
 
+- `tools/wait_for_studio_servers.sh` waits until the servers of a browser journey answer and reports one that has ended.
 - Records of 2026-12-27 for the corrected Kuramoto-XY circuit: the layout-method comparison in both orders of the
   product formula, the layout-relaxation experiment and the readiness of the native decomposition. The earlier records
   are unchanged.
@@ -73,6 +74,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Changed
 
+- The record of a failed browser journey holds `hidden_failures`: the errors that its last error replaced.
 - The tests of the symmetry-decay fit compare the native engine with the fallback in an environment without the engine.
   Their budgets count processor time. The CI job of the mitigation product installs the engine.
 - A test covers the FRC solver that the caller has on the import path already.
@@ -131,6 +133,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Fixed
 
+- The browser jobs wait until their servers answer. The first page of a source server may take up to 240 seconds.
 - The benchmark of the coupling matrix in several languages reports a program that is missing, too slow or unreadable, and
   no longer hides other errors.
 - The document that `scripts/generate_native_decomposition_readiness.py` writes carries the complete licence header.

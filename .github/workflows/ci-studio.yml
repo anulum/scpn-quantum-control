@@ -675,10 +675,7 @@ jobs:
             --host 127.0.0.1 --port 4175 --strictPort > "$RUNNER_TEMP/studio-panel-refusal-source.log" 2>&1 &
           refusal_pid=$!
           trap 'kill "$refusal_pid" 2>/dev/null || true; wait "$refusal_pid" || true' EXIT
-          for ((attempt = 1; attempt <= 5; attempt++)); do
-            if curl --fail --silent http://127.0.0.1:4175/browser-tests/workspace.html > /dev/null; then break; fi
-            sleep 1
-          done
+          bash tools/wait_for_studio_servers.sh "$refusal_pid" http://127.0.0.1:4175/browser-tests/workspace.html
           python -m coverage run --rcfile=/dev/null --append --branch --concurrency=greenlet \
             --data-file="$RUNNER_TEMP/studio-workspace-browser.coverage" \
             --include="*/tools/studio_browser_journey.py,*/tools/studio_local_experiment_browser.py,*/tools/studio_result_browser.py,*/tools/studio_comparison_browser.py,*/tools/studio_workflow_browser.py,*/tools/studio_owned_worker_journey.py,*/tools/studio_resource_browser_journey.py,*/tools/studio_accessibility_browser.py,*/tools/studio_accessibility_checks.py,*/tools/studio_parameter_browser_journey.py,*/tools/studio_workbench_browser_journey.py,*/tools/studio_workspace_browser_journey.py,*/tools/studio_workspace_browser_coverage.py,*/tools/studio_workspace_browser_ui.py" \

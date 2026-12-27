@@ -875,6 +875,31 @@ def _dispatch(args: argparse.Namespace, evidence: dict[str, object]) -> None:
         _set_assertion_limit(None)
 
 
+def _hidden_failures(error: BaseException) -> list[str]:
+    """Describe every failure that led to ``error``, the first one last.
+
+    A journey reads its counters also after a failure. When that fails as well, its error
+    replaces the first one, which is the one that explains the journey.
+
+    Parameters
+    ----------
+    error
+        The error that ended the journey.
+
+    Returns
+    -------
+    list[str]
+        Type and text of each earlier error.
+
+    """
+    hidden = []
+    earlier = error.__cause__ or error.__context__
+    while earlier is not None:
+        hidden.append(f"{type(earlier).__name__}: {earlier}")
+        earlier = earlier.__cause__ or earlier.__context__
+    return hidden
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the selected journey and write bounded JSON evidence.
 
@@ -912,6 +937,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         code = 0
     except Exception as error:
         evidence.update(passed=False, error=f"{type(error).__name__}: {error}")
+        if hidden := _hidden_failures(error):
+            evidence["hidden_failures"] = hidden
         code = 1
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("x", encoding="utf-8") as handle:

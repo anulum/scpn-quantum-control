@@ -16,10 +16,7 @@ preview_pid=$!
 node studio-web/node_modules/vite/bin/vite.js "$RUNNER_TEMP/studio-workbench-source/studio-web" --host 127.0.0.1 --port 4174 --strictPort >"$RUNNER_TEMP/studio-workspace-source.log" 2>&1 &
 source_pid=$!
 trap 'kill "$preview_pid" "$source_pid" 2>/dev/null || true; wait "$preview_pid" || true; wait "$source_pid" || true' EXIT
-for ((attempt = 1; attempt <= 5; attempt++)); do
-    if curl --fail --silent http://127.0.0.1:4173/ >/dev/null; then break; fi
-    sleep 1
-done
+bash tools/wait_for_studio_servers.sh "$preview_pid" http://127.0.0.1:4173/
 "${browser_coverage_command[@]}" tools/studio_browser_journey.py --scenario capability_catalogue \
     --base-url http://127.0.0.1:4173/ --output "$RUNNER_TEMP/studio-catalogue-journey.json"
 "${browser_coverage_command[@]}" tools/studio_browser_journey.py --scenario evidence_inspector \
@@ -28,10 +25,7 @@ done
     --base-url http://127.0.0.1:4173/ --output "$RUNNER_TEMP/studio-resource-journey.json"
 "${browser_coverage_command[@]}" tools/studio_browser_journey.py --scenario owned_kernel_worker \
     --base-url http://127.0.0.1:4173/ --output "$RUNNER_TEMP/studio-owned-worker-journey.json"
-for ((attempt = 1; attempt <= 5; attempt++)); do
-    if curl --fail --silent http://127.0.0.1:4174/browser-tests/workspace.html >/dev/null; then break; fi
-    sleep 1
-done
+bash tools/wait_for_studio_servers.sh "$source_pid" http://127.0.0.1:4174/browser-tests/workspace.html
 STUDIO_WORKSPACE_SOURCE_URL=http://127.0.0.1:4174/ "${browser_coverage_command[@]}" \
     -m pytest --noconftest -q tools/tests/test_studio_workspace_browser_coverage.py -k 'not archive'
 STUDIO_WORKSPACE_SOURCE_URL=http://127.0.0.1:4174/ STUDIO_PREVIEW_DIR="$RUNNER_TEMP/studio-browser-preview" \

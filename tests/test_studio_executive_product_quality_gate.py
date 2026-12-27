@@ -330,7 +330,7 @@ def test_provider_observation_has_one_exact_native_ui_and_browser_cohort() -> No
     assert workflow.count("uses: ./.github/actions/studio-provider-observation") == 1
     action = (repo / ".github/actions/studio-provider-observation/action.yml").read_text()
     assert "python -m http.server 4173 --bind 127.0.0.1" in action
-    assert 'kill -0 "$preview_pid"' in action
+    assert 'bash tools/wait_for_studio_servers.sh "$preview_pid" http://127.0.0.1:4173/' in action
     assert "trap 'kill" in action and " EXIT" in action
     assert action.count("--scenario provider_observation_journal") == 1
     assert "tools/tests/test_studio_provider_observation_browser.py" in action

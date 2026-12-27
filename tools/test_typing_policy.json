@@ -70,6 +70,7 @@
         "tests/test_studio_contract_quality_gate.py",
         "tests/test_synchronisation_benchmark_compare.py",
         "tests/test_test_identifier_limits.py",
+        "tests/test_wait_for_studio_servers.py",
         "tests/test_wheel_contents.py",
         "tests/test_workspace_cross_language_conformance.py",
         "tests/test_write_lock_audit_inputs.py",

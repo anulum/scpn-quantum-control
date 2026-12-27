@@ -19,6 +19,8 @@ if TYPE_CHECKING:
 
 _RESTORED = "Restored exact saved workspace"
 _COMMITTED = "Workspace transaction committed"
+# The first visit of a source server waits for its bundler. The limit ends a page that never starts; it is no budget.
+_START_LIMIT_MS = 240_000
 
 
 def open_native_page(page: Page, url: str) -> None:
@@ -36,8 +38,8 @@ def open_native_page(page: Page, url: str) -> None:
         Address of the native test page on the owned source server.
 
     """
-    page.goto(url, wait_until="networkidle")
-    page.locator("body > main").wait_for()
+    page.goto(url, wait_until="networkidle", timeout=_START_LIMIT_MS)
+    page.locator("body > main").wait_for(timeout=_START_LIMIT_MS)
 
 
 def _create_and_save(workspace: Locator) -> tuple[str, str]:
