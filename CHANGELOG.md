@@ -111,6 +111,11 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Fixed
 
+- The interval of `zne_extrapolate_with_uncertainty` without `standard_errors` or `covariance` uses the Student t
+  quantile with `n_points - order - 1` degrees of freedom instead of the normal quantile, and is wider: 6.48 times with
+  three points of a linear fit, 2.20 times with four and 1.62 times with five at 95 % coverage. The Studio action
+  `mitigate` reports the same interval. The estimate, its standard error and the intervals of supplied uncertainties
+  are unchanged.
 - `xy_gate` and `compile_xy_trotter` compile the exchange interaction `exp(-i a (XX + YY))` and the fields of the
   Kuramoto-XY Hamiltonian. The former gate only rotated the second qubit, and the former field had half of the angle
   and the opposite sign.

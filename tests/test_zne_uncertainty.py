@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+import math
+from statistics import NormalDist
 from typing import Any, cast
 
 import numpy as np
@@ -20,6 +22,12 @@ from scpn_quantum_control.mitigation.zne_uncertainty import (
     ZNEUncertaintyResult,
     zne_extrapolate_with_uncertainty,
 )
+
+
+def _half_width_in_standard_errors(result: ZNEUncertaintyResult) -> float:
+    """Return the half-width of a reported interval in units of its standard error."""
+    return result.width / (2.0 * result.standard_error)
+
 
 # --- point estimate fidelity ---------------------------------------------------
 
@@ -95,7 +103,96 @@ def test_ols_requires_more_points_than_coefficients() -> None:
         zne_extrapolate_with_uncertainty([1, 3], [0.5, 0.4], order=1)
 
 
+@pytest.mark.parametrize(("scales", "order"), [([1, 3], 1), ([1, 3, 5], 2)])
+def test_fit_without_residual_degrees_of_freedom_needs_supplied_errors(
+    scales: list[float], order: int
+) -> None:
+    """An exact fit estimates no variance, so only supplied errors give an interval."""
+    values = [0.6, 0.5, 0.45][: len(scales)]
+    with pytest.raises(ValueError, match="needs >= order \\+ 2 points"):
+        zne_extrapolate_with_uncertainty(scales, values, order=order)
+    supplied = zne_extrapolate_with_uncertainty(
+        scales, values, standard_errors=[0.02] * len(scales), order=order
+    )
+    assert _half_width_in_standard_errors(supplied) == pytest.approx(NormalDist().inv_cdf(0.975))
+
+
 # --- interval behaviour --------------------------------------------------------
+
+
+@pytest.mark.parametrize("coverage", [0.5, 0.9, 0.95, 0.99, 0.999999])
+def test_estimated_variance_uses_student_quantile_in_closed_form(coverage: float) -> None:
+    """One and two residual degrees of freedom have elementary Student quantiles."""
+    one = zne_extrapolate_with_uncertainty([1, 3, 5], [0.6, 0.51, 0.43], coverage=coverage)
+    two = zne_extrapolate_with_uncertainty([1, 3, 5, 7], [0.6, 0.51, 0.43, 0.4], coverage=coverage)
+    assert _half_width_in_standard_errors(one) == pytest.approx(math.tan(math.pi * coverage / 2.0))
+    assert _half_width_in_standard_errors(two) == pytest.approx(
+        coverage * math.sqrt(2.0 / (1.0 - coverage**2))
+    )
+
+
+@pytest.mark.parametrize(
+    ("points", "order", "coverage", "table_value"),
+    [
+        (3, 1, 0.95, 12.706),
+        (4, 1, 0.95, 4.303),
+        (5, 1, 0.95, 3.182),
+        (6, 2, 0.95, 3.182),
+        (12, 1, 0.95, 2.228),
+        (12, 1, 0.99, 3.169),
+        (32, 1, 0.95, 2.042),
+    ],
+)
+def test_estimated_variance_matches_published_student_table(
+    points: int, order: int, coverage: float, table_value: float
+) -> None:
+    """The multiplier depends on points minus coefficients, as in a printed t table."""
+    scales = [1.0 + index for index in range(points)]
+    values = [0.8 - 0.05 * scale + 0.01 * (-1) ** index for index, scale in enumerate(scales)]
+    result = zne_extrapolate_with_uncertainty(scales, values, order=order, coverage=coverage)
+    assert result.method == "ols-delta"
+    assert _half_width_in_standard_errors(result) == pytest.approx(table_value, abs=5e-4)
+
+
+@pytest.mark.parametrize("coverage", [0.5, 0.95, 0.99])
+def test_supplied_variance_keeps_normal_quantile(coverage: float) -> None:
+    """Supplied errors and a supplied covariance are known, also with one spare point."""
+    scales, values = [1.0, 3.0, 5.0], [0.6, 0.51, 0.43]
+    independent = zne_extrapolate_with_uncertainty(
+        scales, values, standard_errors=[0.02, 0.03, 0.04], coverage=coverage
+    )
+    full = zne_extrapolate_with_uncertainty(
+        scales, values, covariance=np.diag([0.02**2, 0.03**2, 0.04**2]), coverage=coverage
+    )
+    expected = NormalDist().inv_cdf(0.5 + coverage / 2.0)
+    assert _half_width_in_standard_errors(independent) == pytest.approx(expected)
+    assert _half_width_in_standard_errors(full) == pytest.approx(expected)
+
+
+def test_estimated_variance_interval_is_finite_at_the_largest_coverage() -> None:
+    """The coverage next to one keeps its exact tail probability."""
+    coverage = math.nextafter(1.0, 0.0)
+    result = zne_extrapolate_with_uncertainty([1, 3, 5], [0.6, 0.51, 0.43], coverage=coverage)
+    tail = (1.0 - coverage) / 2.0
+    assert _half_width_in_standard_errors(result) == pytest.approx(1.0 / math.tan(math.pi * tail))
+
+
+@pytest.mark.parametrize("points", [3, 5])
+def test_intervals_reach_their_nominal_coverage_in_simulated_sweeps(points: int) -> None:
+    """Gaussian sweeps around a line are covered at 95 percent with and without errors."""
+    intercept, sigma, sweeps = 0.8, 0.02, 2000
+    scales = np.arange(1.0, points + 1.0)
+    noise = np.random.default_rng(20261227).standard_normal((sweeps, points))
+    covered = {"ols-delta": 0, "wls-delta": 0}
+    for row in intercept - 0.05 * scales + sigma * noise:
+        for errors in (None, [sigma] * points):
+            result = zne_extrapolate_with_uncertainty(
+                scales.tolist(), row.tolist(), standard_errors=errors
+            )
+            covered[result.method] += result.low <= intercept <= result.high
+    tolerance = 4.0 * math.sqrt(0.95 * 0.05 / sweeps)
+    assert covered["ols-delta"] / sweeps == pytest.approx(0.95, abs=tolerance)
+    assert covered["wls-delta"] / sweeps == pytest.approx(0.95, abs=tolerance)
 
 
 def test_interval_orders_and_width() -> None:
@@ -186,17 +283,11 @@ def test_rejects_non_finite_standard_errors() -> None:
         )
 
 
-def test_singular_design_matrix_is_wrapped(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_singular_design_matrix_is_wrapped() -> None:
     """A singular normal matrix surfaces as a ValueError, not a raw LinAlgError."""
-
-    def _raise(_matrix: object) -> object:
-        raise np.linalg.LinAlgError("singular")
-
-    monkeypatch.setattr(np.linalg, "inv", _raise)
+    # The second weight, 2**-120, is lost in every sum: all four matrix entries are exactly one.
     with pytest.raises(ValueError, match="design matrix is singular"):
-        zne_extrapolate_with_uncertainty(
-            [1, 3, 5], [0.6, 0.5, 0.45], standard_errors=[0.1, 0.1, 0.1]
-        )
+        zne_extrapolate_with_uncertainty([1.0, 3.0], [0.6, 0.5], standard_errors=[1.0, 2.0**60])
 
 
 def test_rejects_two_dimensional_input() -> None:

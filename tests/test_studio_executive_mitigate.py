@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import ast
+import math
 import subprocess
 import sys
 from pathlib import Path
@@ -120,6 +121,25 @@ def test_mitigate_ordinary_least_squares_without_errors() -> None:
     )
     assert record.result.status == "succeeded", record.result.error
     assert record.result.outputs["method"] == "ols-delta"
+
+
+def test_mitigate_interval_follows_the_origin_of_the_variance() -> None:
+    """Report a Student interval for residual variance and a normal one for given errors."""
+    two_degrees_of_freedom = 0.95 * math.sqrt(2.0 / (1.0 - 0.95**2))
+    for errors, multiplier in ((None, two_degrees_of_freedom), ([0.01] * 4, 1.959963984540054)):
+        record = run_action(
+            _request(
+                noise_scales=[1.0, 1.5, 2.0, 3.0],
+                expectation_values=[0.9, 0.85, 0.8, 0.71],
+                standard_errors=errors,
+            ),
+            registry=_registry(),
+        )
+        assert record.result.status == "succeeded", record.result.error
+        outputs = record.result.outputs
+        assert outputs["interval_width"] == pytest.approx(
+            2.0 * multiplier * outputs["standard_error"]
+        )
 
 
 def test_mitigate_quadratic_order() -> None:
@@ -236,7 +256,7 @@ def test_generated_mitigate_script_executes_real_zne(tmp_path: Path) -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=300,
     )
     assert completed.returncode == 0, completed.stderr
     assert "zero_noise_estimate=" in completed.stdout

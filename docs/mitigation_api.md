@@ -184,8 +184,25 @@ independent per-scale standard errors would discard this shared contribution.
 For already-materialised scalar observations,
 `zne_extrapolate_with_uncertainty(..., covariance=...)` accepts a finite,
 symmetric, positive-definite observation covariance. It is mutually exclusive
-with `standard_errors`. Existing OLS and independent-error WLS calls keep their
-original behaviour.
+with `standard_errors`.
+
+The interval of `zne_extrapolate_with_uncertainty` is the estimate plus and
+minus a multiple of its standard error. The multiple depends on where the
+variance comes from:
+
+| `method` | Variance | Multiple |
+|---|---|---|
+| `gls-delta` | supplied `covariance` | normal quantile |
+| `wls-delta` | supplied `standard_errors` | normal quantile |
+| `ols-delta` | estimated from the fit residuals | Student t quantile with `n_points - order - 1` degrees of freedom |
+
+For 95 % coverage the normal quantile is 1.960. The Student t quantile is 12.706
+with one degree of freedom, 4.303 with two, 3.182 with three and 2.228 with ten.
+The `ols-delta` interval has its nominal coverage when the errors are
+independent, normal and of equal variance around a polynomial of the fitted
+order. A fit with as many coefficients as points leaves no degree of freedom to
+estimate a variance. It raises `ValueError` unless `standard_errors` or a
+`covariance` is supplied.
 
 These are empirical first-order multinomial delta covariances and the existing
 normal interval, under independent preparation/measurement batches and a
@@ -631,7 +648,7 @@ or full-covariance extrapolation API is provided, and no new speedup is claimed.
 Dedicated test owners include:
 
 - `test_zne.py` — Folding correctness, extrapolation accuracy, edge cases
-- `test_zne_uncertainty.py` — OLS/WLS/GLS propagation and numerical refusals
+- `test_zne_uncertainty.py` — OLS/WLS/GLS propagation, interval coverage and numerical refusals
 - `test_readout_uncertainty.py` — Signed correction, independent covariance oracles, finite-shot coverage and domain/resource refusals
 - `test_mitigation_measurement_custody.py` — Actual partial/permuted sampling through readout correction and extrapolation, including harmful mitigation
 - `test_pec.py` — Coefficient validation, sampling convergence, overhead scaling

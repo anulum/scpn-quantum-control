@@ -26,6 +26,15 @@ freedom). A supplied full observation covariance uses generalised least squares,
 including its off-diagonal correlations. With equal or absent weights the point
 estimate matches ``zne_extrapolate``.
 
+The interval is the estimate plus and minus a multiple of its standard error. Supplied
+variances are taken as known, so the multiple is a normal quantile. A residual variance
+is itself estimated from the same points, so the multiple is the quantile of Student's t
+distribution with ``n_points - order - 1`` degrees of freedom. That interval has the
+nominal coverage when the errors are independent, normal and of equal variance around a
+polynomial of the fitted degree. A fit with as many coefficients as points has no
+residual degree of freedom and leaves its variance undetermined; it is refused unless
+the uncertainties are supplied.
+
 Coefficient fitting uses an ``(order+1)``-square system. The full-covariance path
 also solves a system with one row per observation and admits its dense buffers.
 Both reuse vectorised NumPy linear algebra; no separate compiled kernel is used.
@@ -39,6 +48,7 @@ from statistics import NormalDist
 
 import numpy as np
 from numpy.typing import NDArray
+from scipy.special import stdtrit
 
 from ..dense_budget import DenseAllocationError, dense_budget_bytes
 
@@ -54,7 +64,10 @@ class ZNEUncertaintyResult:
     standard_error:
         Propagated standard error of the zero-noise estimate.
     low, high:
-        Coverage-interval bounds (``low <= zero_noise_estimate <= high``).
+        Coverage-interval bounds (``low <= zero_noise_estimate <= high``). The
+        half-width is ``standard_error`` times a normal quantile for ``"gls-delta"``
+        and ``"wls-delta"``, and times the Student t quantile with
+        ``n_points - order - 1`` degrees of freedom for ``"ols-delta"``.
     coverage:
         Target coverage probability of ``[low, high]``.
     order:
@@ -125,6 +138,29 @@ def _validate_inputs(
     return x, y, errors
 
 
+def _interval_multiplier(coverage: float, residual_degrees_of_freedom: int | None) -> float:
+    """Return the half-width of a coverage interval in standard errors.
+
+    Parameters
+    ----------
+    coverage:
+        Two-sided coverage probability in ``(0, 1)``.
+    residual_degrees_of_freedom:
+        Degrees of freedom of a variance estimated from the fit residuals, or
+        ``None`` when the variances were supplied.
+
+    Returns
+    -------
+    float
+        Student t quantile for an estimated variance, normal quantile for a known one.
+
+    """
+    if residual_degrees_of_freedom is None:
+        return NormalDist().inv_cdf(0.5 + coverage / 2.0)
+    # The lower tail stays exact for a coverage close to one; 0.5 + coverage / 2 rounds.
+    return -float(stdtrit(residual_degrees_of_freedom, (1.0 - coverage) / 2.0))
+
+
 def zne_extrapolate_with_uncertainty(
     noise_scales: Sequence[float],
     expectation_values: Sequence[float],
@@ -149,8 +185,8 @@ def zne_extrapolate_with_uncertainty(
         :mod:`scpn_quantum_control.analysis.sync_uncertainty`). When given, a
         weighted least-squares covariance propagates them; when both uncertainty
         descriptions are omitted, an
-        ordinary least-squares residual variance is used and at least
-        ``order + 2`` points are required.
+        ordinary least-squares residual variance with a Student t interval is
+        used and at least ``order + 2`` points are required.
     covariance:
         Optional full covariance of the supplied expectation values, including
         correlations from shared calibration. Must be real, finite, symmetric and
@@ -176,8 +212,9 @@ def zne_extrapolate_with_uncertainty(
     ------
     ValueError
         On malformed inputs, conflicting uncertainty inputs, a nonpositive
-        covariance, too few points, a singular design matrix, or an
-        unrepresentable full-covariance fit.
+        covariance, too few points, no residual degree of freedom without supplied
+        uncertainties, a singular design matrix, or an unrepresentable
+        full-covariance fit.
     DenseAllocationError
         If declared full-covariance GLS buffers exceed the active allowance.
 
@@ -245,10 +282,11 @@ def zne_extrapolate_with_uncertainty(
         zero_noise_estimate = float(coeffs[-1])  # poly(0) = constant term
         fit_residual = float(np.sqrt(np.mean((poly(x) - y) ** 2)))
 
+    residual_degrees_of_freedom: int | None = None
     if errors is None and covariance is None:
-        degrees_of_freedom = x.size - (order + 1)
+        residual_degrees_of_freedom = int(x.size) - (order + 1)
         residual_sum = float(np.sum((poly(x) - y) ** 2))
-        sigma_squared = residual_sum / degrees_of_freedom
+        sigma_squared = residual_sum / residual_degrees_of_freedom
         intercept_variance = sigma_squared * float(coefficient_covariance[-1, -1])
     else:
         intercept_variance = float(coefficient_covariance[-1, -1])
@@ -259,8 +297,7 @@ def zne_extrapolate_with_uncertainty(
     ):
         raise ValueError("GLS result must be finite with positive intercept variance")
     standard_error = float(np.sqrt(max(intercept_variance, 0.0)))
-    z = NormalDist().inv_cdf(0.5 + coverage / 2.0)
-    half_width = z * standard_error
+    half_width = _interval_multiplier(coverage, residual_degrees_of_freedom) * standard_error
     return ZNEUncertaintyResult(
         zero_noise_estimate=zero_noise_estimate,
         standard_error=standard_error,

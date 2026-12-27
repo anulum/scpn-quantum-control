@@ -235,8 +235,11 @@ The read-only `mitigate` verb applies polynomial zero-noise extrapolation with
 delta-method uncertainty propagation to measured expectation values at
 amplified noise scales: a weighted least-squares fit when per-scale standard
 errors are supplied, ordinary least squares otherwise, and a coverage interval
-on the zero-noise estimate either way. An under-determined request (ordinary
-least squares with fewer than `order + 2` points) fails closed.
+on the zero-noise estimate either way. The interval uses a normal quantile for
+supplied standard errors and a Student t quantile with `n_points - order - 1`
+degrees of freedom for the residual variance of an ordinary fit. An
+under-determined request (ordinary least squares with fewer than `order + 2`
+points) fails closed.
 
 ```python
 from scpn_quantum_control.studio.executive import (
