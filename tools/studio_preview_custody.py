@@ -22,6 +22,8 @@ from importlib.metadata import version
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
+from tools.studio_browser_limits import action_limit_ms
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -156,7 +158,7 @@ def _drive(
     context = browser.new_context(
         service_workers="block", accept_downloads=True if downloads else None
     )
-    context.set_default_timeout(15000)
+    context.set_default_timeout(action_limit_ms())
     try:
         guard = preview_route_guard(urlsplit(url).netloc, external, submissions, kernels)
         context.route("**/*", guard)

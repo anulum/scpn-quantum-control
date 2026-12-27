@@ -17,6 +17,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
+from tools.studio_browser_limits import action_limit_ms
+
 if TYPE_CHECKING:
     from playwright.sync_api import Browser, Locator, Page, Route, Worker
 
@@ -62,9 +64,6 @@ _OBSERVE_WORKERS = """(() => {
 })();"""
 
 
-# The playground computes the requested trajectory and then the committed reference, each in its own worker with a
-# limit of five seconds. The chart appears after both. The last five seconds leave time to start the workers.
-_COMPUTED_CHART_TIMEOUT_MS = 15_000
 _VERIFIED = "verified against the committed ground truth"
 _BOUNDARIES = ("cancel", "replacement", "route", "project", "timeout")
 _NAVIGATE_AWAY = (
@@ -185,7 +184,10 @@ class _Transport:
 
 
 def expect_computed_chart(surface: Page | Locator) -> None:
-    """Require the playground chart within the time that the playground allows its own runs.
+    """Require the playground chart within the limit of one action.
+
+    The playground computes the requested trajectory and then the committed reference, each in
+    its own worker with a limit of five seconds. The chart appears after both.
 
     Parameters
     ----------
@@ -196,7 +198,7 @@ def expect_computed_chart(surface: Page | Locator) -> None:
     from playwright.sync_api import expect
 
     chart = surface.get_by_role("img", name="order parameter over time")
-    expect(chart).to_be_visible(timeout=_COMPUTED_CHART_TIMEOUT_MS)
+    expect(chart).to_be_visible(timeout=action_limit_ms())
 
 
 def _expect_verified(play: Locator) -> None:
@@ -449,7 +451,7 @@ def _worker_case(
     from playwright.sync_api import expect
 
     context = browser.new_context(service_workers="block")
-    context.set_default_timeout(15_000)
+    context.set_default_timeout(action_limit_ms())
     context.add_init_script(_OBSERVE_WORKERS)
     transport = _Transport(urlsplit(url).netloc, missing)
     errors: list[str] = []

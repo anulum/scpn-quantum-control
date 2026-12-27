@@ -13,6 +13,8 @@ from importlib.metadata import version
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
+from tools.studio_browser_limits import action_limit_ms
+
 if TYPE_CHECKING:
     from playwright.sync_api import Browser, Locator, Page, Route
 
@@ -256,7 +258,7 @@ def _owned_journey(browser: Browser, url: str) -> list[dict[str, object]]:
     errors: list[str] = []
     rejected: list[str] = []
     context = browser.new_context(service_workers="block")
-    context.set_default_timeout(15_000)
+    context.set_default_timeout(action_limit_ms())
     try:
         context.add_init_script(_ALLOCATION_PROBE)
 

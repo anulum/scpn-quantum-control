@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, cast
 from urllib.parse import urlsplit
 
 from scpn_quantum_control.studio_workspace.json_transport import read_json, write_json
+from tools.studio_browser_limits import action_limit_ms
 from tools.studio_owned_worker_journey import _OBSERVE_WORKERS, wait_for_worker_disposal
 
 if TYPE_CHECKING:
@@ -942,7 +943,7 @@ def _workflow_on(
 
     """
     context = browser.new_context(service_workers="block")
-    context.set_default_timeout(15_000)
+    context.set_default_timeout(action_limit_ms())
     context.add_init_script(_OBSERVE_WORKERS)
     host = _Host(context, target, receipt, *collected)
     try:

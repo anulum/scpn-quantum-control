@@ -146,6 +146,11 @@ locked Studio dependencies provide the auditor. `--axe-source` can identify an
 already installed copy with the exact same content digest. The command performs
 no installation, provider submission, workspace export or screenshot capture.
 
+Every journey gives one action or assertion 15 seconds. `STUDIO_BROWSER_LIMIT_MS`
+sets a longer limit in milliseconds for a busy host; a shorter one is refused.
+`tools/wait_for_studio_servers.sh PID URL` waits until a server answers, at most
+240 seconds or `STUDIO_SERVER_WAIT_SECONDS`.
+
 ### Verify local navigation
 
 The `workbench_navigation` scenario exercises the original standalone panel,

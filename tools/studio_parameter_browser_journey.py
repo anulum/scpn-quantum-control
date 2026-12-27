@@ -19,6 +19,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlsplit
 
+from tools.studio_browser_limits import action_limit_ms
+
 if TYPE_CHECKING:
     from playwright.sync_api import Browser, Locator, Page, Route
 
@@ -441,7 +443,7 @@ def _parameter_context(
     origins = {urlsplit(host).netloc for host in hosts}
     corpus = _CORPUS.read_text(encoding="utf-8")
     with browser.new_context(service_workers="block") as context:
-        context.set_default_timeout(15_000)
+        context.set_default_timeout(action_limit_ms())
 
         def request(route: Route) -> None:
             target = urlsplit(route.request.url)

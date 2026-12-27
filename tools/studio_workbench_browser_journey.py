@@ -17,6 +17,8 @@ from importlib.metadata import version
 from typing import TYPE_CHECKING, cast
 from urllib.parse import urlsplit
 
+from tools.studio_browser_limits import action_limit_ms
+
 if TYPE_CHECKING:
     from playwright.sync_api import Browser, CDPSession, Locator, Page, Request, Route
 
@@ -487,7 +489,7 @@ def _run_case(
     try:
         context.route("**/*", case.bound)
         page = context.new_page()
-        page.set_default_timeout(15_000)
+        page.set_default_timeout(action_limit_ms())
         page.on("pageerror", lambda error: case.errors.append(str(error)))
         page.on("request", case.record_request)
         case.profiler = start_native_coverage(page) if name == "source" else None

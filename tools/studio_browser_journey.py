@@ -32,10 +32,6 @@ from urllib.parse import urlsplit
 if TYPE_CHECKING:
     from playwright.sync_api import Browser, Locator, Page, Route
 
-# Every journey gives an action 15 seconds. An assertion about the same page waits as long, not the five seconds of
-# the browser package, which a busy host exceeds while it still loads a view.
-_ASSERTION_LIMIT_MS = 15_000
-
 
 def loopback_url(value: str) -> str:
     """Validate a plain HTTP preview URL with a literal loopback address.
@@ -217,10 +213,11 @@ def _catalogue_context(browser: Browser, url: str, missing_kernel: bool) -> dict
         The case observation.
 
     """
+    from tools.studio_browser_limits import action_limit_ms
     from tools.studio_owned_worker_journey import wait_for_worker_disposal
 
     context = browser.new_context(service_workers="block")
-    context.set_default_timeout(15_000)
+    context.set_default_timeout(action_limit_ms())
     transport = _CatalogueTransport(urlsplit(url).netloc, missing_kernel)
     errors: list[str] = []
     try:
@@ -595,8 +592,10 @@ def _evidence_context(
         The recorded observations.
 
     """
+    from tools.studio_browser_limits import action_limit_ms
+
     context = browser.new_context(service_workers="block", color_scheme=color_scheme)
-    context.set_default_timeout(15_000)
+    context.set_default_timeout(action_limit_ms())
     transport = _EvidenceTransport(urlsplit(url).netloc)
     errors: list[str] = []
     try:
@@ -861,11 +860,13 @@ def _dispatch(args: argparse.Namespace, evidence: dict[str, object]) -> None:
         The preview, the auditor option or the source option is invalid.
 
     """
+    from tools.studio_browser_limits import action_limit_ms
+
     url = loopback_url(args.base_url)
     evidence["base_url"] = url
     if args.axe_source is not None and args.scenario != "workbench_accessibility":
         raise ValueError("--axe-source is valid only for workbench_accessibility")
-    _set_assertion_limit(_ASSERTION_LIMIT_MS)
+    _set_assertion_limit(action_limit_ms())  # not the five seconds of the browser package
     try:
         if args.scenario in _SOURCE_REQUIRED:
             _run_with_source(args, url, evidence)

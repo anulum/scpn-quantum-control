@@ -19,6 +19,7 @@ from importlib.metadata import version
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlsplit
 
+from tools.studio_browser_limits import action_limit_ms
 from tools.studio_owned_worker_journey import _OBSERVE_WORKERS
 
 if TYPE_CHECKING:
@@ -528,7 +529,7 @@ def _owned_context(browser: Browser) -> BrowserContext:
 
     """
     context = browser.new_context(service_workers="block", accept_downloads=True)
-    context.set_default_timeout(15_000)
+    context.set_default_timeout(action_limit_ms())
     context.add_init_script(_OBSERVE_WORKERS)
     return context
 

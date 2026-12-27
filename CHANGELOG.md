@@ -37,6 +37,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Added
 
+- `STUDIO_BROWSER_LIMIT_MS` lengthens the limit of the browser journeys on a busy host.
 - `tools/wait_for_studio_servers.sh` waits until the servers of a browser journey answer and reports one that has ended.
 - Records of 2026-12-27 for the corrected Kuramoto-XY circuit: the layout-method comparison in both orders of the
   product formula, the layout-relaxation experiment and the readiness of the native decomposition. The earlier records
@@ -74,6 +75,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Changed
 
+- The browser journeys take the limit of one action from one place, `tools/studio_browser_limits.py`.
 - The record of a failed browser journey holds `hidden_failures`: the errors that its last error replaced.
 - The tests of the symmetry-decay fit compare the native engine with the fallback in an environment without the engine.
   Their budgets count processor time. The CI job of the mitigation product installs the engine.

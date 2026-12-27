@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlsplit
 
+from tools.studio_browser_limits import action_limit_ms
 from tools.studio_preview_custody import preview_route_guard
 
 if TYPE_CHECKING:
@@ -511,7 +512,7 @@ def _compare_on(
     from tools.studio_workspace_browser_coverage import start_native_coverage, take_native_coverage
 
     context = browser.new_context(service_workers="block", accept_downloads=True)
-    context.set_default_timeout(15000)
+    context.set_default_timeout(action_limit_ms())
     try:
         guard = preview_route_guard(
             urlsplit(target[1]).netloc, evidence.external, evidence.submissions, evidence.kernels

@@ -26,6 +26,7 @@ from tools.studio_accessibility_checks import (
     populated_states,
     read_auditor,
 )
+from tools.studio_browser_limits import action_limit_ms
 
 if TYPE_CHECKING:
     from playwright.sync_api import Browser, BrowserContext, Page, Route
@@ -335,7 +336,7 @@ def _audit_theme(
         color_scheme=audit.theme,
         reduced_motion="reduce",
     ) as context:
-        context.set_default_timeout(15_000)
+        context.set_default_timeout(action_limit_ms())
         context.route("**/*", transport)
         page = context.new_page()
         page.on("pageerror", lambda error: lists.errors.append(str(error)))
