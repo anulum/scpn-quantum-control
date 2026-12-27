@@ -73,6 +73,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Changed
 
+- The tests of the symmetry-decay fit compare the native engine with the fallback in an environment without the engine.
+  Their budgets count processor time. The CI job of the mitigation product installs the engine.
 - A test covers the FRC solver that the caller has on the import path already.
 - Two tests share their plan and their register through module fixtures.
 - The IQM job of CI runs the lattice tests only.

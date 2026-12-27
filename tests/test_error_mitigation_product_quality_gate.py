@@ -26,7 +26,7 @@ def test_coverage_gate_is_isolated_and_exact() -> None:
     """Require branch execution and exact source-only coverage."""
     gates = dict(quality_gates.build_coverage_gates("/python"))
     run = gates["error-mitigation-product focused coverage"]
-    assert "--branch" in run
+    assert "--branch" in run and "--rcfile=tools/child_process.coveragerc" in run
     assert (
         run[-len(quality_gates.ERROR_MITIGATION_PRODUCT_COVERAGE_COHORT) :]
         == quality_gates.ERROR_MITIGATION_PRODUCT_COVERAGE_COHORT
@@ -56,6 +56,7 @@ def test_ci_runs_and_aggregates_gate() -> None:
     block = workflow[start:end]
     assert all(path in block for path in quality_gates.ERROR_MITIGATION_PRODUCT_QUALITY_RATCHET)
     assert "--no-deps --require-hashes -r requirements-ci-studio-platform.txt" in block
+    assert "--force-reinstall --no-deps dist/scpn_quantum_engine-*.whl" in block
     assert "*/mitigation/compound_mitigation.py" in block
     assert "*/mitigation/cpdr.py" in block
     assert "*/mitigation/mitiq_integration.py" in block

@@ -13,18 +13,15 @@ integration, roundtrip, performance.
 
 from __future__ import annotations
 
-import builtins
-import importlib
-import importlib.util
-import sys
+import json
+import subprocess
 import time
-from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
+from _reduced_environment import python_without, repository_environment
 
-import scpn_quantum_control.mitigation.symmetry_decay as symmetry_decay_module
 from scpn_quantum_control.mitigation.symmetry_decay import (
     GUESSResult,
     SymmetryDecayModel,
@@ -32,6 +29,48 @@ from scpn_quantum_control.mitigation.symmetry_decay import (
     learn_symmetry_decay,
     xy_magnetisation_ideal,
 )
+
+#: Observations and noise scales that the fits with and without the engine must agree on.
+_OBSERVATIONS: dict[str, tuple[float, list[float], list[int]]] = {
+    "exponential": (
+        4.0,
+        [4.0 * float(np.exp(-0.2 * (g - 1))) for g in (1, 3, 5, 7)],
+        [1, 3, 5, 7],
+    ),
+    "irregular": (4.0, [3.8, 3.5, 3.0, 2.5, 2.0], [1, 3, 5, 7, 9]),
+    "negative": (-4.0, [-3.8, -3.0], [1, 3]),
+    "repeated": (4.0, [3.9, 3.7], [3, 3]),
+}
+_FIT_WITHOUT_ENGINE = """
+import json, sys
+from scpn_quantum_control._rust_accel import optional_rust_engine
+from scpn_quantum_control.mitigation.symmetry_decay import learn_symmetry_decay
+native = hasattr(optional_rust_engine(), "fit_symmetry_decay")
+fits = {}
+for name, observed in json.loads(sys.argv[1]).items():
+    model = learn_symmetry_decay(*observed)
+    fits[name] = [model.alpha, model.fit_residual]
+print(json.dumps({"native": native, "fits": fits}))
+"""
+
+
+@pytest.fixture(scope="module")
+def without_engine(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    """Fit the observations in an environment that has no native engine."""
+    python = python_without(
+        tmp_path_factory.mktemp("engine") / "environment", "scpn-quantum-engine"
+    )
+    done = subprocess.run(
+        [python, "-c", _FIT_WITHOUT_ENGINE, json.dumps(_OBSERVATIONS)],
+        capture_output=True,
+        check=True,
+        env=repository_environment(),
+        text=True,
+        timeout=300,
+    )
+    result: dict[str, Any] = json.loads(done.stdout)
+    return result
+
 
 # ===== 1. Empty/Null Inputs =====
 
@@ -108,33 +147,10 @@ class TestErrorHandling:
         with pytest.raises(ValueError, match="Unknown initial state"):
             xy_magnetisation_ideal(4, "invalid")
 
-    def test_import_guard_without_rust(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Import guard records absent Rust acceleration."""
-        source = (
-            Path(__file__).parents[1]
-            / "src"
-            / "scpn_quantum_control"
-            / "mitigation"
-            / "symmetry_decay.py"
-        )
-        module_name = "scpn_quantum_control.mitigation._test_symmetry_decay_no_rust"
-        spec = importlib.util.spec_from_file_location(module_name, source)
-        assert spec is not None
-        assert spec.loader is not None
-        module = importlib.util.module_from_spec(spec)
-
-        original_import = builtins.__import__
-
-        def blocked_import(name: str, *args: Any, **kwargs: Any) -> Any:
-            if name == "scpn_quantum_engine":
-                raise ModuleNotFoundError("blocked in test", name="scpn_quantum_engine")
-            return original_import(name, *args, **kwargs)
-
-        monkeypatch.setattr(builtins, "__import__", blocked_import)
-        monkeypatch.setitem(sys.modules, module_name, module)
-        spec.loader.exec_module(module)
-
-        assert module._HAS_RUST is False
+    def test_module_works_without_the_engine(self, without_engine: dict[str, Any]) -> None:
+        """Without the native engine the module is imported and fits every observation."""
+        assert without_engine["native"] is False
+        assert without_engine["fits"].keys() == _OBSERVATIONS.keys()
 
 
 # ===== 3. Negative Cases =====
@@ -167,30 +183,15 @@ class TestNegativeCases:
         model = learn_symmetry_decay(4.0, [4.1, 4.5], [1, 3])
         assert model.alpha < 0.0  # flag as unphysical
 
-    def test_python_fallback_repeated_scales(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_python_fallback_repeated_scales(self, without_engine: dict[str, Any]) -> None:
         """Python fallback handles non-identifiable repeated scale factors."""
-        module = importlib.import_module("scpn_quantum_control.mitigation.symmetry_decay")
-        monkeypatch.setattr(module, "_fit_rust", None)
+        assert without_engine["fits"]["repeated"] == [0.0, 0.0]
 
-        model = module.learn_symmetry_decay(4.0, [3.9, 3.7], [3, 3])
-
-        assert model.alpha == 0.0
-        assert model.fit_residual == 0.0
-
-    def test_python_fallback_log_linear_fit(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_python_fallback_log_linear_fit(self, without_engine: dict[str, Any]) -> None:
         """Python fallback recovers an exponential symmetry-decay exponent."""
-        module = importlib.import_module("scpn_quantum_control.mitigation.symmetry_decay")
-        monkeypatch.setattr(module, "_fit_rust", None)
-
-        alpha_true = 0.2
-        scales = [1, 3, 5, 7]
-        s_ideal = 4.0
-        noisy = [s_ideal * np.exp(-alpha_true * (g - 1)) for g in scales]
-
-        model = module.learn_symmetry_decay(s_ideal, noisy, scales)
-
-        assert model.alpha == pytest.approx(alpha_true)
-        assert model.fit_residual < 1e-12
+        alpha, residual = without_engine["fits"]["exponential"]
+        assert alpha == pytest.approx(0.2)
+        assert residual < 1e-12
 
 
 # ===== 4. Pipeline Integration =====
@@ -271,14 +272,15 @@ class TestRoundtrip:
         assert abs(model.alpha - alpha_true) < 1e-10
         assert model.fit_residual < 1e-10
 
-    def test_native_fit_dispatch(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Use the native decay fitter when its optional kernel is available."""
-        monkeypatch.setattr(symmetry_decay_module, "_fit_rust", lambda *_args: (0.25, 0.01))
-
-        model = learn_symmetry_decay(4.0, [3.8, 3.0], [1, 3])
-
-        assert model.alpha == pytest.approx(0.25)
-        assert model.fit_residual == pytest.approx(0.01)
+    @pytest.mark.parametrize("name", _OBSERVATIONS)
+    def test_native_fit_agrees_with_the_fallback(
+        self, name: str, without_engine: dict[str, Any]
+    ) -> None:
+        """The fit of this environment, native with the engine, equals the one of the fallback."""
+        ideal, noisy, scales = _OBSERVATIONS[name]
+        model = learn_symmetry_decay(ideal, noisy, scales)
+        fallback = tuple(without_engine["fits"][name])
+        assert (model.alpha, model.fit_residual) == pytest.approx(fallback, abs=1e-12)
 
     def test_correction_increases_with_noise(self) -> None:
         """More noise → larger correction factor."""
@@ -323,21 +325,21 @@ class TestRoundtrip:
 
 
 class TestPerformance:
-    """Keep the small-array GUESS operations within local budgets."""
+    """Keep the small-array GUESS operations within budgets of this process's own computation."""
 
     def test_learn_fast(self) -> None:
         """Learning from 5 scales must complete in < 1ms."""
-        t0 = time.perf_counter()
+        t0 = time.process_time()
         for _ in range(1000):
             learn_symmetry_decay(4.0, [3.8, 3.5, 3.0, 2.5, 2.0], [1, 3, 5, 7, 9])
-        elapsed = time.perf_counter() - t0
+        elapsed = time.process_time() - t0
         assert elapsed < 1.0, f"1000 learn calls took {elapsed:.3f}s"
 
     def test_extrapolate_fast(self) -> None:
         """Extrapolation must complete in < 0.1ms."""
         model = learn_symmetry_decay(4.0, [3.8, 3.0], [1, 3])
-        t0 = time.perf_counter()
+        t0 = time.process_time()
         for _ in range(10000):
             guess_extrapolate(0.5, 3.8, model)
-        elapsed = time.perf_counter() - t0
+        elapsed = time.process_time() - t0
         assert elapsed < 1.0, f"10000 extrapolate calls took {elapsed:.3f}s"
