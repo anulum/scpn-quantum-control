@@ -12,6 +12,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -143,6 +144,20 @@ def test_records_carry_their_day_and_are_never_overwritten(
     with pytest.raises(FileExistsError, match="choose another folder"):
         script.write_outputs([], [], summary, **folders)
     assert [path.read_bytes() for path in paths] == before
+
+
+def test_manifest_carries_the_complete_licence_header(
+    readiness: Readiness, tmp_path: Path
+) -> None:
+    """Both copyright lines spell the owner's name in full and end in the same year."""
+    manifest = script.write_outputs(*readiness, output_dir=tmp_path, docs_dir=tmp_path)[3]
+    header = manifest.read_text(encoding="utf-8").splitlines()[:7]
+    ending = r"–(20\d\d) Miroslav Šotek\. All rights reserved\. -->"
+    concepts = re.fullmatch(r"<!-- © Concepts 1996" + ending, header[2])
+    code = re.fullmatch(r"<!-- © Code 2020" + ending, header[3])
+    assert concepts is not None and code is not None
+    assert concepts.group(1) == code.group(1)
+    assert all(line.startswith("<!-- ") and line.endswith(" -->") for line in header)
 
 
 def test_command_writes_the_records_of_today(
