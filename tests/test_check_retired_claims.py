@@ -210,14 +210,15 @@ class TestContextWindow:
         assert len(self._scan(tmp_path, text, claim)) == 1
 
 
+@pytest.fixture(scope="module")
+def claims() -> dict[str, guard.RetiredClaim]:
+    """Return the committed claims by id."""
+    loaded = guard.load_claims(REPO_ROOT / "data" / "retired_claims.json")
+    return {claim.claim_id: claim for claim in loaded}
+
+
 class TestCommittedRegister:
     """Pin the committed register's patterns to the historical spellings."""
-
-    @pytest.fixture(scope="class")
-    def claims(self) -> dict[str, guard.RetiredClaim]:
-        """Return the committed claims by id."""
-        loaded = guard.load_claims(REPO_ROOT / "data" / "retired_claims.json")
-        return {claim.claim_id: claim for claim in loaded}
 
     @pytest.mark.parametrize(
         "text",

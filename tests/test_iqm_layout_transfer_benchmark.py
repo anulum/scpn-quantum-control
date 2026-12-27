@@ -61,6 +61,12 @@ def _grid_calibration(rows: int = 3, cols: int = 4, seed: int = 7) -> LatticeCal
     )
 
 
+@pytest.fixture(scope="module")
+def plan() -> LayoutTransferPlan:
+    """Return a plan for sizes 4 and 8 on a grid calibration."""
+    return build_layout_transfer_plan(_grid_calibration(), sizes=(4, 8))
+
+
 class TestPreregisteredConstants:
     """The preregistered campaign constants."""
 
@@ -269,11 +275,6 @@ class TestMeasuredQubits:
 
 class TestPlanAssembly:
     """Assembling the campaign plan."""
-
-    @pytest.fixture(scope="class")
-    def plan(self) -> LayoutTransferPlan:
-        """Return a plan for sizes 4 and 8 on a grid calibration."""
-        return build_layout_transfer_plan(_grid_calibration(), sizes=(4, 8))
 
     def test_matrix_shape_and_manifest(self, plan: LayoutTransferPlan) -> None:
         """The plan has ten circuits with ordered labels."""
