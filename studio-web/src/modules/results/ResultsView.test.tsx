@@ -9,49 +9,26 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-const faults = vi.hoisted(() => ({ data: false, replay: false }));
-vi.mock("../../shared/browser/data", async (original) => {
-  const source = await original<typeof import("../../shared/browser/data")>();
-  return {
-    ...source,
-    get supportMatrix() {
-      return faults.data
-        ? { ok: false, reason: "Matrix source unavailable" }
-        : source.supportMatrix;
-    },
-    get gradientPlanExplanations() {
-      return faults.data
-        ? { ok: false, reason: "Gradient source unavailable" }
-        : source.gradientPlanExplanations;
-    },
-    get scorecard() {
-      return faults.data ? { ok: false, reason: "Scorecard source unavailable" } : source.scorecard;
-    },
-  };
-});
-vi.mock("../../shared/browser/programAd", async (original) => {
-  const source = await original<typeof import("../../shared/browser/programAd")>();
-  return {
-    ...source,
-    get programAdUnit() {
-      return faults.replay
-        ? { ok: false, reason: "Replay source unavailable" }
-        : source.programAdUnit;
-    },
-  };
-});
+import { limitOnlyHangingTests } from "../../../test-support/hangingTestLimits";
 import { Workbench } from "../../app/Workbench";
+import {
+  parseGradientPlanExplanations,
+  parseScorecard,
+  parseSupportMatrix,
+} from "../../shared/browser/data";
+import { parseProgramAdUnit } from "../../shared/browser/programAd";
+import ResultsView from "./ResultsView";
+
+limitOnlyHangingTests();
 afterEach(() => {
   cleanup();
-  faults.data = false;
-  faults.replay = false;
   window.history.replaceState(null, "", "/");
 });
 
 it("renders actual original evidence and preserves the viewer's input refusal", async () => {
   window.history.replaceState(null, "", "#/results/program-ad-replay");
   render(<Workbench>{(_context, editors) => editors}</Workbench>);
-  await screen.findByRole("heading", { name: "Analyse" }, { timeout: 5000 });
+  await screen.findByRole("heading", { name: "Analyse" });
   // The heading can appear before the lazy view's passive focus effect has run.
   await act(async () => {
     await vi.dynamicImportSettled();
@@ -68,7 +45,7 @@ it("renders actual original evidence and preserves the viewer's input refusal", 
 it("focuses the gradient debugger when its deep link opens Analyse", async () => {
   window.history.replaceState(null, "", "#/results/gradient-debugger");
   render(<Workbench>{(_context, editors) => editors}</Workbench>);
-  await screen.findByRole("heading", { name: "Analyse" }, { timeout: 5000 });
+  await screen.findByRole("heading", { name: "Analyse" });
   // The heading can appear before the lazy view's passive focus effect has run.
   await act(async () => {
     await vi.dynamicImportSettled();
@@ -88,7 +65,7 @@ it.each([
 ])("focuses %s when its deep link opens Analyse", async (path, region) => {
   window.history.replaceState(null, "", `#${path}`);
   render(<Workbench>{(_context, editors) => editors}</Workbench>);
-  await screen.findByRole("heading", { name: "Analyse" }, { timeout: 5000 });
+  await screen.findByRole("heading", { name: "Analyse" });
   // The heading can appear before the lazy view's passive focus effect has run.
   await act(async () => {
     await vi.dynamicImportSettled();
@@ -97,25 +74,23 @@ it.each([
   expect(screen.getByRole("region", { name: region })).toBeTruthy();
 });
 
-it("renders every missing source explicitly while retaining the original evidence input", async () => {
-  faults.data = true;
-  faults.replay = true;
-  window.history.replaceState(null, "", "#/results");
-  render(<Workbench>{(_context, editors) => editors}</Workbench>);
-  await screen.findByRole("heading", { name: "Analyse" }, { timeout: 5000 });
-  // The gradient debugger reads the same plan source, so it reports it unverifiable too.
-  expect(screen.getAllByRole("alert")).toHaveLength(5);
-  const debuggerSlot = document.getElementById("/results/gradient-debugger") as HTMLElement;
-  expect(debuggerSlot.textContent).toContain("Gradient source unavailable");
-  for (const reason of [
-    "Matrix source unavailable",
-    "Gradient source unavailable",
-    "Scorecard source unavailable",
-    "Replay source unavailable",
-  ])
-    expect(screen.getAllByRole("alert").some((alert) => alert.textContent?.includes(reason))).toBe(
-      true,
-    );
+it("names every malformed artefact and keeps the evidence input", () => {
+  const evidence = {
+    replay: parseProgramAdUnit({}),
+    plans: parseGradientPlanExplanations({}),
+    matrix: parseSupportMatrix({}),
+    scorecard: parseScorecard({}),
+  };
+  render(<ResultsView evidence={evidence} />);
+  const alerts = screen.getAllByRole("alert").map((alert) => alert.textContent);
+  // The gradient debugger reads the same plans, so it refuses them too.
+  expect(alerts).toHaveLength(5);
+  const debuggerSlot = document.getElementById("/results/gradient-debugger");
+  for (const source of Object.values(evidence)) {
+    if (source.ok) throw new Error("an empty artefact must be refused");
+    expect(alerts.some((alert) => alert?.includes(source.reason))).toBe(true);
+    if (source === evidence.plans) expect(debuggerSlot?.textContent).toContain(source.reason);
+  }
   expect(screen.getByLabelText("Evidence JSON")).toBeTruthy();
   expect(screen.queryByText("Baseline scorecard")).toBeNull();
 });
@@ -123,7 +98,7 @@ it("renders every missing source explicitly while retaining the original evidenc
 it("reaches the original producer result inspector from the production Results route", async () => {
   window.history.replaceState(null, "", "#/results");
   render(<Workbench>{(_context, editors) => editors}</Workbench>);
-  await screen.findByRole("heading", { name: "Analyse" }, { timeout: 5000 });
+  await screen.findByRole("heading", { name: "Analyse" });
   expect(screen.getByLabelText("Result producer JSON")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Inspect producer result" })).toBeTruthy();
   // Comparison has its own stage in the research loop; Analyse no longer carries it.
@@ -133,7 +108,7 @@ it("reaches the original producer result inspector from the production Results r
   cleanup();
   window.history.replaceState(null, "", "#/compare");
   render(<Workbench>{(_context, editors) => editors}</Workbench>);
-  await screen.findByRole("heading", { name: "Compare" }, { timeout: 5000 });
+  await screen.findByRole("heading", { name: "Compare" });
   expect(
     await screen.findByRole("heading", { name: "Compare immutable revisions and runs" }),
   ).toBeTruthy();
@@ -145,7 +120,7 @@ it.each([false, true])(
   async (strict) => {
     window.history.replaceState(null, "", "#/results/program-ad-replay");
     const first = render(<Workbench>{(_context, editors) => editors}</Workbench>);
-    await screen.findByRole("heading", { name: "Analyse" }, { timeout: 5000 });
+    await screen.findByRole("heading", { name: "Analyse" });
     await act(async () => {
       await vi.dynamicImportSettled();
     });

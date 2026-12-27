@@ -114,6 +114,12 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Fixed
 
+- **Inspect producer result** of the Studio can be used again when a file that replaced a running inspection could not
+  be read.
+- An edit or a new file in the result import of the Studio withdraws the message about the earlier input. The view
+  names the selected file and marks the result of an earlier input, with its origin and source SHA256.
+- The workflow editor of the Studio withdraws the message about a preview when the text is edited or the definition
+  is replaced. The notice of a completed save stays when the workspace returns the saved graph.
 - The samples in the result charts of the Studio can be reached with a screen reader. A chart is a named document instead
   of an image.
 - `FRCPlasmaSurrogate` refuses an infinite `s_compression_exponent` or NaN, and Booleans, arrays and other objects that
@@ -204,6 +210,9 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Repository hygiene
 
+- The component tests of the result import, the Results view, the workflow editor, runner and run hook and the Atlas
+  selection wait up to 300 seconds for a state. The tests of the result import read real files and run the real
+  inspection.
 - The tests of the hardware gate, the import cost, the Studio command line and the exported analysis script wait up to
   300 seconds for a child process.
 - The FRC calibration is tested with the solver of `scpn-fusion` 4.1.0 from `requirements-integration-scpn-fusion.txt`.

@@ -9,8 +9,9 @@
 import { webcrypto } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { useRef, useState } from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { limitOnlyHangingTests } from "../../../test-support/hangingTestLimits";
 import { BuiltKernelWorker } from "../../../test-support/kernelWorker";
 import { instantiateKuramoto } from "../../shared/browser/kuramoto";
 import { readJson, writeJson } from "../../shared/contracts";
@@ -29,6 +30,7 @@ import type { WorkflowRunRequest } from "../../shared/workflows/workflowRunServi
 import { WorkflowRunner } from "./WorkflowRunner";
 import { useWorkflowRun } from "../../shared/workflows/useWorkflowRun";
 
+limitOnlyHangingTests();
 beforeEach(() => {
   vi.stubGlobal("crypto", webcrypto);
 });
@@ -45,11 +47,13 @@ const wasm = new Uint8Array(
 
 function OriginalWorkspace({
   source = "",
+  adoptRevisions = false,
   nativeRequest,
   onRevisionAttempt,
   onNativeRequest,
 }: {
   readonly source?: string;
+  /** Keep saved revisions in memory; this environment has no browser storage. */ readonly adoptRevisions?: boolean;
   readonly nativeRequest?: Omit<WorkflowRunRequest, "save">;
   readonly onRevisionAttempt?: (prior: string, signal: AbortSignal) => void;
   readonly onNativeRequest?: (operation: Promise<void>) => void;
@@ -111,7 +115,11 @@ function OriginalWorkspace({
           ...workspace,
           saveRevision: async (archive, prior, signal) => {
             onRevisionAttempt?.(prior, signal);
-            await workspace.saveRevision(archive, prior, signal);
+            if (adoptRevisions)
+              workspace.edit(
+                (await previewWorkspaceArchive(archive.json, localExperimentCodecs)).json,
+              );
+            else await workspace.saveRevision(archive, prior, signal);
           },
         }}
         run={run}
@@ -221,7 +229,7 @@ beforeAll(async () => {
   });
   restored = result;
   vi.unstubAllGlobals();
-}, 30000);
+});
 it("restores a genuinely completed original journal before another run without allocating a worker", async () => {
   const result = restored;
   expect(result.journal.state).toBe("complete");
@@ -449,4 +457,29 @@ it("passes the exact prior source to the original transaction when the editor ch
     true,
   );
   expect(BuiltKernelWorker.activeCount).toBe(0);
+});
+
+it("keeps the notice of a graph save after the workspace has read the saved graph back", async () => {
+  const kernel = await instantiateKuramoto(wasm);
+  const original = await createLocalExperiment(
+    kernel,
+    { mode: "mean-field", omega: [0.2, 0.2], theta0: [0, 0.8], coupling: 1.4, dt: 0.01, steps: 4 },
+    "original saved graph notice",
+    localExperimentCodecs,
+    "native view test",
+  );
+  render(<OriginalWorkspace source={original.json} adoptRevisions />);
+  const button = (name: string) => screen.getByRole("button", { name });
+  fireEvent.click(button("Load original workflow source"));
+  await waitFor(() => expect(button("Compose local workflow")).toHaveProperty("disabled", false));
+  fireEvent.click(button("Compose local workflow"));
+  await waitFor(() => expect(button("Save workflow graph")).toHaveProperty("disabled", false));
+  // The runner offers an export only for a graph it has read from the workspace.
+  expect(button("Export workflow JSON")).toHaveProperty("disabled", true);
+  fireEvent.click(button("Save workflow graph"));
+  await waitFor(() => expect(button("Export workflow JSON")).toHaveProperty("disabled", false));
+  const editor = within(screen.getByRole("region", { name: "Workflow graph editor" }));
+  expect(editor.getByRole("status").textContent).toBe(
+    "Original workflow graph saved; prior journals and evidence retained",
+  );
 });

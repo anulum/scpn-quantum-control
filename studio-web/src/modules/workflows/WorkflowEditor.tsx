@@ -29,23 +29,36 @@ export interface WorkflowEditorProps {
     | undefined;
 }
 
+/** What was decided about one graph. */
+interface GraphNotice {
+  readonly message: string;
+  /** Document of a graph this editor saved, or null. */ readonly saved: string | null;
+}
+const unpreviewed: GraphNotice = {
+  message: "Preview the original graph before saving",
+  saved: null,
+};
+const documentText = (definition: WorkflowDefinition) => writeJson(workflowDocument(definition));
+
 /** Edit one exact JSON source and display its admitted typed dependency graph from the same document. */
 export function WorkflowEditor({ definition, disabled, onSave, onCompose }: WorkflowEditorProps) {
-  const [text, setText] = useState(() =>
-    definition === null ? "" : writeJson(workflowDocument(definition)),
-  );
+  const [text, setText] = useState(() => (definition === null ? "" : documentText(definition)));
   const [admitted, setAdmitted] = useState<WorkflowDefinition | null>(definition);
   const [cellCount, setCellCount] = useState<number | null>(null);
-  const [message, setMessage] = useState("Preview the original graph before saving");
+  const [notice, setNotice] = useState(unpreviewed);
   const [pending, setPending] = useState(false);
   const generation = useRef(0),
     live = useRef(true),
     operationPending = useRef(false);
+  const announce = (message: string, saved: string | null = null) => setNotice({ message, saved });
   useEffect(() => {
+    const next = definition === null ? "" : documentText(definition);
     ++generation.current;
-    setText(definition === null ? "" : writeJson(workflowDocument(definition)));
+    setText(next);
     setAdmitted(definition);
     setCellCount(null);
+    // The workspace returns a saved graph as a new definition. The notice of that save stays true.
+    setNotice((prior) => (prior.saved === next ? prior : unpreviewed));
   }, [definition]);
   useEffect(() => {
     live.current = true;
@@ -62,12 +75,12 @@ export function WorkflowEditor({ definition, disabled, onSave, onCompose }: Work
       if (!live.current || epoch !== generation.current) return;
       setAdmitted(original);
       setCellCount(cells.length);
-      setMessage("Original graph admitted; preview does not execute or save it");
+      announce("Original graph admitted; preview does not execute or save it");
     } catch (cause: unknown) {
       if (!live.current || epoch !== generation.current) return;
       setAdmitted(null);
       setCellCount(null);
-      setMessage(
+      announce(
         cause instanceof WorkflowRefusal
           ? cause.message
           : "Original graph JSON refused; prior saved data retained",
@@ -83,7 +96,7 @@ export function WorkflowEditor({ definition, disabled, onSave, onCompose }: Work
       await operation();
     } catch (cause: unknown) {
       if (live.current && epoch === generation.current)
-        setMessage(
+        announce(
           cause instanceof WorkflowRefusal
             ? cause.message
             : "Original workflow transaction refused; prior saved data retained",
@@ -111,7 +124,7 @@ export function WorkflowEditor({ definition, disabled, onSave, onCompose }: Work
                 void perform(async () => {
                   const original = await onCompose();
                   if (!live.current || epoch !== generation.current) return;
-                  const json = writeJson(workflowDocument(original));
+                  const json = documentText(original);
                   setText(json);
                   await preview(json);
                 });
@@ -132,6 +145,7 @@ export function WorkflowEditor({ definition, disabled, onSave, onCompose }: Work
             setText(event.currentTarget.value);
             setAdmitted(null);
             setCellCount(null);
+            setNotice(unpreviewed);
           }}
         />
       </label>
@@ -155,8 +169,9 @@ export function WorkflowEditor({ definition, disabled, onSave, onCompose }: Work
                 void perform(async () => {
                   await onSave(admitted);
                   if (live.current && epoch === generation.current)
-                    setMessage(
+                    announce(
                       "Original workflow graph saved; prior journals and evidence retained",
+                      documentText(admitted),
                     );
                 });
               }
@@ -164,7 +179,7 @@ export function WorkflowEditor({ definition, disabled, onSave, onCompose }: Work
       >
         Save workflow graph
       </button>
-      <p role="status">{message}</p>
+      <p role="status">{notice.message}</p>
       {admitted !== null && (
         <div>
           <p>

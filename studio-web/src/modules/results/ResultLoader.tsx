@@ -6,7 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SCPN Quantum Control — explicit source result import and read-only projection
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { OwnedKernelOutcome } from "../../shared/workers/kernelProtocol";
 import type { ExperimentPlan } from "../../shared/experiments/experimentPlan";
 import { inspectAnalyseProducer, inspectKuramotoResult } from "../../shared/results/resultSources";
@@ -20,14 +20,28 @@ export interface ResultLoaderProps {
   /** Original worker result, accepted only when disposed and bound to the plan. */ readonly outcome?: OwnedKernelOutcome | null;
 }
 
+/** An admitted producer result and the input that supplied its bytes. */
+interface ImportedResult {
+  readonly snapshot: ResultSnapshot;
+  /** Name of the opened file, or null for the text area. */ readonly file: string | null;
+}
+/** What was decided about the current input. */
+interface ImportDecision {
+  readonly admitted: boolean;
+  readonly message: string;
+}
+const undecided: ImportDecision = { admitted: false, message: "" };
+
 /** Admit producer metadata before replacing a result; asynchronous stale imports cannot win. */
 export function ResultLoader({ plan = null, outcome = null }: ResultLoaderProps) {
   const [json, setJson] = useState("");
   const [native, setNative] = useState<ResultSnapshot | null>(null),
-    [imported, setImported] = useState<ResultSnapshot | null>(null);
-  const [message, setMessage] = useState(""),
+    [imported, setImported] = useState<ImportedResult | null>(null);
+  const [decision, setDecision] = useState(undecided),
     [runMessage, setRunMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<string | null>(null);
+  const selectedFileId = useId();
   const generation = useRef(0),
     live = useRef(true);
   useEffect(() => {
@@ -59,39 +73,53 @@ export function ResultLoader({ plan = null, outcome = null }: ResultLoaderProps)
       current = false;
     };
   }, [plan, outcome]);
-  const inspect = async (text: string) => {
-    const epoch = ++generation.current;
+  const isCurrent = (epoch: number) => live.current && generation.current === epoch;
+  /**
+   * Take a new input: a file by its name, or the text area.
+   *
+   * Reads and inspections of the earlier input are ignored when they finish, so they cannot release
+   * the button themselves. It is released here, and the earlier decision is withdrawn.
+   */
+  const takeInput = (file: string | null) => {
+    setBusy(false);
+    setDecision(undecided);
+    setSelectedFile(file);
+    return ++generation.current;
+  };
+  const refuse = (message: string) => setDecision({ admitted: false, message });
+  const inspect = async (text: string, file: string | null) => {
+    const epoch = takeInput(file);
     setBusy(true);
-    setMessage("");
     try {
-      const result = await inspectAnalyseProducer(text);
-      if (live.current && generation.current === epoch) {
-        setImported(result);
-        setMessage("Original producer metadata admitted; saved workspace unchanged.");
+      const snapshot = await inspectAnalyseProducer(text);
+      if (isCurrent(epoch)) {
+        setImported({ snapshot, file });
+        setDecision({
+          admitted: true,
+          message: "Original producer metadata admitted; saved workspace unchanged.",
+        });
       }
     } catch (cause: unknown) {
-      if (live.current && generation.current === epoch)
-        setMessage(
+      if (isCurrent(epoch))
+        refuse(
           cause instanceof ResultRefusal
             ? cause.message
             : "Producer result refused; previous result and saved workspace retained.",
         );
     } finally {
-      if (live.current && generation.current === epoch) setBusy(false);
+      if (isCurrent(epoch)) setBusy(false);
     }
   };
   // A file is read and inspected directly: tens of MiB in the text area take minutes to lay out.
   const open = (file: File) => {
-    const epoch = ++generation.current;
+    const epoch = takeInput(file.name);
     void file.text().then(
       (text) => {
-        if (live.current && generation.current === epoch) void inspect(text);
+        if (isCurrent(epoch)) void inspect(text, file.name);
       },
       () => {
-        if (live.current && generation.current === epoch)
-          setMessage(
-            "Producer file could not be read; previous result and saved workspace retained.",
-          );
+        if (isCurrent(epoch))
+          refuse("Producer file could not be read; previous result and saved workspace retained.");
       },
     );
   };
@@ -116,8 +144,7 @@ export function ResultLoader({ plan = null, outcome = null }: ResultLoaderProps)
         <textarea
           value={json}
           onChange={(event) => {
-            ++generation.current;
-            setBusy(false);
+            takeInput(null);
             setJson(event.target.value);
           }}
         />
@@ -126,7 +153,7 @@ export function ResultLoader({ plan = null, outcome = null }: ResultLoaderProps)
         type="button"
         disabled={busy || json === ""}
         onClick={() => {
-          void inspect(json);
+          void inspect(json, null);
         }}
       >
         Inspect producer result
@@ -136,6 +163,7 @@ export function ResultLoader({ plan = null, outcome = null }: ResultLoaderProps)
         <input
           type="file"
           accept=".json,application/json"
+          aria-describedby={selectedFile === null ? undefined : selectedFileId}
           onChange={(event) => {
             const file = event.target.files?.[0];
             if (file !== undefined) open(file);
@@ -143,10 +171,31 @@ export function ResultLoader({ plan = null, outcome = null }: ResultLoaderProps)
           }}
         />
       </label>
+      {selectedFile !== null && (
+        <dl>
+          <dt>Selected file</dt>
+          <dd id={selectedFileId}>{selectedFile}</dd>
+        </dl>
+      )}
       <p role="status" aria-label="Result import status">
-        {message}
+        {decision.message}
       </p>
-      {imported !== null && <ResultInspector key={imported.sourceSha256} result={imported} />}
+      {imported !== null && (
+        <>
+          <p role="status" aria-label="Imported result state">
+            {decision.admitted
+              ? "The result below comes from the current input."
+              : "The result below is an earlier one. The current input has no admitted result."}
+          </p>
+          <dl>
+            <dt>Taken from</dt>
+            <dd>{imported.file === null ? "Text area" : `File ${imported.file}`}</dd>
+            <dt>Source SHA256</dt>
+            <dd>{imported.snapshot.sourceSha256}</dd>
+          </dl>
+          <ResultInspector key={imported.snapshot.sourceSha256} result={imported.snapshot} />
+        </>
+      )}
     </section>
   );
 }

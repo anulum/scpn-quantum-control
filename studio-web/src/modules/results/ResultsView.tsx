@@ -35,6 +35,21 @@ import { Unverifiable } from "../../shared/browser/Unverifiable";
 import { programAdUnit } from "../../shared/browser/programAd";
 import { gradientPlanExplanations, scorecard, supportMatrix } from "../../shared/browser/data";
 
+/** Evidence artefacts of the Results view, each as its guarded parser returned it. */
+export interface ResultsEvidence {
+  /** Program AD replay fixture. */ readonly replay: typeof programAdUnit;
+  /** Gradient-plan explanations, also read by the gradient debugger. */
+  readonly plans: typeof gradientPlanExplanations;
+  /** Transform support matrix. */ readonly matrix: typeof supportMatrix;
+  /** Baseline scorecard. */ readonly scorecard: typeof scorecard;
+}
+const committedEvidence: ResultsEvidence = {
+  replay: programAdUnit,
+  plans: gradientPlanExplanations,
+  matrix: supportMatrix,
+  scorecard,
+};
+
 /** Original evidence and replay owners retain their source identities and claim boundaries. */
 export default function ResultsView({
   focusInstrument = false,
@@ -49,6 +64,7 @@ export default function ResultsView({
   plan = null,
   outcome = null,
   editors,
+  evidence = committedEvidence,
 }: ResultLoaderProps & {
   /** Focus the original replay target only after this lazy module has mounted. */
   focusInstrument?: boolean;
@@ -70,6 +86,8 @@ export default function ResultsView({
   focusTopologyInstrument?: boolean;
   /** Registered comparison and inspection controls supplied by the shell slot. */
   editors?: ReactNode;
+  /** Parsed evidence artefacts; the committed ones by default. */
+  evidence?: ResultsEvidence;
 }) {
   const target = useRef<HTMLDivElement>(null);
   const debugger_ = useRef<HTMLDivElement>(null);
@@ -117,17 +135,17 @@ export default function ResultsView({
       <ResultLoader plan={plan} outcome={outcome} />
       {editors}
       <div id="/results/program-ad-replay" tabIndex={-1} ref={target}>
-        {programAdUnit.ok ? (
-          <ProgramADReplayCard unit={programAdUnit.value} />
+        {evidence.replay.ok ? (
+          <ProgramADReplayCard unit={evidence.replay.value} />
         ) : (
           <Unverifiable
             surface="program_ad_replay_rational_20260714.json"
-            reason={programAdUnit.reason}
+            reason={evidence.replay.reason}
           />
         )}
       </div>
       <div id="/results/gradient-debugger" tabIndex={-1} ref={debugger_}>
-        <GradientDebugger plan={gradientPlanExplanations} units={gradientUnits} />
+        <GradientDebugger plan={evidence.plans} units={gradientUnits} />
       </div>
       <div id="/results/qec-resources" tabIndex={-1} ref={qec}>
         <QecInspector instrument={qecInstrument} />
@@ -151,28 +169,28 @@ export default function ResultsView({
         <TopologyInspector instrument={topologyInstrument} />
       </div>
       <EvidenceViewer />
-      {supportMatrix.ok ? (
-        <SupportMatrixGrid matrix={supportMatrix.value} />
+      {evidence.matrix.ok ? (
+        <SupportMatrixGrid matrix={evidence.matrix.value} />
       ) : (
         <Unverifiable
           surface="differentiable_transform_support_matrix_20260708.json"
-          reason={supportMatrix.reason}
+          reason={evidence.matrix.reason}
         />
       )}
-      {gradientPlanExplanations.ok ? (
-        <GradientPlanExplanation plans={gradientPlanExplanations.value} />
+      {evidence.plans.ok ? (
+        <GradientPlanExplanation plans={evidence.plans.value} />
       ) : (
         <Unverifiable
           surface="gradient_plan_explanations_20260709.json"
-          reason={gradientPlanExplanations.reason}
+          reason={evidence.plans.reason}
         />
       )}
-      {scorecard.ok ? (
-        <ScorecardTable scorecard={scorecard.value} />
+      {evidence.scorecard.ok ? (
+        <ScorecardTable scorecard={evidence.scorecard.value} />
       ) : (
         <Unverifiable
           surface="differentiable_baseline_scorecard_20260620.json"
-          reason={scorecard.reason}
+          reason={evidence.scorecard.reason}
         />
       )}
     </article>

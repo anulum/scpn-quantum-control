@@ -12,6 +12,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { limitOnlyHangingTests } from "../../../test-support/hangingTestLimits";
 import { BuiltKernelWorker } from "../../../test-support/kernelWorker";
 import { instantiateKuramoto } from "../browser/kuramoto";
 import type { WorkspaceArchivePreview } from "../storage/workspaceArchive";
@@ -21,6 +22,7 @@ import { readWorkflowArchive } from "./workflowArchive";
 import { parseWorkflow } from "./workflowModel";
 import { useWorkflowRun } from "./useWorkflowRun";
 
+limitOnlyHangingTests();
 beforeEach(() => {
   vi.stubGlobal("crypto", webcrypto);
 });
@@ -102,12 +104,10 @@ it("keeps the graph owner across its own original saves and retains a disposed a
       workerFactory: () => new BuiltKernelWorker(),
     });
   });
-  await waitFor(
-    () =>
-      expect(hook.result.current.controller.status, hook.result.current.controller.reason).toBe(
-        "complete",
-      ),
-    { timeout: 8000 },
+  await waitFor(() =>
+    expect(hook.result.current.controller.status, hook.result.current.controller.reason).toBe(
+      "complete",
+    ),
   );
   await act(async () => {
     await running;
@@ -123,7 +123,7 @@ it("keeps the graph owner across its own original saves and retains a disposed a
   expect(hook.result.current.current).toBe(hook.result.current.controller.result?.archive.json);
   expect(hook.result.current.controller.ownsSource(hook.result.current.current)).toBe(true);
   expect(hook.result.current.controller.ownsSource(original.archive.json)).toBe(false);
-}, 10000);
+});
 
 it("rejects an inactive view before any native allocation", async () => {
   const original = await source(),
@@ -165,15 +165,13 @@ it("retains the original partial journal after cancellation and forbids overlapp
   act(() => {
     void hook.result.current.controller.cancel();
   });
-  await waitFor(() => expect(hook.result.current.controller.status).toBe("cancelled"), {
-    timeout: 8000,
-  });
+  await waitFor(() => expect(hook.result.current.controller.status).toBe("cancelled"));
   await act(async () => {
     await running;
   });
   expect(hook.result.current.controller.status).toBe("cancelled");
   expect(hook.result.current.controller.result?.journal.state).toBe("cancelled");
-}, 10000);
+});
 
 it("source replacement invalidates the active generation without rewriting the user's new source", async () => {
   const original = await source();
@@ -396,9 +394,7 @@ it("continues a native graph only after its delayed host source acknowledgment",
   act(() => {
     hook.result.current.setCurrent(committed[0] as string);
   });
-  await waitFor(() => expect(hook.result.current.controller.status).toBe("complete"), {
-    timeout: 4000,
-  });
+  await waitFor(() => expect(hook.result.current.controller.status).toBe("complete"));
   await act(async () => {
     await running;
   });
@@ -498,9 +494,7 @@ it("accepts a host that has already committed its source before returning confir
       workerFactory: () => new BuiltKernelWorker(),
     });
   });
-  await waitFor(() => expect(hook.result.current.controller.status).toBe("complete"), {
-    timeout: 4000,
-  });
+  await waitFor(() => expect(hook.result.current.controller.status).toBe("complete"));
   await act(async () => {
     await running;
   });
@@ -525,9 +519,7 @@ it("runs real source validation without creating a simulation worker or requirin
       save: (...args) => hook.result.current.save(...args),
     });
   });
-  await waitFor(() => expect(hook.result.current.controller.status).toBe("complete"), {
-    timeout: 4000,
-  });
+  await waitFor(() => expect(hook.result.current.controller.status).toBe("complete"));
   await act(async () => {
     await running;
   });
@@ -556,9 +548,7 @@ it("keeps a refused native disposal receipt partial and forbids every later allo
       workerFactory: () => new RefusedReceiptWorker(),
     });
   });
-  await waitFor(() => expect(hook.result.current.controller.status).toBe("partial"), {
-    timeout: 4000,
-  });
+  await waitFor(() => expect(hook.result.current.controller.status).toBe("partial"));
   await act(async () => {
     await running;
   });
@@ -602,7 +592,7 @@ it("observes real thread disposal after unmount without starting another graph o
       },
     });
   });
-  await waitFor(() => expect(allocated).toBe(true), { timeout: 4000 });
+  await waitFor(() => expect(allocated).toBe(true));
   const before = saves;
   await act(async () => {
     await controller.cancel();
@@ -641,7 +631,7 @@ it("treats explicit undo to the pre-save source as loss of graph ownership", asy
       },
     });
   });
-  await waitFor(() => expect(allocated).toBe(true), { timeout: 4000 });
+  await waitFor(() => expect(allocated).toBe(true));
   await act(async () => {
     await running;
   });
@@ -677,7 +667,7 @@ it.each(["partial", "complete"] as const)(
         save: (...args) => hook.result.current.save(...args),
       });
     });
-    await waitFor(() => expect(hook.result.current.active).toBe(false), { timeout: 4000 });
+    await waitFor(() => expect(hook.result.current.active).toBe(false));
     await act(async () => {
       await running;
     });
@@ -727,7 +717,7 @@ it.each(["partial", "complete"] as const)(
         },
       });
     });
-    await waitFor(() => expect(hook.result.current.active).toBe(false), { timeout: 4000 });
+    await waitFor(() => expect(hook.result.current.active).toBe(false));
     await act(async () => {
       await running;
     });

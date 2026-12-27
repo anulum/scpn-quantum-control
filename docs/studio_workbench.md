@@ -436,7 +436,9 @@ and `analyse` stages for the admitted classical Kuramoto revision. The dependenc
 view and **Workflow JSON** describe the same graph. **Preview workflow graph**
 rejects cycles, unknown stage references and incompatible port schemas, dtypes,
 shapes or units before saving. A type declaration does not establish scientific
-model equivalence.
+model equivalence. An edit of the JSON or another definition withdraws the
+result of the last preview. The notice of a completed save stays when the
+workspace returns the graph that was saved.
 
 Without an admitted baseline, composition and persistence stay unavailable.
 Embedded graph editors may omit those host actions while keeping JSON and
@@ -637,6 +639,13 @@ and producer-declared units remain explicit. The source SHA256 identifies the
 imported bytes; metadata admission does not verify the producer's scientific
 claims or attestations. Malformed, unsupported, oversized or inexact integer
 sources leave the previous imported result and saved workspace intact.
+
+The message below the controls belongs to the current input only. Editing the
+text, choosing a file or starting another inspection withdraws it. **Selected
+file** names a chosen file until the text is edited or inspected. A result that
+is still shown from an earlier input is marked as an earlier one. Its origin,
+the text area or a file name, and its source SHA256 stay beside it. A file that
+cannot be read is reported, and the text can be inspected again at once.
 
 Each panel declares its series, histogram, spectrum or matrix form. Charts use
 those source coordinates without deriving bins, spectra, timestamps or unit

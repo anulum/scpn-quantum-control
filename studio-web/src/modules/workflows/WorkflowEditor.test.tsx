@@ -9,6 +9,7 @@
 import { readFileSync } from "node:fs";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { limitOnlyHangingTests } from "../../../test-support/hangingTestLimits";
 import { readJson, writeJson } from "../../shared/contracts";
 import { WorkflowEditor } from "./WorkflowEditor";
 import {
@@ -18,6 +19,7 @@ import {
 } from "../../shared/workflows/workflowModel";
 import type { WorkflowDefinition } from "../../shared/workflows/workflowModel";
 
+limitOnlyHangingTests();
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -396,4 +398,72 @@ it("previews an original graph while omitted host actions keep composition and p
     "disabled",
     true,
   );
+});
+
+const unpreviewedText = "Preview the original graph before saving";
+const admittedText = "Original graph admitted; preview does not execute or save it";
+const savedText = "Original workflow graph saved; prior journals and evidence retained";
+const status = () => screen.getByRole("status").textContent;
+
+/** Preview the shown graph and wait until it is admitted. */
+async function previewAdmitted() {
+  fireEvent.click(screen.getByRole("button", { name: "Preview workflow graph" }));
+  await waitFor(() => expect(status()).toBe(admittedText));
+}
+
+/** The same graph read back from its own document, as a store returns it. */
+function readBack(definition: WorkflowDefinition): WorkflowDefinition {
+  return parseWorkflow(readJson(writeJson(workflowDocument(definition))));
+}
+
+/** The graph of the test corpus under another identifier. */
+function otherGraph(): WorkflowDefinition {
+  const document = readJson(writeJson(workflowDocument(graph()))) as Record<string, unknown>;
+  (document["body"] as Record<string, unknown>)["workflow_id"] = "another-graph";
+  return parseWorkflow(document);
+}
+
+it("withdraws the admission of a graph at the first edit of its text", async () => {
+  render(<WorkflowEditor definition={graph()} disabled={false} />);
+  expect(status()).toBe(unpreviewedText);
+  await previewAdmitted();
+  const editor = screen.getByRole("textbox", { name: "Workflow JSON" });
+  fireEvent.change(editor, { target: { value: "{" } });
+  expect(status()).toBe(unpreviewedText);
+  expect(screen.queryByRole("list", { name: "Original workflow dependency graph" })).toBeNull();
+});
+
+it("withdraws a refusal at the next edit of the text", async () => {
+  render(<WorkflowEditor definition={graph()} disabled={false} />);
+  const editor = screen.getByRole("textbox", { name: "Workflow JSON" });
+  fireEvent.change(editor, { target: { value: "{" } });
+  fireEvent.click(screen.getByRole("button", { name: "Preview workflow graph" }));
+  await waitFor(() => expect(status()).toContain("refused"));
+  fireEvent.change(editor, { target: { value: writeJson(workflowDocument(graph())) } });
+  expect(status()).toBe(unpreviewedText);
+});
+
+it.each([
+  ["another graph", otherGraph],
+  ["the same graph", graph],
+  ["no graph", () => null],
+])("withdraws an admission when %s replaces the definition", async (_name, replacement) => {
+  const view = render(<WorkflowEditor definition={graph()} disabled={false} />);
+  await previewAdmitted();
+  view.rerender(<WorkflowEditor definition={replacement()} disabled={false} />);
+  expect(status()).toBe(unpreviewedText);
+});
+
+it("keeps the notice of a save when the store returns the saved graph, and no longer", async () => {
+  const definition = graph();
+  const save = async () => {};
+  const view = render(<WorkflowEditor definition={definition} disabled={false} onSave={save} />);
+  fireEvent.click(screen.getByRole("button", { name: "Save workflow graph" }));
+  await waitFor(() => expect(status()).toBe(savedText));
+  view.rerender(
+    <WorkflowEditor definition={readBack(definition)} disabled={false} onSave={save} />,
+  );
+  expect(status()).toBe(savedText);
+  view.rerender(<WorkflowEditor definition={otherGraph()} disabled={false} onSave={save} />);
+  expect(status()).toBe(unpreviewedText);
 });
