@@ -5,12 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — Tests for the layout-method comparison run script
-"""Tests for scripts/run_layout_method_comparison.py.
-
-The comparison run is stubbed via a canned artifact so the CLI wiring
-(argument parsing, synthetic topology, JSON output, console summary) is
-exercised without transpilation or the NumPy coverage tracer.
-"""
+"""Run scripts/run_layout_method_comparison.py on three oscillators and read its records."""
 
 from __future__ import annotations
 
@@ -18,38 +13,20 @@ import json
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import pytest
+from _script_process import run_script
 
-from scpn_quantum_control.benchmarks.layout_method_comparison import (
-    SCHEMA_VERSION,
-    LayoutComparisonArtifact,
-    MethodRow,
-)
+from scpn_quantum_control.benchmarks.layout_method_comparison import SCHEMA_VERSION
 from scripts import run_layout_method_comparison as script
 
+_SMALL = ("--n", "3", "--reps", "1", "--seed", "9")
 
-def _canned_artifact() -> LayoutComparisonArtifact:
-    row = MethodRow(
-        method="dynq",
-        layout=(0, 1, 2, 3),
-        routed_depth=104,
-        two_qubit_gates=81,
-        estimated_success_probability=0.7958,
-        r_ideal=0.9313,
-        r_noisy_proxy=0.7412,
-        selection_time_s=0.003,
-        notes=("analytic model",),
-    )
-    return LayoutComparisonArtifact(
-        rows=(row,),
-        r_ideal=0.9313,
-        timing_grade="advisory_shared_host",
-        host={"ready": False},
-        config={"seed": 7},
-        provenance={"git_commit": "abc"},
-        notes=("analytic model, not a hardware measurement",),
-    )
+
+def _record(folder: Path, name: str) -> dict[str, Any]:
+    """Return the only record of a folder, whose name has to be the given one."""
+    assert [path.name for path in folder.iterdir()] == [name]
+    document: dict[str, Any] = json.loads((folder / name).read_text(encoding="utf-8"))
+    return document
 
 
 class TestSyntheticTopology:
@@ -69,102 +46,79 @@ class TestSyntheticTopology:
         assert all(0.0 < error < 1.0 for error in readout.values())
 
 
-class TestArgumentParsing:
-    """Verify default and explicitly supplied command-line options."""
-
-    def test_defaults(self) -> None:
-        """Parse the reproducible default comparison configuration."""
-        args = script._parse_args([])
-        assert args.n == 4
-        assert args.seed == 7
-        assert args.reps == 5
-        assert Path(args.out_dir) == script.DEFAULT_OUT_DIR
-
-    def test_custom_arguments(self) -> None:
-        """Propagate custom problem, evolution, seed, and host controls."""
-        args = script._parse_args(
-            ["--n", "3", "--t", "0.2", "--reps", "2", "--seed", "1", "--reserved-core", "2"]
-        )
-        assert (args.n, args.t, args.reps, args.seed, args.reserved_core) == (3, 0.2, 2, 1, 2)
-
-
 class TestMain:
-    """Verify public runner output without executing transpilation."""
+    """Compare the methods on three oscillators and one step."""
 
-    def test_writes_artifact_and_prints_table(
-        self,
-        tmp_path: Path,
-        capsys: pytest.CaptureFixture[str],
-        monkeypatch: pytest.MonkeyPatch,
+    def test_writes_record_and_prints_its_table(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        """Write JSON and print the comparison summary through the runner."""
-        captured: dict[str, Any] = {}
-
-        def fake_run(gate_errors: Any, K: Any, omega: Any, **kwargs: Any) -> Any:
-            captured["gate_errors"] = gate_errors
-            captured["K"] = K
-            captured["omega"] = omega
-            captured["config"] = kwargs["config"]
-            return _canned_artifact()
-
-        monkeypatch.setattr(script, "run_layout_method_comparison", fake_run)
-        code = script.main(["--out-dir", str(tmp_path), "--n", "4", "--seed", "9"])
-        assert code == 0
-
-        assert captured["gate_errors"] == script.two_cluster_gate_errors()
-        assert captured["K"].shape == (4, 4)
-        assert np.allclose(np.diag(captured["K"]), 0.0)
-        assert captured["config"].seed == 9
-
-        artifacts = list(tmp_path.glob("layout_method_comparison_n4_seed9.json"))
-        assert len(artifacts) == 1
-        payload = json.loads(artifacts[0].read_text(encoding="utf-8"))
-        assert payload["timing_grade"] == "advisory_shared_host"
-        assert payload["rows"][0]["method"] == "dynq"
+        """The record holds the settings, all methods and what the table shows."""
+        assert script.main(["--out-dir", str(tmp_path), *_SMALL]) == 0
+        record = _record(tmp_path, "layout_method_comparison_n3_t0.1_reps1_order1_seed9.json")
+        assert record["schema_version"] == SCHEMA_VERSION
+        assert {name: record["config"][name] for name in ("t", "reps", "order", "seed")} == {
+            "t": 0.1,
+            "reps": 1,
+            "order": 1,
+            "seed": 9,
+        }
+        assert [row["method"] for row in record["rows"]] == ["dynq", "dynq+kuramoto_opt", "sabre"]
+        assert all(len(row["layout"]) == 3 for row in record["rows"])
 
         out = capsys.readouterr().out
         assert "| Method |" in out
-        assert "timing_grade: advisory_shared_host" in out
-        assert "not a hardware measurement" in out
+        for row in record["rows"]:
+            assert f"| {row['routed_depth']} |" in out
+        assert f"timing_grade: {record['timing_grade']}" in out
+        assert "not hardware measurements" in out
         assert "written:" in out
 
-    def test_config_carries_cli_settings(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
+    def test_every_setting_reaches_the_run_and_the_name(self, tmp_path: Path) -> None:
+        """Time, steps, order and core are those of the command line."""
+        arguments = ["--t", "0.3", "--reps", "2", "--order", "2", "--reserved-core", "1"]
+        folder = tmp_path / "new" / "folder"
+        assert script.main(["--out-dir", str(folder), "--n", "3", "--seed", "1", *arguments]) == 0
+        config = _record(folder, "layout_method_comparison_n3_t0.3_reps2_order2_seed1.json")[
+            "config"
+        ]
+        for part in (config, config["search"]):
+            assert (part["t"], part["reps"], part["order"], part["seed"]) == (0.3, 2, 2, 1)
+        assert config["reserved_core"] == 1
+
+    def test_existing_record_is_kept(self, tmp_path: Path) -> None:
+        """A second run of the same settings stops before it computes anything."""
+        existing = tmp_path / "layout_method_comparison_n3_t0.1_reps1_order1_seed9.json"
+        existing.write_text("earlier evidence", encoding="utf-8")
+        with pytest.raises(FileExistsError, match="choose another --out-dir"):
+            script.main(["--out-dir", str(tmp_path), *_SMALL])
+        assert existing.read_text(encoding="utf-8") == "earlier evidence"
+
+    @pytest.mark.parametrize("arguments", [["--order", "3"], ["--n", "many"]])
+    def test_unusable_argument_ends_with_the_usage(
+        self, tmp_path: Path, arguments: list[str], capsys: pytest.CaptureFixture[str]
     ) -> None:
-        """Forward CLI evolution and reserved-core settings to the run."""
-        captured: dict[str, Any] = {}
+        """An unknown order or a word instead of a number starts no run."""
+        with pytest.raises(SystemExit) as refusal:
+            script.main(["--out-dir", str(tmp_path), *arguments])
+        assert refusal.value.code == 2
+        assert arguments[0] in capsys.readouterr().err
+        assert not list(tmp_path.iterdir())
 
-        def fake_run(gate_errors: Any, K: Any, omega: Any, **kwargs: Any) -> Any:
-            captured["config"] = kwargs["config"]
-            return _canned_artifact()
 
-        monkeypatch.setattr(script, "run_layout_method_comparison", fake_run)
-        code = script.main(
-            [
-                "--out-dir",
-                str(tmp_path),
-                "--t",
-                "0.3",
-                "--reps",
-                "2",
-                "--reserved-core",
-                "1",
-            ]
+def test_file_can_be_started_directly() -> None:
+    """Started as a file, the script reads the arguments of the process."""
+    finished = run_script(Path(script.__file__), "--help")
+    assert finished.returncode == 0, finished.stderr
+    assert "--reserved-core" in finished.stdout
+
+
+def test_first_record_stays_as_it_was_published() -> None:
+    """The record of the earlier circuit keeps its schema, order and depths."""
+    record = json.loads(
+        (script.DEFAULT_OUT_DIR / "layout_method_comparison_n4_seed7.json").read_text(
+            encoding="utf-8"
         )
-        assert code == 0
-        config = captured["config"]
-        assert (config.t, config.reps, config.reserved_core) == (0.3, 2, 1)
-
-
-class TestCommittedArtifact:
-    """Verify the checked-in default artifact migration."""
-
-    def test_schema_is_current_and_internal_labels_are_absent(self) -> None:
-        """Keep the committed artifact on the descriptive current schema."""
-        artifact_path = script.DEFAULT_OUT_DIR / "layout_method_comparison_n4_seed7.json"
-        payload = json.loads(artifact_path.read_text(encoding="utf-8"))
-
-        assert payload["schema_version"] == SCHEMA_VERSION
-        assert "KT-" not in json.dumps(payload, sort_keys=True)
+    )
+    assert record["schema_version"] == "1.2"
+    assert (record["config"]["order"], record["config"]["reps"]) == (1, 5)
+    assert "KT-" not in json.dumps(record, sort_keys=True)

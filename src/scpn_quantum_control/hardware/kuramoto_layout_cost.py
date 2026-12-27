@@ -27,7 +27,8 @@ The three terms reuse existing surfaces rather than reimplementing them:
   and Qiskit routing (injectable via ``depth_provider`` so a caller — or a test —
   can supply a cheaper or deterministic depth model);
 * the Trotter error reuses
-  :func:`~scpn_quantum_control.phase.trotter_error.trotter_error_bound`;
+  :func:`~scpn_quantum_control.phase.trotter_error.edge_product_error_bound`, the
+  bound of exactly this circuit;
 * the DynQ mean gate fidelity is the
   :class:`~scpn_quantum_control.hardware.qubit_mapper.QubitMappingResult`
   region fidelity (see :func:`dynq_mean_gate_fidelity`).
@@ -45,7 +46,7 @@ from typing import Any, Protocol
 import numpy as np
 from numpy.typing import NDArray
 
-from ..phase.trotter_error import trotter_error_bound
+from ..phase.trotter_error import edge_product_error_bound
 from ..phase.xy_compiler import compile_xy_trotter
 from .qubit_mapper import QubitMappingResult
 
@@ -73,6 +74,7 @@ class DepthProvider(Protocol):
         *,
         t: float,
         reps: int,
+        order: int,
     ) -> int:
         """Return the routed depth for ``layout``."""
         ...
@@ -176,6 +178,7 @@ def routed_layout_depth(
     *,
     t: float,
     reps: int,
+    order: int = 1,
     basis_gates: tuple[str, ...] = _DEFAULT_BASIS_GATES,
     optimization_level: int = 1,
     seed_transpiler: int | None = None,
@@ -197,9 +200,11 @@ def routed_layout_depth(
     K, omega
         Coupling matrix and frequency vector for the XY problem.
     coupling_map
-        A Qiskit ``CouplingMap`` (or edge list) describing hardware connectivity.
-    t, reps
-        Evolution time and Trotter repetitions for the compiled circuit.
+        Hardware connectivity: a Qiskit ``CouplingMap``, an iterable of directed
+        edges, or ``None`` for a device that connects every pair.
+    t, reps, order
+        Evolution time, Trotter repetitions and product-formula order of the
+        compiled circuit.
     basis_gates
         Target basis for transpilation.
     optimization_level
@@ -216,8 +221,11 @@ def routed_layout_depth(
 
     """
     from qiskit import transpile
+    from qiskit.transpiler import CouplingMap
 
-    circuit = compile_xy_trotter(K, omega, t, reps)
+    if coupling_map is not None and not isinstance(coupling_map, CouplingMap):
+        coupling_map = CouplingMap([list(edge) for edge in coupling_map])
+    circuit = compile_xy_trotter(K, omega, t, reps, order)
     routed = transpile(
         circuit,
         coupling_map=coupling_map,
@@ -310,8 +318,8 @@ def kuramoto_layout_cost(
     weights = weights or CostWeights()
     _validate_inputs(layout, K, omega, mean_gate_fidelity, t, reps)
 
-    routed_depth = depth_provider(layout, K, omega, coupling_map, t=t, reps=reps)
-    error_bound = trotter_error_bound(K, omega, t, reps, order=order)
+    routed_depth = depth_provider(layout, K, omega, coupling_map, t=t, reps=reps, order=order)
+    error_bound = edge_product_error_bound(K, omega, t, reps, order=order)
     infidelity = 1.0 - mean_gate_fidelity
 
     depth_term = weights.depth * routed_depth

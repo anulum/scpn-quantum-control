@@ -85,7 +85,7 @@ from .isolated_host_readiness import HostReadiness, capture_host_readiness
 FloatArray = NDArray[np.float64]
 GateErrors = dict[tuple[int, int], float]
 
-SCHEMA_VERSION = "1.2"
+SCHEMA_VERSION = "1.3"
 
 #: Transpilation basis shared by every compared method.
 _BASIS_GATES: tuple[str, ...] = ("cx", "rz", "rx", "ry")
@@ -108,7 +108,9 @@ _RELAXATION_NOTE = (
 class RProvider(Protocol):
     """Callable returning the ideal dynamical order parameter of the circuit."""
 
-    def __call__(self, K: FloatArray, omega: FloatArray, *, t: float, reps: int) -> float:
+    def __call__(
+        self, K: FloatArray, omega: FloatArray, *, t: float, reps: int, order: int
+    ) -> float:
         """Return the ideal ``R`` of the compiled XY-Trotter circuit."""
         ...
 
@@ -124,6 +126,7 @@ class MetricsProvider(Protocol):
         *,
         t: float,
         reps: int,
+        order: int,
         initial_layout: tuple[int, ...] | None,
         layout_method: str | None,
         optimization_level: int,
@@ -199,7 +202,8 @@ class LayoutComparisonConfig:
         Louvain resolution and minimum region size for the DynQ baseline.
     search
         Optimiser search configuration; ``None`` derives one from ``t``,
-        ``reps``, ``order``, and ``seed``.
+        ``reps``, ``order``, and ``seed``. A given one must hold the same ``t``,
+        ``reps`` and ``order``: every method is compared on one circuit.
     include_relaxation
         Add the ``dynq+sinkhorn_relaxation`` research row. Off by
         default so the promoted comparison surface never silently carries a
@@ -212,7 +216,8 @@ class LayoutComparisonConfig:
         Relaxation configuration; ``None`` derives one from ``t``, ``reps``,
         ``order``, and ``seed``. Its ``max_true_cost_evaluations`` is always
         overridden by the run with the discrete optimiser's ``n_evaluations``
-        — the preregistered budget match.
+        — the preregistered budget match. A given one must hold the same ``t``,
+        ``reps`` and ``order``.
 
     """
 
@@ -235,16 +240,23 @@ class LayoutComparisonConfig:
         Raises
         ------
         ValueError
-            If ``t`` is not finite and positive, ``reps`` is not positive, or
-            ``candidate_region`` is not a known region choice.
+            If ``t`` is not finite and positive, ``reps`` is not positive,
+            ``order`` is neither one nor two, ``candidate_region`` is not a known
+            region choice, or a nested configuration describes another circuit.
 
         """
         if not isfinite(self.t) or self.t <= 0.0:
             raise ValueError("t must be finite and positive")
         if self.reps < 1:
             raise ValueError("reps must be a positive integer")
+        if self.order not in (1, 2):
+            raise ValueError("order must be 1 or 2")
         if self.candidate_region not in _CANDIDATE_REGIONS:
             raise ValueError(f"candidate_region must be one of {_CANDIDATE_REGIONS}")
+        circuit = (self.t, self.reps, self.order)
+        for name, nested in (("search", self.search), ("relaxation", self.relaxation)):
+            if nested is not None and (nested.t, nested.reps, nested.order) != circuit:
+                raise ValueError(f"{name} must use the t, reps and order of the comparison")
 
     def search_config(self) -> LayoutSearchConfig:
         """Return the optimiser configuration, deriving the default when unset."""
@@ -347,8 +359,20 @@ def coupling_map_from_gate_errors(gate_errors: GateErrors) -> Any:
     return CouplingMap(sorted(edges))
 
 
-def _edge_error(gate_errors: GateErrors, i: int, j: int) -> float:
+def calibrated_edge_error(gate_errors: GateErrors, i: int, j: int) -> float:
     """Return the calibration error of edge ``(i, j)`` in either direction.
+
+    Parameters
+    ----------
+    gate_errors
+        Per-edge two-qubit gate errors, ``{(i, j): error}``.
+    i, j
+        Physical qubits of the gate.
+
+    Returns
+    -------
+    float
+        The error of the edge.
 
     Raises
     ------
@@ -364,7 +388,9 @@ def _edge_error(gate_errors: GateErrors, i: int, j: int) -> float:
     raise ValueError(f"routed two-qubit gate on uncalibrated edge ({i}, {j})")
 
 
-def ideal_xy_order_parameter(K: FloatArray, omega: FloatArray, *, t: float, reps: int) -> float:
+def ideal_xy_order_parameter(
+    K: FloatArray, omega: FloatArray, *, t: float, reps: int, order: int = 1
+) -> float:
     """Return the ideal dynamical order parameter of the compiled circuit.
 
     Simulates the compiled XY-Trotter circuit with an exact statevector and
@@ -376,8 +402,9 @@ def ideal_xy_order_parameter(K: FloatArray, omega: FloatArray, *, t: float, reps
     ----------
     K, omega
         Coupling matrix and frequency vector for the XY problem.
-    t, reps
-        Evolution time and Trotter repetitions of the compiled circuit.
+    t, reps, order
+        Evolution time, Trotter repetitions and product-formula order of the
+        compiled circuit.
 
     Returns
     -------
@@ -389,7 +416,7 @@ def ideal_xy_order_parameter(K: FloatArray, omega: FloatArray, *, t: float, reps
 
     from ..phase.floquet_kuramoto import _order_parameter
 
-    circuit = compile_xy_trotter(K, omega, t, reps)
+    circuit = compile_xy_trotter(K, omega, t, reps, order)
     statevector = Statevector.from_instruction(circuit)
     psi = np.ascontiguousarray(np.asarray(statevector.data, dtype=np.complex128))
     return _order_parameter(psi, int(K.shape[0]))
@@ -402,6 +429,7 @@ def routed_layout_metrics(
     *,
     t: float,
     reps: int,
+    order: int = 1,
     initial_layout: tuple[int, ...] | None,
     layout_method: str | None,
     optimization_level: int,
@@ -419,8 +447,9 @@ def routed_layout_metrics(
     gate_errors
         Per-edge calibration errors; they define the coupling map and price
         the analytic success model.
-    t, reps
-        Evolution time and Trotter repetitions of the compiled circuit.
+    t, reps, order
+        Evolution time, Trotter repetitions and product-formula order of the
+        compiled circuit.
     initial_layout
         Fixed physical placement, or ``None`` when ``layout_method`` chooses.
     layout_method
@@ -447,7 +476,7 @@ def routed_layout_metrics(
     if (initial_layout is None) == (layout_method is None):
         raise ValueError("exactly one of initial_layout and layout_method must be given")
 
-    circuit = compile_xy_trotter(K, omega, t, reps)
+    circuit = compile_xy_trotter(K, omega, t, reps, order)
     routed = transpile(
         circuit,
         coupling_map=coupling_map_from_gate_errors(gate_errors),
@@ -466,7 +495,7 @@ def routed_layout_metrics(
             continue
         two_qubit_gates += 1
         physical_i, physical_j = (routed.find_bit(qubit).index for qubit in instruction.qubits)
-        success_probability *= 1.0 - _edge_error(gate_errors, physical_i, physical_j)
+        success_probability *= 1.0 - calibrated_edge_error(gate_errors, physical_i, physical_j)
 
     used_layout: tuple[int, ...]
     if initial_layout is not None:
@@ -599,6 +628,7 @@ def run_layout_method_comparison(
             *,
             t: float,
             reps: int,
+            order: int,
         ) -> int:
             return routed_layout_depth(
                 layout,
@@ -607,6 +637,7 @@ def run_layout_method_comparison(
                 coupling_map,
                 t=t,
                 reps=reps,
+                order=order,
                 optimization_level=config.optimization_level,
                 seed_transpiler=config.seed,
             )
@@ -656,6 +687,7 @@ def run_layout_method_comparison(
         gate_errors,
         t=config.t,
         reps=config.reps,
+        order=config.order,
         initial_layout=None,
         layout_method="sabre",
         optimization_level=config.optimization_level,
@@ -663,7 +695,7 @@ def run_layout_method_comparison(
     )
     sabre_time = time.perf_counter() - started
 
-    r_ideal = r_provider(K, omega, t=config.t, reps=config.reps)
+    r_ideal = r_provider(K, omega, t=config.t, reps=config.reps, order=config.order)
 
     def fixed_layout_row(
         method: str,
@@ -677,6 +709,7 @@ def run_layout_method_comparison(
             gate_errors,
             t=config.t,
             reps=config.reps,
+            order=config.order,
             initial_layout=layout,
             layout_method=None,
             optimization_level=config.optimization_level,

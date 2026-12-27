@@ -13,7 +13,8 @@ This implements the offline equivalence/resource gate in
 ``docs/campaigns/depth_optimal_native_decomposition_prereg_2026-05-06.md``.  It compares
 generic Pauli-evolution, the current XY compiler, and a native-targeted
 ``rxx+ryy`` construction on the same small Kuramoto-XY cases.  It does not open
-provider sessions or submit jobs.
+provider sessions or submit jobs.  The records carry the day on which they were
+computed, and an existing record is never overwritten.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ import json
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from statistics import mean
 
@@ -36,17 +37,15 @@ from qiskit.quantum_info import Operator, SparsePauliOp, Statevector
 from qiskit.synthesis import LieTrotter
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-
-from phase1_mini_bench_ibm_kingston import T_STEP, prep_bitstring
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scpn_quantum_control._generated_year import generated_text
 from scpn_quantum_control.phase.xy_compiler import xy_gate
+from scripts.phase1_mini_bench_ibm_kingston import T_STEP, prep_bitstring
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-TODAY = date(2026, 5, 7).isoformat()
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "data" / "phase3_native_decomposition"
-DEFAULT_DOCS_DIR = REPO_ROOT / "docs"
+DEFAULT_DOCS_DIR = REPO_ROOT / "docs" / "campaigns"
 SEEDS = (0, 1, 2, 3, 4)
 BASIS_GATES = ("rz", "sx", "x", "cx")
 TWO_QUBIT_OPS = ("cx", "ecr", "cz", "rxx", "ryy", "rzz", "swap")
@@ -145,7 +144,7 @@ def build_current_xy_compiler_circuit(spec: CaseSpec) -> QuantumCircuit:
     omega = omega_vector(spec.n_qubits)
     for _ in range(spec.depth):
         for qubit in range(spec.n_qubits):
-            circuit.rz(float(omega[qubit]) * T_STEP, qubit)
+            circuit.rz(2.0 * float(omega[qubit]) * T_STEP, qubit)
         for i in range(spec.n_qubits - 1):
             xy_gate(circuit, i, i + 1, float(k_matrix[i, i + 1]) * T_STEP)
     return circuit
@@ -187,8 +186,7 @@ def _normalised_unitary_distance(a: QuantumCircuit, b: QuantumCircuit) -> float:
     ua = Operator(a).data
     ub = Operator(b).data
     phase = np.vdot(ub.reshape(-1), ua.reshape(-1))
-    if abs(phase) > 1e-15:
-        ua = ua * np.exp(-1j * np.angle(phase))
+    ua = ua * np.exp(-1j * np.angle(phase))
     return float(np.linalg.norm(ua - ub, ord="fro") / np.sqrt(ua.shape[0]))
 
 
@@ -395,6 +393,11 @@ def _write_csv(path: Path, rows: Sequence[Mapping[str, object]]) -> None:
         writer.writerows(rows)
 
 
+def _generation_day(summary: Mapping[str, object]) -> str:
+    """Return the UTC day on which the summary was computed."""
+    return datetime.fromisoformat(str(summary["generated_at_utc"])).date().isoformat()
+
+
 def _display_path(path: Path) -> str:
     try:
         return path.relative_to(REPO_ROOT).as_posix()
@@ -419,7 +422,7 @@ def _manifest(
             "",
             "# Phase 3 Native Decomposition Readiness",
             "",
-            f"Date: {TODAY}",
+            f"Date: {_generation_day(summary)}",
             "",
             "## Decision",
             "",
@@ -457,13 +460,42 @@ def write_outputs(
     output_dir: Path,
     docs_dir: Path,
 ) -> tuple[Path, Path, Path, Path]:
-    """Write JSON, transpile CSV, equivalence CSV, and manifest."""
+    """Write JSON, transpile CSV, equivalence CSV, and manifest.
+
+    Parameters
+    ----------
+    resource_rows
+        Transpilation rows of :func:`transpile_rows`.
+    eq_rows
+        Equivalence rows of :func:`equivalence_rows`.
+    summary
+        Summary of :func:`build_summary`; its UTC day names the files.
+    output_dir
+        Folder of the JSON and CSV files.
+    docs_dir
+        Folder of the Markdown manifest.
+
+    Returns
+    -------
+    tuple of pathlib.Path
+        The summary, the transpilation rows, the equivalence rows and the manifest.
+
+    Raises
+    ------
+    FileExistsError
+        If a record of that day exists already; nothing is written then.
+
+    """
+    day = _generation_day(summary)
+    json_path = output_dir / f"native_decomposition_readiness_{day}.json"
+    resource_path = output_dir / f"native_decomposition_transpile_rows_{day}.csv"
+    eq_path = output_dir / f"native_decomposition_equivalence_rows_{day}.csv"
+    md_path = docs_dir / f"phase3_native_decomposition_readiness_{day}.md"
+    for path in (json_path, resource_path, eq_path, md_path):
+        if path.exists():
+            raise FileExistsError(f"{path} exists; choose another folder")
     output_dir.mkdir(parents=True, exist_ok=True)
     docs_dir.mkdir(parents=True, exist_ok=True)
-    json_path = output_dir / f"native_decomposition_readiness_{TODAY}.json"
-    resource_path = output_dir / f"native_decomposition_transpile_rows_{TODAY}.csv"
-    eq_path = output_dir / f"native_decomposition_equivalence_rows_{TODAY}.csv"
-    md_path = docs_dir / f"phase3_native_decomposition_readiness_{TODAY}.md"
     payload = dict(summary)
     _write_csv(resource_path, resource_rows)
     _write_csv(eq_path, eq_rows)
@@ -498,10 +530,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         output_dir=args.output_dir,
         docs_dir=args.docs_dir,
     )
-    print(f"wrote {json_path.relative_to(REPO_ROOT)}")
-    print(f"wrote {resource_path.relative_to(REPO_ROOT)}")
-    print(f"wrote {eq_path.relative_to(REPO_ROOT)}")
-    print(f"wrote {md_path.relative_to(REPO_ROOT)}")
+    print(f"wrote {_display_path(json_path)}")
+    print(f"wrote {_display_path(resource_path)}")
+    print(f"wrote {_display_path(eq_path)}")
+    print(f"wrote {_display_path(md_path)}")
     print(f"readiness_decision={summary['readiness_decision']}")
     return 0
 

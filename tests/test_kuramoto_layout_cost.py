@@ -8,13 +8,13 @@
 """Multi-angle tests for hardware/kuramoto_layout_cost.py.
 
 Dimensions: weight invariants and serialisation, cost-input validation, the
-pure cost combinator with an injected depth provider, the DynQ-fidelity helper,
-and one integration test of the real routed-depth adapter on a small coupling
-map.
+weighted sum over actually routed circuits of both product-formula orders, the
+DynQ-fidelity helper, and the routed depth on every accepted kind of connectivity.
 """
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Any
 
 import numpy as np
@@ -29,6 +29,7 @@ from scpn_quantum_control.hardware.kuramoto_layout_cost import (
     routed_layout_depth,
 )
 from scpn_quantum_control.hardware.qubit_mapper import ExecutionRegion, QubitMappingResult
+from scpn_quantum_control.phase.trotter_error import edge_product_error_bound
 
 _K = np.array(
     [[0.0, 1.0, 0.0, 0.0], [1.0, 0.0, 1.0, 0.0], [0.0, 1.0, 0.0, 1.0], [0.0, 0.0, 1.0, 0.0]]
@@ -36,19 +37,9 @@ _K = np.array(
 _OMEGA = np.array([0.1, 0.2, 0.3, 0.4])
 
 
-def _fixed_depth(value: int) -> Any:
-    def _provider(
-        layout: tuple[int, ...],
-        K: Any,
-        omega: Any,
-        coupling_map: Any,
-        *,
-        t: float,
-        reps: int,
-    ) -> int:
-        return value
-
-    return _provider
+_LINE = CouplingMap([[0, 1], [1, 0], [1, 2], [2, 1], [2, 3], [3, 2]])
+#: Real routing with a fixed seed, so that two calls give one depth.
+_SEEDED_DEPTH = partial(routed_layout_depth, seed_transpiler=11)
 
 
 class TestCostWeights:
@@ -96,11 +87,10 @@ class TestValidation:
                 layout,
                 _K,
                 _OMEGA,
-                CouplingMap([[0, 1], [1, 2], [2, 3]]),
+                _LINE,
                 mean_gate_fidelity=fidelity,
                 t=t,
                 reps=reps,
-                depth_provider=_fixed_depth(10),
             )
 
     def test_non_square_K_raises(self) -> None:
@@ -112,7 +102,6 @@ class TestValidation:
                 _OMEGA,
                 None,
                 mean_gate_fidelity=0.9,
-                depth_provider=_fixed_depth(1),
             )
 
     def test_omega_shape_mismatch_raises(self) -> None:
@@ -124,68 +113,72 @@ class TestValidation:
                 np.array([0.1, 0.2]),
                 None,
                 mean_gate_fidelity=0.9,
-                depth_provider=_fixed_depth(1),
             )
 
 
 class TestCostCombinator:
     """Exercise objective-term assembly and serialisation."""
 
-    def test_weighted_sum_with_injected_depth(self) -> None:
-        """Combine injected depth, error, and infidelity by their weights."""
+    def test_total_is_the_weighted_sum_of_the_routed_circuit(self) -> None:
+        """Combine the routed depth, the error bound and the infidelity by their weights."""
         cost = kuramoto_layout_cost(
             (0, 1, 2, 3),
             _K,
             _OMEGA,
-            None,
+            _LINE,
             mean_gate_fidelity=0.9,
-            weights=CostWeights(depth=2.0, trotter_error=0.0, infidelity=10.0),
-            depth_provider=_fixed_depth(7),
+            weights=CostWeights(depth=2.0, trotter_error=3.0, infidelity=10.0),
+            t=0.2,
+            reps=2,
+            depth_provider=_SEEDED_DEPTH,
         )
+        depth = _SEEDED_DEPTH((0, 1, 2, 3), _K, _OMEGA, _LINE, t=0.2, reps=2)
+        bound = edge_product_error_bound(_K, _OMEGA, 0.2, 2)
         assert isinstance(cost, LayoutCost)
-        assert cost.depth_term == 14.0
-        assert cost.trotter_error_term == 0.0
+        assert cost.routed_depth == depth
+        assert cost.trotter_error == bound > 0.0
+        assert cost.depth_term == 2.0 * depth
+        assert cost.trotter_error_term == 3.0 * bound
         assert cost.infidelity_term == pytest.approx(1.0)
-        assert cost.total == pytest.approx(15.0)
-        assert cost.routed_depth == 7
+        assert cost.total == pytest.approx(2.0 * depth + 3.0 * bound + 1.0)
 
     def test_default_weights_and_serialisation(self) -> None:
         """Serialise every component under default unit weights."""
         cost = kuramoto_layout_cost(
-            (0, 1, 2, 3),
-            _K,
-            _OMEGA,
-            None,
-            mean_gate_fidelity=1.0,
-            depth_provider=_fixed_depth(5),
+            (0, 1, 2, 3), _K, _OMEGA, _LINE, mean_gate_fidelity=1.0, reps=1
         )
         # Unit weights, perfect fidelity → infidelity term is zero.
-        assert cost.infidelity_term == 0.0
-        assert cost.trotter_error > 0.0
-        payload = cost.to_dict()
-        assert payload["routed_depth"] == 5
-        assert set(payload) == {
-            "total",
-            "routed_depth",
-            "trotter_error",
-            "mean_gate_fidelity",
-            "depth_term",
-            "trotter_error_term",
-            "infidelity_term",
+        assert cost.to_dict() == {
+            "total": cost.routed_depth + cost.trotter_error,
+            "routed_depth": cost.routed_depth,
+            "trotter_error": cost.trotter_error,
+            "mean_gate_fidelity": 1.0,
+            "depth_term": cost.routed_depth,
+            "trotter_error_term": cost.trotter_error,
+            "infidelity_term": 0.0,
         }
 
-    def test_second_order_trotter(self) -> None:
-        """Price a second-order product-formula error bound."""
-        cost = kuramoto_layout_cost(
-            (0, 1, 2, 3),
-            _K,
-            _OMEGA,
-            None,
-            mean_gate_fidelity=0.95,
-            order=2,
-            depth_provider=_fixed_depth(3),
+    def test_order_selects_both_the_circuit_and_its_bound(self) -> None:
+        """The second-order cost has the deeper circuit and the smaller error of that order."""
+        first, second = (
+            kuramoto_layout_cost(
+                (0, 1, 2, 3),
+                _K,
+                _OMEGA,
+                _LINE,
+                mean_gate_fidelity=0.95,
+                reps=2,
+                order=order,
+                depth_provider=_SEEDED_DEPTH,
+            )
+            for order in (1, 2)
         )
-        assert cost.trotter_error > 0.0
+        assert second.routed_depth == _SEEDED_DEPTH(
+            (0, 1, 2, 3), _K, _OMEGA, _LINE, t=0.1, reps=2, order=2
+        )
+        assert second.routed_depth > first.routed_depth
+        assert second.trotter_error == edge_product_error_bound(_K, _OMEGA, 0.1, 2, order=2)
+        assert second.trotter_error < first.trotter_error
 
 
 class TestDynqFidelity:
@@ -212,29 +205,28 @@ class TestDynqFidelity:
 class TestRoutedDepthAdapter:
     """Exercise the real Qiskit routing boundary."""
 
-    def test_real_routing_returns_positive_depth(self) -> None:
-        """Return a positive integer depth for a connected target."""
-        coupling_map = CouplingMap([[0, 1], [1, 2], [2, 3]])
-        depth = routed_layout_depth((0, 1, 2, 3), _K, _OMEGA, coupling_map, t=0.1, reps=1)
-        assert isinstance(depth, int)
-        assert depth > 0
-
-    def test_end_to_end_default_provider(self) -> None:
-        """Use real routing through the public cost function default."""
-        coupling_map = CouplingMap([[0, 1], [1, 2], [2, 3]])
-        cost = kuramoto_layout_cost(
-            (0, 1, 2, 3), _K, _OMEGA, coupling_map, mean_gate_fidelity=0.99, t=0.1, reps=1
+    def test_neighbours_need_no_swap(self) -> None:
+        """Placing the chain on neighbours is as shallow as full connectivity."""
+        line, everywhere = (
+            _SEEDED_DEPTH((0, 1, 2, 3), _K, _OMEGA, connectivity, t=0.1, reps=1)
+            for connectivity in (_LINE, None)
         )
-        assert cost.routed_depth > 0
-        assert cost.total > 0.0
+        scattered = _SEEDED_DEPTH((0, 3, 1, 2), _K, _OMEGA, _LINE, t=0.1, reps=1)
+        assert isinstance(line, int)
+        assert 0 < line == everywhere < scattered
+
+    def test_edges_describe_the_same_device_as_a_coupling_map(self) -> None:
+        """An iterable of edge tuples gives the depth of the equal coupling map."""
+        depths = [
+            _SEEDED_DEPTH((0, 3, 1, 2), _K, _OMEGA, connectivity, t=0.1, reps=1)
+            for connectivity in (_LINE, _LINE.get_edges(), {tuple(e) for e in _LINE.get_edges()})
+        ]
+        assert depths[0] == depths[1] == depths[2]
 
     def test_seeded_routing_is_reproducible(self) -> None:
         """Return the same routed depth for a fixed transpiler seed."""
-        coupling_map = CouplingMap([[0, 1], [1, 2], [2, 3]])
         depths = [
-            routed_layout_depth(
-                (3, 1, 0, 2), _K, _OMEGA, coupling_map, t=0.1, reps=1, seed_transpiler=11
-            )
+            routed_layout_depth((3, 1, 0, 2), _K, _OMEGA, _LINE, t=0.1, reps=1, seed_transpiler=11)
             for _ in range(2)
         ]
         assert depths[0] == depths[1]

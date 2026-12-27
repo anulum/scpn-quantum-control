@@ -8,57 +8,61 @@
 """Multi-angle tests for hardware/kuramoto_layout_optimiser.py.
 
 Dimensions: configuration invariants and serialisation, search-space
-validation, neighbourhood structure, hill-climbing behaviour on controlled
-cost landscapes (injected depth providers keep the search pure and
-coverage-safe), determinism, memoisation, convergence flags, and one
-integration test with the real routed-depth adapter.
+validation, and the search over actually routed circuits of a chain on a line of
+five qubits: its optimum against the complete enumeration, its moves,
+determinism, memoisation and convergence flags.
 """
 
 from __future__ import annotations
 
+from functools import partial
+from itertools import permutations
 from typing import Any
 
 import numpy as np
 import pytest
 from qiskit.transpiler import CouplingMap
 
-from scpn_quantum_control.hardware.kuramoto_layout_cost import CostWeights, kuramoto_layout_cost
+from scpn_quantum_control.hardware.kuramoto_layout_cost import (
+    CostWeights,
+    kuramoto_layout_cost,
+    routed_layout_depth,
+)
 from scpn_quantum_control.hardware.kuramoto_layout_optimiser import (
     LayoutSearchConfig,
     LayoutSearchResult,
-    _neighbours,
     optimise_kuramoto_layout,
 )
 
-_K = np.array([[0.0, 1.0, 1.0], [1.0, 0.0, 1.0], [1.0, 1.0, 0.0]])
+#: A chain of three oscillators and a line of five qubits: neighbours need no SWAP.
+_K = np.array([[0.0, 1.0, 0.0], [1.0, 0.0, 1.0], [0.0, 1.0, 0.0]])
 _OMEGA = np.array([0.1, 0.2, 0.3])
+_LINE = CouplingMap([(i, j) for i in range(5) for j in range(5) if abs(i - j) == 1])
+_QUBITS = (0, 1, 2, 3, 4)
 _FIDELITY = 0.99
 
 
-def _sum_depth(
-    layout: tuple[int, ...],
-    K: Any,
-    omega: Any,
-    coupling_map: Any,
-    *,
-    t: float,
-    reps: int,
-) -> int:
-    """Depth model whose optimum is the layout with the smallest indices."""
-    return int(sum(layout))
+def _search(
+    initial_layout: tuple[int, ...] | None = None,
+    qubits: tuple[int, ...] = _QUBITS,
+    **config: Any,
+) -> LayoutSearchResult:
+    """Search over one-step circuits that Qiskit routes with a fixed seed."""
+    return optimise_kuramoto_layout(
+        _K,
+        _OMEGA,
+        _LINE,
+        qubits,
+        mean_gate_fidelity=_FIDELITY,
+        config=LayoutSearchConfig(**{"n_restarts": 1, "reps": 1, **config}),
+        initial_layout=initial_layout,
+        depth_provider=partial(routed_layout_depth, seed_transpiler=7),
+    )
 
 
-def _weighted_depth(
-    layout: tuple[int, ...],
-    K: Any,
-    omega: Any,
-    coupling_map: Any,
-    *,
-    t: float,
-    reps: int,
-) -> int:
-    """Depth model sensitive to the order of the placed qubits."""
-    return int(sum(position * physical for position, physical in enumerate(layout, start=1)))
+def _depth(layout: tuple[int, ...]) -> int:
+    """Return the routed depth that the search sees for one layout."""
+    return routed_layout_depth(layout, _K, _OMEGA, _LINE, t=0.1, reps=1, seed_transpiler=7)
 
 
 class TestLayoutSearchConfig:
@@ -107,15 +111,7 @@ class TestLayoutSearchResult:
 
     def test_to_dict_shape(self) -> None:
         """Serialize the complete result and nested cost breakdown."""
-        result = optimise_kuramoto_layout(
-            _K,
-            _OMEGA,
-            coupling_map=None,
-            physical_qubits=(0, 1, 2),
-            mean_gate_fidelity=_FIDELITY,
-            config=LayoutSearchConfig(n_restarts=1),
-            depth_provider=_sum_depth,
-        )
+        result = _search(qubits=(0, 1, 2))
         assert isinstance(result, LayoutSearchResult)
         payload = result.to_dict()
         assert sorted(payload) == [
@@ -158,7 +154,6 @@ class TestSearchSpaceValidation:
                 physical_qubits=physical_qubits,
                 mean_gate_fidelity=_FIDELITY,
                 initial_layout=initial_layout,
-                depth_provider=_sum_depth,
             )
 
     def test_cost_validation_propagates(self) -> None:
@@ -170,161 +165,77 @@ class TestSearchSpaceValidation:
                 coupling_map=None,
                 physical_qubits=(0, 1, 2),
                 mean_gate_fidelity=1.5,
-                depth_provider=_sum_depth,
             )
-
-
-class TestNeighbourhood:
-    """Verify swap and relocate neighborhood construction."""
-
-    def test_swap_only_when_candidates_exhausted(self) -> None:
-        """Generate only pairwise swaps when every candidate is occupied."""
-        moves = _neighbours((0, 1, 2), (0, 1, 2))
-        assert len(moves) == 3  # C(3, 2) swaps, no relocations
-        assert all(sorted(move) == [0, 1, 2] for move in moves)
-
-    def test_relocations_added_for_unused_candidates(self) -> None:
-        """Generate injective relocations for every unused candidate."""
-        moves = _neighbours((0, 1), (0, 1, 5, 7))
-        swaps = [move for move in moves if sorted(move) == [0, 1]]
-        relocations = [move for move in moves if sorted(move) != [0, 1]]
-        assert len(swaps) == 1
-        assert len(relocations) == 4  # 2 positions × 2 unused candidates
-        assert all(len(set(move)) == 2 for move in moves)
 
 
 class TestHillClimbing:
-    """Verify deterministic best-improvement hill-climbing behavior."""
+    """Verify the best-improvement search on actually routed circuits."""
 
-    def test_finds_known_optimum_via_relocations(self) -> None:
-        """Reach the controlled optimum through relocate moves."""
-        result = optimise_kuramoto_layout(
-            _K,
-            _OMEGA,
-            coupling_map=None,
-            physical_qubits=(0, 1, 2, 50, 60, 70),
-            mean_gate_fidelity=_FIDELITY,
-            config=LayoutSearchConfig(n_restarts=1),
-            initial_layout=(50, 60, 70),
-            depth_provider=_sum_depth,
-        )
-        assert sorted(result.best_layout) == [0, 1, 2]
-        assert result.best_cost.routed_depth == 3
+    def test_reaches_the_optimum_of_the_complete_enumeration(self) -> None:
+        """From a scattered start the search finds a layout that no other one beats."""
+        best = min(_depth(layout) for layout in permutations(_QUBITS, 3))
+        start = (2, 0, 4)
+        result = _search(start)
+        assert _depth(start) > result.best_cost.routed_depth == best
+        assert _depth(result.best_layout) == best
         assert result.converged is True
 
-    def test_never_worse_than_seed_layout(self) -> None:
+    @pytest.mark.parametrize("start", [(0, 1, 2), (1, 0, 2), (0, 4, 2)])
+    def test_never_worse_than_seed_layout(self, start: tuple[int, ...]) -> None:
         """Never regress relative to the admitted seeded layout."""
-        seed_layout = (2, 1, 0)
         seed_cost = kuramoto_layout_cost(
-            seed_layout,
+            start,
             _K,
             _OMEGA,
-            None,
+            _LINE,
             mean_gate_fidelity=_FIDELITY,
-            depth_provider=_weighted_depth,
+            reps=1,
+            depth_provider=partial(routed_layout_depth, seed_transpiler=7),
         )
-        result = optimise_kuramoto_layout(
-            _K,
-            _OMEGA,
-            coupling_map=None,
-            physical_qubits=(0, 1, 2),
-            mean_gate_fidelity=_FIDELITY,
-            config=LayoutSearchConfig(n_restarts=1),
-            initial_layout=seed_layout,
-            depth_provider=_weighted_depth,
-        )
-        assert result.best_cost.total <= seed_cost.total
-        # weighted depth is minimised by descending physical indices
-        assert result.best_layout == (2, 1, 0)
+        assert _search(start).best_cost.total <= seed_cost.total
+
+    def test_optimal_seed_layout_is_kept(self) -> None:
+        """Without an improving neighbour the search stays where it began."""
+        result = _search((1, 2, 3))
+        assert result.best_layout == (1, 2, 3)
+        assert result.converged is True
+
+    def test_scores_every_swap_and_relocation(self) -> None:
+        """One sweep scores the start, three swaps and three moves to each free qubit."""
+        assert _search((1, 2, 3), max_sweeps=1).n_evaluations == 1 + 3 + 3 * 2
+        assert _search((0, 1, 2), qubits=(0, 1, 2), max_sweeps=1).n_evaluations == 1 + 3
 
     def test_deterministic_for_fixed_seed(self) -> None:
         """Return identical outcomes for repeated fixed-seed searches."""
-        outcomes = [
-            optimise_kuramoto_layout(
-                _K,
-                _OMEGA,
-                coupling_map=None,
-                physical_qubits=(0, 1, 2, 3, 4),
-                mean_gate_fidelity=_FIDELITY,
-                config=LayoutSearchConfig(n_restarts=3, seed=11),
-                depth_provider=_weighted_depth,
-            )
-            for _ in range(2)
-        ]
-        assert outcomes[0].best_layout == outcomes[1].best_layout
-        assert outcomes[0].n_evaluations == outcomes[1].n_evaluations
+        assert _search(n_restarts=2, seed=11) == _search(n_restarts=2, seed=11)
 
     def test_sweep_cap_reports_non_convergence(self) -> None:
         """Report non-convergence when the sweep cap stops improvement."""
-        result = optimise_kuramoto_layout(
-            _K,
-            _OMEGA,
-            coupling_map=None,
-            physical_qubits=(0, 1, 2, 50, 60, 70),
-            mean_gate_fidelity=_FIDELITY,
-            config=LayoutSearchConfig(n_restarts=1, max_sweeps=1),
-            initial_layout=(50, 60, 70),
-            depth_provider=_sum_depth,
-        )
+        result = _search((2, 0, 4), max_sweeps=1)
         assert result.converged is False
-        assert result.best_cost.routed_depth < 50 + 60 + 70
+        assert result.best_cost.routed_depth < _depth((2, 0, 4))
 
-    def test_memoisation_counts_distinct_layouts_once(self) -> None:
-        """Evaluate each distinct layout no more than once."""
-        calls: list[tuple[int, ...]] = []
+    def test_each_distinct_layout_is_scored_once(self) -> None:
+        """Many restarts on three qubits score no more than their six placements."""
+        result = _search(qubits=(0, 1, 2), n_restarts=8, seed=3)
+        assert result.n_evaluations == 6
+        assert result.n_restarts == 8
 
-        def counting_depth(
-            layout: tuple[int, ...],
-            K: Any,
-            omega: Any,
-            coupling_map: Any,
-            *,
-            t: float,
-            reps: int,
-        ) -> int:
-            calls.append(layout)
-            return int(sum(layout))
-
-        result = optimise_kuramoto_layout(
-            _K,
-            _OMEGA,
-            coupling_map=None,
-            physical_qubits=(0, 1, 2, 3),
-            mean_gate_fidelity=_FIDELITY,
-            config=LayoutSearchConfig(n_restarts=2, seed=3),
-            depth_provider=counting_depth,
+    def test_order_of_the_formula_reaches_the_circuit(self) -> None:
+        """A second-order search prices the deeper second-order circuit."""
+        result = _search((0, 1, 2), qubits=(0, 1, 2), order=2)
+        assert result.best_cost.routed_depth == routed_layout_depth(
+            result.best_layout, _K, _OMEGA, _LINE, t=0.1, reps=1, order=2, seed_transpiler=7
         )
-        assert len(calls) == result.n_evaluations
-        assert len(set(calls)) == len(calls)
+        assert result.best_cost.routed_depth > _depth((0, 1, 2))
 
-    def test_later_restart_can_improve_on_seeded_first(self) -> None:
-        """Allow later deterministic restarts to improve the seeded run."""
+    def test_default_routing_is_the_real_one(self) -> None:
+        """Without a provider the search routes the circuits itself."""
         result = optimise_kuramoto_layout(
             _K,
             _OMEGA,
-            coupling_map=None,
-            physical_qubits=(0, 1, 2, 50, 60, 70),
-            mean_gate_fidelity=_FIDELITY,
-            config=LayoutSearchConfig(n_restarts=4, max_sweeps=1, seed=0),
-            initial_layout=(50, 60, 70),
-            depth_provider=_sum_depth,
-        )
-        first_restart_best = 60 + 70  # one sweep relocates a single qubit to 0
-        assert result.best_cost.routed_depth < first_restart_best
-        assert result.n_restarts == 4
-
-
-class TestRoutedDepthIntegration:
-    """Verify integration with the real routed-depth adapter."""
-
-    def test_real_depth_provider_on_line_coupling(self) -> None:
-        """Route a bounded three-qubit problem on a line coupling map."""
-        coupling = CouplingMap([(0, 1), (1, 0), (1, 2), (2, 1)])
-        result = optimise_kuramoto_layout(
-            _K,
-            _OMEGA,
-            coupling,
-            physical_qubits=(0, 1, 2),
+            _LINE,
+            (0, 1, 2),
             mean_gate_fidelity=_FIDELITY,
             config=LayoutSearchConfig(n_restarts=1, max_sweeps=1, reps=1),
         )

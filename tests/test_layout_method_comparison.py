@@ -8,19 +8,20 @@
 """Multi-angle tests for benchmarks/layout_method_comparison.py.
 
 Dimensions: dataclass serialisation, configuration invariants, problem
-validation, the calibration-priced success model, real routing metrics on a
-small coupling map (plain ``transpile`` — coverage-safe), the ideal-R
-provider, and the full comparison run with injected providers and host
-readiness so the assembly logic is exercised without heavy transpilation.
+validation, the calibration-priced success model, routing metrics on a small
+coupling map, the ideal order parameter against the exact evolution, and complete
+comparison runs of one-step circuits on a device of seven qubits.
 """
 
 from __future__ import annotations
 
 from dataclasses import replace
+from functools import cache, partial
 from typing import Any
 
 import numpy as np
 import pytest
+from scipy.linalg import expm
 
 from scpn_quantum_control.benchmarks.isolated_host_readiness import HostReadiness
 from scpn_quantum_control.benchmarks.layout_method_comparison import (
@@ -28,12 +29,14 @@ from scpn_quantum_control.benchmarks.layout_method_comparison import (
     LayoutComparisonConfig,
     MethodRow,
     RoutedLayoutMetrics,
-    _edge_error,
+    calibrated_edge_error,
     coupling_map_from_gate_errors,
     ideal_xy_order_parameter,
     routed_layout_metrics,
     run_layout_method_comparison,
 )
+from scpn_quantum_control.bridge.knm_hamiltonian import knm_to_hamiltonian
+from scpn_quantum_control.hardware.kuramoto_layout_cost import routed_layout_depth
 from scpn_quantum_control.hardware.kuramoto_layout_optimiser import LayoutSearchConfig
 from scpn_quantum_control.hardware.kuramoto_layout_relaxation import (
     RESEARCH_LABEL,
@@ -70,54 +73,20 @@ def _ready_host(ready: bool) -> HostReadiness:
     )
 
 
-def _stub_metrics(
-    K: Any,
-    omega: Any,
-    gate_errors: Any,
-    *,
-    t: float,
-    reps: int,
-    initial_layout: tuple[int, ...] | None,
-    layout_method: str | None,
-    optimization_level: int,
-    seed: int,
-) -> tuple[RoutedLayoutMetrics, tuple[int, ...]]:
-    if initial_layout is not None:
-        return RoutedLayoutMetrics(10, 6, 0.9), tuple(initial_layout)
-    return RoutedLayoutMetrics(8, 5, 0.4), (4, 5, 6)
+#: One step of the first-order formula, seeded like the other parts of the run.
+_CONFIG = LayoutComparisonConfig(seed=7, reps=1)
 
 
-def _stub_r(K: Any, omega: Any, *, t: float, reps: int) -> float:
-    return 0.5
-
-
-def _stub_depth(
-    layout: tuple[int, ...],
-    K: Any,
-    omega: Any,
-    coupling_map: Any,
-    *,
-    t: float,
-    reps: int,
-) -> int:
-    return int(sum(layout))
-
-
-def _run_stubbed(
-    *,
-    ready: bool = True,
-    config: LayoutComparisonConfig | None = None,
-) -> LayoutComparisonArtifact:
+@cache
+def _run(config: LayoutComparisonConfig = _CONFIG, ready: bool = True) -> LayoutComparisonArtifact:
+    """Compare the methods on actually routed circuits, once for each configuration."""
     return run_layout_method_comparison(
         _GATE_ERRORS,
         _K,
         _OMEGA,
         readout_errors=_READOUT,
-        config=config or LayoutComparisonConfig(seed=7),
+        config=config,
         host_readiness=_ready_host(ready),
-        r_provider=_stub_r,
-        metrics_provider=_stub_metrics,
-        depth_provider=_stub_depth,
     )
 
 
@@ -153,17 +122,17 @@ class TestSerialisation:
 
     def test_artifact_to_dict_and_table(self) -> None:
         """Render complete artifacts as mappings and readable tables."""
-        artifact = _run_stubbed()
+        artifact = _run()
         payload = artifact.to_dict()
-        assert payload["schema_version"] == "1.2"
+        assert payload["schema_version"] == "1.3"
         assert len(payload["rows"]) == 3
         table = artifact.render_markdown_table()
         assert table.splitlines()[0].startswith("| Method ")
         assert "dynq+kuramoto_opt" in table
         assert "sabre" in table
 
-        for stale_schema in ("1.0", "1.1"):
-            with pytest.raises(ValueError, match="schema_version must be 1.2"):
+        for stale_schema in ("1.0", "1.1", "1.2"):
+            with pytest.raises(ValueError, match="schema_version must be 1.3"):
                 replace(artifact, schema_version=stale_schema)
 
 
@@ -176,6 +145,7 @@ class TestLayoutComparisonConfig:
             ({"t": 0.0}, "t must be"),
             ({"t": float("nan")}, "t must be"),
             ({"reps": 0}, "reps"),
+            ({"order": 3}, "order must be 1 or 2"),
             ({"candidate_region": "everywhere"}, "candidate_region"),
         ],
     )
@@ -183,6 +153,22 @@ class TestLayoutComparisonConfig:
         """Reject non-physical time, repetition, and region settings."""
         with pytest.raises(ValueError, match=match):
             LayoutComparisonConfig(**kwargs)
+
+    @pytest.mark.parametrize("difference", [{"t": 0.3}, {"reps": 2}, {"order": 2}])
+    def test_nested_search_must_describe_the_compared_circuit(
+        self, difference: dict[str, Any]
+    ) -> None:
+        """A search over another circuit would optimise what no row measures."""
+        with pytest.raises(ValueError, match="search must use the t, reps and order"):
+            LayoutComparisonConfig(search=LayoutSearchConfig(**difference))
+        with pytest.raises(ValueError, match="relaxation must use the t, reps and order"):
+            LayoutComparisonConfig(relaxation=SinkhornRelaxationConfig(**difference))
+        equal = LayoutComparisonConfig(
+            search=LayoutSearchConfig(**difference),
+            relaxation=SinkhornRelaxationConfig(**difference),
+            **difference,
+        )
+        assert equal.search_config() is equal.search
 
     def test_search_config_derived_from_run_settings(self) -> None:
         """Propagate shared run settings into the default discrete search."""
@@ -230,22 +216,22 @@ class TestProblemValidation:
     def test_non_square_K_rejected(self) -> None:
         """Reject a coupling matrix that is not square."""
         with pytest.raises(ValueError, match="square"):
-            _run_with_problem(np.ones((2, 3)), _OMEGA)
+            run_layout_method_comparison(_GATE_ERRORS, np.ones((2, 3)), _OMEGA)
 
     def test_omega_shape_rejected(self) -> None:
         """Reject a frequency vector that does not match the coupling matrix."""
         with pytest.raises(ValueError, match="omega"):
-            _run_with_problem(_K, np.array([0.1, 0.2]))
+            run_layout_method_comparison(_GATE_ERRORS, _K, np.array([0.1, 0.2]))
 
     def test_empty_gate_errors_rejected(self) -> None:
         """Reject comparisons without calibration edges."""
         with pytest.raises(ValueError, match="gate_errors"):
-            run_layout_method_comparison({}, _K, _OMEGA, r_provider=_stub_r)
+            run_layout_method_comparison({}, _K, _OMEGA)
 
     def test_out_of_range_gate_error_rejected(self) -> None:
         """Reject calibration probabilities outside the open unit interval."""
         with pytest.raises(ValueError, match="must lie in"):
-            run_layout_method_comparison({(0, 1): 1.0}, _K, _OMEGA, r_provider=_stub_r)
+            run_layout_method_comparison({(0, 1): 1.0}, _K, _OMEGA)
 
     def test_no_fitting_dynq_region_fails_closed(self) -> None:
         """Refuse a comparison that lacks a defensible DynQ baseline."""
@@ -253,25 +239,8 @@ class TestProblemValidation:
         omega4 = np.linspace(0.1, 0.4, 4, dtype=np.float64)
         with pytest.raises(ValueError, match="no DynQ region fits"):
             run_layout_method_comparison(
-                _GATE_ERRORS,
-                K4,
-                omega4,
-                host_readiness=_ready_host(True),
-                r_provider=_stub_r,
-                metrics_provider=_stub_metrics,
-                depth_provider=_stub_depth,
+                _GATE_ERRORS, K4, omega4, host_readiness=_ready_host(True)
             )
-
-
-def _run_with_problem(K: Any, omega: Any) -> LayoutComparisonArtifact:
-    return run_layout_method_comparison(
-        _GATE_ERRORS,
-        K,
-        omega,
-        r_provider=_stub_r,
-        metrics_provider=_stub_metrics,
-        depth_provider=_stub_depth,
-    )
 
 
 class TestEdgeErrorModel:
@@ -280,13 +249,13 @@ class TestEdgeErrorModel:
     def test_forward_and_reverse_lookup(self) -> None:
         """Resolve a calibrated edge in either physical direction."""
         errors = {(0, 1): 0.25}
-        assert _edge_error(errors, 0, 1) == 0.25
-        assert _edge_error(errors, 1, 0) == 0.25
+        assert calibrated_edge_error(errors, 0, 1) == 0.25
+        assert calibrated_edge_error(errors, 1, 0) == 0.25
 
     def test_uncalibrated_edge_fails_closed(self) -> None:
         """Refuse to price a routed gate without calibration evidence."""
         with pytest.raises(ValueError, match="uncalibrated edge"):
-            _edge_error({(0, 1): 0.25}, 1, 2)
+            calibrated_edge_error({(0, 1): 0.25}, 1, 2)
 
     def test_coupling_map_is_symmetric(self) -> None:
         """Expose every calibrated edge in both routing directions."""
@@ -353,6 +322,25 @@ class TestRoutedLayoutMetrics:
         expected = (1.0 - error) ** metrics.two_qubit_gates
         assert metrics.estimated_success_probability == pytest.approx(expected)
 
+    def test_order_selects_the_measured_circuit(self) -> None:
+        """The second-order circuit has three couplings forward and two on the way back."""
+        gates = []
+        for order in (1, 2):
+            metrics, _ = routed_layout_metrics(
+                _K,
+                _OMEGA,
+                {(0, 1): 0.0, (1, 2): 0.0, (0, 2): 0.0},
+                t=0.1,
+                reps=1,
+                order=order,
+                initial_layout=(0, 1, 2),
+                layout_method=None,
+                optimization_level=0,
+                seed=0,
+            )
+            gates.append(metrics.two_qubit_gates)
+        assert gates == [2 * 3, 2 * 5]
+
     def test_sabre_reports_the_layout_it_chose(self) -> None:
         """Return SABRE's selected physical layout with its metrics."""
         errors = {(0, 1): 0.01, (1, 2): 0.01, (2, 3): 0.01, (3, 4): 0.01}
@@ -374,43 +362,41 @@ class TestRoutedLayoutMetrics:
 
 
 class TestIdealOrderParameter:
-    """Verify ideal order parameters against analytically known states.
+    """Compare the order parameter with states that are known without a circuit."""
 
-    The qiskit statevector simulation trips the known qiskit×coverage tracer
-    bug (module-identity split after the conftest NumPy reload), so it is
-    stubbed with canned statevectors. The compile path is owned by the
-    xy_compiler tests and the pure R arithmetic by the floquet_kuramoto tests.
-    """
+    @pytest.mark.parametrize("order", [1, 2])
+    def test_free_oscillators_keep_their_own_phase(self, order: int) -> None:
+        """Without coupling, oscillator ``k`` turns by ``2 omega_k t`` on the equator plane."""
+        omega = np.array([0.5, 1.0, 1.5])
+        expected = abs(np.mean(np.exp(2j * omega * 0.7)))
+        found = ideal_xy_order_parameter(np.zeros((3, 3)), omega, t=0.7, reps=2, order=order)
+        assert found == pytest.approx(expected)
+        assert ideal_xy_order_parameter(
+            np.zeros((3, 3)), np.full(3, 0.4), t=0.7, reps=1
+        ) == pytest.approx(1.0)
 
-    @staticmethod
-    def _patch_statevector(monkeypatch: pytest.MonkeyPatch, psi: Any) -> None:
-        from qiskit.quantum_info import Statevector
-
-        class _Canned:
-            data = psi
-
-        monkeypatch.setattr(Statevector, "from_instruction", staticmethod(lambda circuit: _Canned))
-
-    def test_fully_synchronised_product_state_gives_unit_R(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Recover unit order for a fully phase-aligned product state."""
-        # |+++>: every qubit phase is 0, so R = 1 exactly.
-        self._patch_statevector(monkeypatch, np.full(8, 1.0 / np.sqrt(8), dtype=np.complex128))
-        assert ideal_xy_order_parameter(_K, _OMEGA, t=0.05, reps=1) == pytest.approx(1.0)
-
-    def test_quarter_turn_dephased_pair_gives_root_half_R(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Recover root-half order for a quarter-turn phase separation."""
-        # |+> ⊗ |+i>: qubit phases {0, π/2}, so R = |1 + i| / 2 = √2 / 2.
-        plus = np.array([1.0, 1.0], dtype=np.complex128) / np.sqrt(2)
-        plus_i = np.array([1.0, 1.0j], dtype=np.complex128) / np.sqrt(2)
-        self._patch_statevector(monkeypatch, np.kron(plus_i, plus))
-        K2 = np.array([[0.0, 1.0], [1.0, 0.0]])
-        omega2 = np.array([0.1, 0.2])
-        result = ideal_xy_order_parameter(K2, omega2, t=0.05, reps=1)
-        assert result == pytest.approx(np.sqrt(2.0) / 2.0)
+    def test_fine_steps_reach_the_exact_evolution(self) -> None:
+        """The circuit's value converges to the one of the matrix exponential."""
+        omega = np.array([0.4, 1.1, 2.0])
+        state = np.ones(1, dtype=np.complex128)
+        for frequency in omega:
+            state = np.kron([np.cos(frequency / 2), np.sin(frequency / 2)], state)
+        state = expm(-0.8j * knm_to_hamiltonian(_K, omega).to_matrix()) @ state
+        ladder = np.array([[0, 1], [0, 0]])  # <X> + i<Y> is twice its expectation
+        phases = [
+            np.angle(
+                np.vdot(
+                    state, np.kron(np.kron(np.eye(2 ** (2 - k)), ladder), np.eye(2**k)) @ state
+                )
+            )
+            for k in range(3)
+        ]
+        exact = abs(np.mean(np.exp(1j * np.array(phases))))
+        errors = [
+            abs(ideal_xy_order_parameter(_K, omega, t=0.8, reps=reps, order=2) - exact)
+            for reps in (2, 40)
+        ]
+        assert errors[1] < 1e-3 < errors[0]
 
 
 class TestRunComparison:
@@ -418,49 +404,51 @@ class TestRunComparison:
 
     def test_rows_methods_and_order(self) -> None:
         """Emit the promoted comparison methods in stable order."""
-        artifact = _run_stubbed()
+        artifact = _run()
         assert [row.method for row in artifact.rows] == ["dynq", "dynq+kuramoto_opt", "sabre"]
 
     def test_dynq_rows_use_low_error_triangle(self) -> None:
         """Keep DynQ-derived methods inside the selected low-error region."""
-        artifact = _run_stubbed()
+        artifact = _run()
         dynq_row, opt_row, sabre_row = artifact.rows
         assert set(dynq_row.layout) <= {0, 1, 2}
         assert set(opt_row.layout) <= {0, 1, 2}
-        assert sabre_row.layout == (4, 5, 6)
+        assert len(set(sabre_row.layout)) == _N
+        assert set(sabre_row.layout) <= set(range(7))
 
     def test_r_proxy_scales_ideal_r_by_success_probability(self) -> None:
         """Scale the method-independent ideal order by analytic success."""
-        artifact = _run_stubbed()
-        assert artifact.r_ideal == 0.5
+        artifact = _run()
+        assert artifact.r_ideal == ideal_xy_order_parameter(_K, _OMEGA, t=0.1, reps=1)
         for row in artifact.rows:
-            assert row.r_ideal == 0.5
+            assert row.r_ideal == artifact.r_ideal
+            assert 0.0 < row.estimated_success_probability < 1.0
             assert row.r_noisy_proxy == pytest.approx(
                 row.estimated_success_probability * artifact.r_ideal
             )
 
     def test_optimiser_row_includes_pipeline_selection_time(self) -> None:
         """Account for DynQ selection in the optimiser pipeline timing."""
-        artifact = _run_stubbed()
+        artifact = _run()
         dynq_row, opt_row, _ = artifact.rows
         assert opt_row.selection_time_s >= dynq_row.selection_time_s
 
     def test_isolated_host_grades_timings(self) -> None:
         """Mark selection timings as measured on a ready isolated host."""
-        artifact = _run_stubbed(ready=True)
+        artifact = _run(ready=True)
         assert artifact.timing_grade == "isolated_measured"
         assert not any("advisory" in note for note in artifact.notes)
 
     def test_shared_host_labels_timings_advisory(self) -> None:
         """Downgrade timings collected on an unready shared host."""
-        artifact = _run_stubbed(ready=False)
+        artifact = _run(ready=False)
         assert artifact.timing_grade == "advisory_shared_host"
         assert any("advisory" in note for note in artifact.notes)
         assert artifact.host["ready"] is False
 
     def test_provenance_and_honest_labels(self) -> None:
         """Record reproducibility metadata and non-hardware model labels."""
-        artifact = _run_stubbed()
+        artifact = _run()
         assert sorted(artifact.provenance) == [
             "command",
             "dependencies",
@@ -473,8 +461,6 @@ class TestRunComparison:
 
     def test_default_depth_provider_is_seed_wrapped_end_to_end(self) -> None:
         """Bind the run seed across the real default routing path."""
-        # Real transpilation path: only the ideal-R provider is stubbed (the
-        # qiskit statevector simulation trips the known coverage tracer bug).
         config = LayoutComparisonConfig(
             reps=1,
             seed=3,
@@ -488,7 +474,6 @@ class TestRunComparison:
                 readout_errors=_READOUT,
                 config=config,
                 host_readiness=_ready_host(True),
-                r_provider=_stub_r,
             )
             for _ in range(2)
         ]
@@ -501,9 +486,45 @@ class TestRunComparison:
             for index, row in enumerate(second.rows)
         ]
 
+    def test_every_part_of_the_run_uses_the_selected_order(self) -> None:
+        """Search, measured circuits and order parameter belong to the second order."""
+        first, second = (
+            _run(LayoutComparisonConfig(seed=7, reps=1, order=order)) for order in (1, 2)
+        )
+        assert second.config["order"] == second.config["search"]["order"] == 2
+        for before, after in zip(first.rows, second.rows, strict=True):
+            assert after.two_qubit_gates > before.two_qubit_gates
+        depths = [
+            run.provenance["optimiser"]["best_cost"]["routed_depth"] for run in (first, second)
+        ]
+        assert depths[0] < depths[1] == second.rows[1].routed_depth
+        assert second.r_ideal == ideal_xy_order_parameter(_K, _OMEGA, t=0.1, reps=1, order=2)
+
+    def test_given_depth_provider_prices_the_search(self) -> None:
+        """The optimiser uses the provider of the caller, here routing without optimisation."""
+        plain = partial(routed_layout_depth, optimization_level=0, seed_transpiler=7)
+        artifact = run_layout_method_comparison(
+            _GATE_ERRORS,
+            _K,
+            _OMEGA,
+            config=LayoutComparisonConfig(seed=7, reps=1),
+            host_readiness=_ready_host(True),
+            depth_provider=plain,
+        )
+        cost = artifact.provenance["optimiser"]["best_cost"]["routed_depth"]
+        assert cost == plain(
+            artifact.rows[1].layout,
+            _K,
+            _OMEGA,
+            coupling_map_from_gate_errors(_GATE_ERRORS),
+            t=0.1,
+            reps=1,
+        )
+        assert cost > artifact.rows[1].routed_depth
+
     def test_relaxation_row_absent_by_default(self) -> None:
         """Keep the research relaxation arm out of promoted default runs."""
-        artifact = _run_stubbed()
+        artifact = _run()
         assert "relaxation" not in artifact.provenance
         assert all(row.method != "dynq+sinkhorn_relaxation" for row in artifact.rows)
 
@@ -514,10 +535,7 @@ class TestRunComparison:
             _K,
             _OMEGA,
             readout_errors=_READOUT,
-            config=LayoutComparisonConfig(seed=7),
-            r_provider=_stub_r,
-            metrics_provider=_stub_metrics,
-            depth_provider=_stub_depth,
+            config=LayoutComparisonConfig(seed=7, reps=1),
         )
         assert artifact.timing_grade in {"isolated_measured", "advisory_shared_host"}
         assert "ready" in artifact.host
@@ -529,13 +547,13 @@ class TestRelaxationRow:
     @staticmethod
     def _small_relaxation(seed: int = 7) -> SinkhornRelaxationConfig:
         return SinkhornRelaxationConfig(
-            n_anneal_steps=2, n_gradient_steps=3, n_sinkhorn_iterations=10, seed=seed
+            n_anneal_steps=2, n_gradient_steps=3, n_sinkhorn_iterations=10, seed=seed, reps=1
         )
 
     def _run_with_relaxation(self, **config_kwargs: Any) -> LayoutComparisonArtifact:
         config_kwargs.setdefault("relaxation", self._small_relaxation())
-        return _run_stubbed(
-            config=LayoutComparisonConfig(seed=7, include_relaxation=True, **config_kwargs)
+        return _run(
+            LayoutComparisonConfig(seed=7, reps=1, include_relaxation=True, **config_kwargs)
         )
 
     def test_research_row_appended_and_labelled(self) -> None:
@@ -569,6 +587,7 @@ class TestRelaxationRow:
                 n_sinkhorn_iterations=10,
                 max_true_cost_evaluations=999,
                 seed=7,
+                reps=1,
             )
         )
         optimiser = artifact.provenance["optimiser"]

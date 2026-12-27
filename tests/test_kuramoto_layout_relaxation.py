@@ -11,26 +11,27 @@ Dimensions: configuration invariants and the annealing schedule, the Sinkhorn
 operator (doubly-stochastic convergence, shape guards), coupling-graph
 distances (BFS correctness, disconnection fail-closed), the surrogate and its
 closed-form gradient (finite-difference check), Hungarian rounding, and the
-full relaxed-then-rounded search with an injected cheap true cost —
-warm-start bias, budget enforcement, determinism, and the research label.
-All numpy/scipy — no qiskit simulation, tracer-safe.
+full relaxed-then-rounded search over actually routed circuits — warm-start bias,
+budget enforcement, determinism, and the research label.
 """
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Any
 
 import numpy as np
 import pytest
 
+from scpn_quantum_control.hardware.kuramoto_layout_cost import routed_layout_depth
 from scpn_quantum_control.hardware.kuramoto_layout_relaxation import (
     RESEARCH_LABEL,
     RelaxationSearchResult,
     SinkhornRelaxationConfig,
-    _surrogate_gradient,
     coupling_graph_distances,
     relax_kuramoto_layout,
     sinkhorn_normalise,
+    swap_distance_gradient,
     swap_distance_surrogate,
 )
 
@@ -42,24 +43,12 @@ _LINE_EDGES = [(0, 1), (1, 0), (1, 2), (2, 1), (2, 3), (3, 2), (3, 4), (4, 3)]
 _FIDELITY = 0.99
 
 
-def _pair_distance_depth(
-    layout: tuple[int, ...],
-    K: Any,
-    omega: Any,
-    coupling_map: Any,
-    *,
-    t: float,
-    reps: int,
-) -> int:
-    """Cheap true-cost depth: total pairwise index distance of the layout."""
-    return int(sum(abs(a - b) for a in layout for b in layout))
-
-
 def _relax(**overrides: Any) -> RelaxationSearchResult:
+    """Search placements on the line with circuits that Qiskit routes with one seed."""
     arguments: dict[str, Any] = {
         "mean_gate_fidelity": _FIDELITY,
-        "config": SinkhornRelaxationConfig(seed=3, n_anneal_steps=4, n_gradient_steps=8),
-        "depth_provider": _pair_distance_depth,
+        "config": SinkhornRelaxationConfig(seed=3, n_anneal_steps=4, n_gradient_steps=8, reps=1),
+        "depth_provider": partial(routed_layout_depth, seed_transpiler=7),
     }
     arguments.update(overrides)
     return relax_kuramoto_layout(_K, _OMEGA, _LINE_EDGES, (0, 1, 2, 3, 4), **arguments)
@@ -181,7 +170,7 @@ class TestSurrogate:
         K2 = np.zeros((4, 4))
         K2[:3, :3] = _K
         P = sinkhorn_normalise(rng.standard_normal((4, 4)), 40)
-        analytic = _surrogate_gradient(P, K2, distances)
+        analytic = swap_distance_gradient(P, K2, distances)
         step = 1e-6
         for index in [(0, 0), (1, 2), (3, 3)]:
             bumped = P.copy()
@@ -197,10 +186,12 @@ class TestRelaxedSearch:
     """Exercise the complete relaxed-then-rounded search contract."""
 
     def test_finds_compact_layout_on_line(self) -> None:
-        """Find a compact placement under the injected line-distance cost."""
+        """Find a compact placement, whose circuit is shallower than a scattered one."""
         result = _relax()
-        assert result.best_cost.total > 0.0
-        # Compact contiguous placements minimise the pairwise-distance depth.
+        scattered = routed_layout_depth(
+            (0, 2, 4), _K, _OMEGA, _LINE_EDGES, t=0.1, reps=1, seed_transpiler=7
+        )
+        assert result.best_cost.routed_depth < scattered
         spread = max(result.best_layout) - min(result.best_layout)
         assert spread <= 3
         assert result.n_true_evaluations >= 1
@@ -210,15 +201,36 @@ class TestRelaxedSearch:
         """Use the supplied layout to bias the first rounded candidate."""
         result = _relax(
             initial_layout=(0, 1, 2),
-            config=SinkhornRelaxationConfig(seed=3, n_anneal_steps=1, n_gradient_steps=1),
+            config=SinkhornRelaxationConfig(seed=3, n_anneal_steps=1, n_gradient_steps=1, reps=1),
         )
         assert sorted(result.best_layout) == [0, 1, 2]
+
+    def test_sign_and_triangle_of_a_coupling_do_not_change_the_search(self) -> None:
+        """Couplings of equal strength need equal gates, whatever their sign or triangle."""
+        settings: dict[str, Any] = {
+            "mean_gate_fidelity": _FIDELITY,
+            "config": SinkhornRelaxationConfig(
+                seed=3, n_anneal_steps=2, n_gradient_steps=4, reps=1
+            ),
+            "depth_provider": partial(routed_layout_depth, seed_transpiler=7),
+        }
+        results = [
+            relax_kuramoto_layout(K, _OMEGA, _LINE_EDGES, (0, 1, 2, 3, 4), **settings)
+            for K in (_K, -_K, 2.0 * np.triu(_K))
+        ]
+        for result in results[1:]:
+            assert result.best_layout == results[0].best_layout
+            assert result.surrogate_trajectory == pytest.approx(results[0].surrogate_trajectory)
 
     def test_budget_is_enforced(self) -> None:
         """Keep distinct true-cost calls within the configured budget."""
         result = _relax(
             config=SinkhornRelaxationConfig(
-                seed=5, n_anneal_steps=6, n_gradient_steps=5, max_true_cost_evaluations=2
+                seed=5,
+                n_anneal_steps=6,
+                n_gradient_steps=5,
+                max_true_cost_evaluations=2,
+                reps=1,
             )
         )
         assert result.n_true_evaluations <= 2
@@ -246,7 +258,6 @@ class TestRelaxedSearch:
                 _LINE_EDGES,
                 (0, 1, 1),
                 mean_gate_fidelity=_FIDELITY,
-                depth_provider=_pair_distance_depth,
             )
 
     def test_cost_validation_propagates(self) -> None:
@@ -259,7 +270,6 @@ class TestRelaxedSearch:
                 (0, 1, 2, 3),
                 mean_gate_fidelity=1.5,
                 config=SinkhornRelaxationConfig(n_anneal_steps=1, n_gradient_steps=1),
-                depth_provider=_pair_distance_depth,
             )
 
 

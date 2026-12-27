@@ -222,5 +222,5 @@ For advanced use (custom noise models, CDR, benchmarking), use Mitiq directly.
 ## See Also
 
 - [Multi-Platform Export](multi_platform.md) — export mitigated circuits
-- [XY Compiler](xy_compiler.md) — depth-optimised circuits (fewer gates → less noise)
+- [XY Compiler](xy_compiler.md) — exact two-CNOT gates for the Kuramoto-XY couplings
 - [Open-System Hardware](open_system_hardware.md) — ancilla circuits for IBM

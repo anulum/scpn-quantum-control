@@ -151,19 +151,23 @@ def chain_swap_depth_provider(calibration: LatticeCalibration) -> Any:
     ``_LAYERS_PER_SWAP`` layers for every consecutive logical pair whose
     physical qubits are not lattice neighbours (one SWAP each). Pure and
     transpiler-free, so the preregistered layout search is exactly
-    reproducible — no stochastic router inside the cost loop.
+    reproducible — no stochastic router inside the cost loop. The two-colour
+    circuit is a first-order formula, so the model refuses any other order.
     """
     adjacency = set(calibration.edges)
 
     def provider(
         layout: tuple[int, ...],
-        K: Any,  # noqa: N803 — matches the DepthProvider protocol
+        K: Any,
         omega: Any,
         coupling_map: Any,
         *,
         t: float,
         reps: int,
+        order: int,
     ) -> int:
+        if order != 1:
+            raise ValueError("the two-colour chain circuit is a first-order formula")
         misses = sum(
             1
             for i in range(len(layout) - 1)

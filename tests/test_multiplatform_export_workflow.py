@@ -58,8 +58,7 @@ class TestMultiPlatformPipeline:
         _, K, omega = _system(4)
         cmp = depth_comparison(K, omega, t=0.1, reps=5)
 
-        assert cmp["optimised_depth"] > 0
-        assert cmp["generic_depth"] > 0
+        assert 0 < cmp["optimised_depth"] < cmp["generic_depth"]
 
     def test_export_all_formats_consistent(self) -> None:
         """All export formats should represent the same circuit."""

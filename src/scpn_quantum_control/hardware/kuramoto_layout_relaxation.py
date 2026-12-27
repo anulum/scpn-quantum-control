@@ -298,8 +298,24 @@ def swap_distance_surrogate(P: FloatArray, K: FloatArray, distances: FloatArray)
     return float(0.5 * np.sum(K * expected))
 
 
-def _surrogate_gradient(P: FloatArray, K: FloatArray, distances: FloatArray) -> FloatArray:
-    """Return ``∇_P S = K P D`` (``K``, ``D`` symmetric)."""
+def swap_distance_gradient(P: FloatArray, K: FloatArray, distances: FloatArray) -> FloatArray:
+    """Return the gradient of :func:`swap_distance_surrogate` by the placement.
+
+    Parameters
+    ----------
+    P
+        Relaxed placement of shape ``(m, m)``.
+    K
+        Symmetric coupling matrix of the same shape.
+    distances
+        Symmetric distances between the candidate qubits.
+
+    Returns
+    -------
+    numpy.ndarray
+        ``K P D``, the partial derivative by every entry of ``P``.
+
+    """
     return K @ P @ distances
 
 
@@ -363,7 +379,8 @@ def relax_kuramoto_layout(
 
     distances = coupling_graph_distances(coupling_map, physical_qubits)
     K_padded = np.zeros((m, m))
-    K_padded[:n, :n] = K
+    # A gate costs the same for either sign, and the circuit symmetrises the matrix.
+    K_padded[:n, :n] = np.abs(0.5 * K + 0.5 * K.T)
 
     rng = np.random.default_rng(config.seed)
     logits = 0.01 * rng.standard_normal((m, m))
@@ -402,7 +419,7 @@ def relax_kuramoto_layout(
         for _ in range(config.n_gradient_steps):
             # Straight-through estimator (Jang et al., arXiv:1611.01144):
             # the surrogate gradient at P is applied directly to the logits.
-            logits = logits - config.learning_rate * _surrogate_gradient(P, K_padded, distances)
+            logits = logits - config.learning_rate * swap_distance_gradient(P, K_padded, distances)
             P = sinkhorn_normalise(logits / tau, config.n_sinkhorn_iterations)
         surrogate_trajectory.append(swap_distance_surrogate(P, K_padded, distances))
 

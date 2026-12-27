@@ -690,8 +690,8 @@ The cost is **continuous** in the couplings, frequencies, and fidelities, and
 **discrete** in the layout: only the post-routing depth depends on the integer
 layout, through the SWAP overhead the coupling map forces on the all-to-all XY
 interaction. Each term reuses an existing surface — `compile_xy_trotter` +
-Qiskit routing for the depth, `trotter_error_bound` for the error, and the
-`QubitMappingResult` region fidelity (`dynq_mean_gate_fidelity`).
+Qiskit routing for the depth, `edge_product_error_bound` for the error of that
+circuit, and the `QubitMappingResult` region fidelity (`dynq_mean_gate_fidelity`).
 
 ```python
 from qiskit.transpiler import CouplingMap
@@ -704,9 +704,8 @@ cost = kuramoto_layout_cost(
 print(cost.total, cost.routed_depth)
 ```
 
-`routed_layout_depth` (the impure Qiskit-routing term) is injectable via the
-`depth_provider` argument, so the cost function stays pure and side-effect-free
-for the optimiser loop, and tests can supply a deterministic depth model.
+`routed_layout_depth` (the Qiskit-routing term) can be replaced via the
+`depth_provider` argument, for example by a measured or cached depth.
 Qiskit routing is stochastic when unseeded, so `routed_layout_depth` accepts a
 `seed_transpiler` argument; pass it whenever the depth feeds a reproducible
 cost landscape (the §7.5 optimiser and the §8.4 comparison both do).
@@ -968,23 +967,22 @@ The executable checks in `tests/test_qubit_mapper.py` cover six dimensions:
 The §7.4/§7.5/§8.4 surfaces carry their own dedicated test modules, each at
 100% line+branch coverage:
 
-- `test_kuramoto_layout_cost.py` — cost weights, validation, pure combinator,
-  routed-depth adapter (including seeded-routing reproducibility);
-- `test_kuramoto_layout_optimiser.py` — search-space validation, neighbourhood
-  structure, hill-climbing on controlled landscapes, determinism, memoisation,
-  convergence flags;
+- `test_kuramoto_layout_cost.py` — cost weights, validation, the weighted sum over
+  routed circuits of both orders, and the routed depth for every kind of connectivity;
+- `test_kuramoto_layout_optimiser.py` — search-space validation, the optimum against the
+  complete enumeration of a five-qubit line, determinism, memoisation, convergence flags;
 - `test_layout_method_comparison.py` — serialisation, problem validation, the
-  calibration-priced success model, real routing metrics, the full comparison
-  run (stubbed and real-transpilation paths), and the continuous-relaxation research row
-  (budget bind, labelling, candidate regions);
-- `test_run_layout_method_comparison.py` — CLI wiring for the §8.4 script;
+  calibration-priced success model, routing metrics, the ideal order parameter against
+  the exact evolution, complete comparison runs of both orders, and the
+  continuous-relaxation research row (budget bind, labelling, candidate regions);
+- `test_run_layout_method_comparison.py` — runs and records of the §8.4 script;
 - `test_kuramoto_layout_relaxation.py` — Sinkhorn projection, graph
   distances, surrogate gradient (finite-difference checked), and the
   relaxed-then-rounded search;
 - `test_layout_relaxation_experiment.py` — the preregistered instance set,
   fail-closed validation, budget extraction, every verdict branch, and the
   aggregation arithmetic;
-- `test_run_layout_relaxation_experiment.py` — CLI wiring for the §8.5 script.
+- `test_run_layout_relaxation_experiment.py` — runs and records of the §8.5 script.
 
 ---
 

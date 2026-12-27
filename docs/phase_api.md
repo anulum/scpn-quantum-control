@@ -107,7 +107,23 @@ artifacts.
 
 ### `trotter_error` — Error Analysis
 
-Quantifies Trotter error by comparing the two-group (`H_XY` then `H_Z`) product
+Two product formulas are covered, each with its own functions.
+
+The *edge product* is the circuit of
+[`compile_xy_trotter`](xy_compiler.md): all fields, then one gate for each coupling.
+
+| Function | Description |
+|----------|-------------|
+| `edge_product_error_bound(K, omega, t, reps, order=1)` | Upper bound of the spectral-norm distance to the exact evolution, never above 2 |
+| `edge_product_steps(K, omega, epsilon, t_total, order=1)` | Fewest steps whose bound meets `epsilon` |
+| `edge_product_commutator_bound(K, omega)` | Bound of the summed commutators; zero means that all terms commute |
+
+The layout cost and `qec.error_budget` price circuits with these functions.
+
+The *two-group* formula treats the whole coupling part as one exact exponential. No
+circuit of two-qubit gates does that for couplings that share an oscillator, so its bound
+does not cover the compiled circuit. The functions below quantify its Trotter error by
+comparing the two-group (`H_XY` then `H_Z`) product
 formula with the exact matrix exponential. The empirical measurement and the
 analytical bound use the **same** operator splitting and the **same** spectral
 (induced 2-) norm, so `trotter_error_bound` rigorously upper-bounds
@@ -119,6 +135,9 @@ not the reported quantity.
 
 ```python
 from scpn_quantum_control.phase.trotter_error import (
+    edge_product_commutator_bound,
+    edge_product_error_bound,
+    edge_product_steps,
     optimal_dt,
     trotter_error_bound,
     trotter_error_norm,

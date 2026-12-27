@@ -405,19 +405,20 @@ hardware measurement, and the artifact says so in its notes.
 
 | Symbol | Purpose |
 |--------|---------|
-| `LayoutComparisonConfig` | Run inputs (`t`, `reps`, `order`, shared `seed`, DynQ and search settings) |
+| `LayoutComparisonConfig` | Run inputs (`t`, `reps`, `order`, shared `seed`, DynQ and search settings); nested searches have to use the same `t`, `reps` and `order` |
 | `LayoutComparisonArtifact` | Serialisable record: rows, `r_ideal`, host verdict, provenance, honest labels; renders the Markdown table |
 | `run_layout_method_comparison(gate_errors, K, omega, ...)` | Full comparison; fails closed when no DynQ region fits |
 | `routed_layout_metrics` | Measured depth/2Q-count + calibration-priced success model (injectable) |
+| `calibrated_edge_error` | Calibration error of one edge in either direction; fails closed without one |
 | `ideal_xy_order_parameter` | Exact statevector `R` of the compiled circuit (injectable) |
 | `coupling_map_from_gate_errors` | Symmetric `CouplingMap` over the calibrated edges |
 
 The providers (`r_provider`, `metrics_provider`, `depth_provider`) are
-injectable, so the assembly logic is fully testable without transpilation; the
-default depth provider is wrapped with the run seed for a reproducible
-optimiser cost landscape. Measured results and the honest reading live in
-`dynq_qubit_mapping.md` §8.4; the CLI is
-`scripts/run_layout_method_comparison.py`.
+injectable and receive the selected `order`; the default depth provider is
+wrapped with the run seed for a reproducible optimiser cost landscape. Measured
+results and the honest reading live in `dynq_qubit_mapping.md` §8.4; the CLI is
+`scripts/run_layout_method_comparison.py`. Its records are named after all settings,
+and an existing record is never overwritten.
 
 The data model has three immutable layers. `RoutedLayoutMetrics` contains the
 transpiler-observed depth and two-qubit-gate count plus the calibration-priced
@@ -507,6 +508,7 @@ comparison, and the verdict is computed against the preregistered null hypothesi
 | `RelaxationExperimentInstance` | One preregistered instance (label, seed, candidate region) |
 | `preregistered_instances()` | The design-doc instance set: seeds 0..9 + one full-device instance |
 | `InstanceOutcome` | Decision-relevant numbers extracted from one comparison run |
+| `summarise_outcomes(outcomes)` | Mean±std, wins/ties/losses and the preregistered verdict (`OutcomeSummary`) |
 | `RelaxationExperimentArtifact` | Outcomes, mean±std, wins/ties/losses, null-hypothesis verdict |
 | `run_layout_relaxation_experiment(gate_errors, K, omega, ...)` | Full sweep; fails closed on pinned search configs or empty sweeps |
 

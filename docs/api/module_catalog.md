@@ -5,7 +5,7 @@ module-level class or function discoverable without importing optional
 provider, accelerator, or scientific dependencies.
 
 - **914 modules** across **42 package families**
-- **4917 documented public module-level symbols**
+- **4926 documented public module-level symbols**
 - **883 root-package exports** governed by the stable API surface
 
 The catalog is an inventory, not a stability or product claim. Start with
@@ -1461,21 +1461,21 @@ Symbolic ground truth, compositional split, and teacher-free design checks.
 
 Honest comparison of layout methods for the Kuramoto XY-Trotter circuit.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/benchmarks/layout_method_comparison.py) · Public symbols: **10**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/benchmarks/layout_method_comparison.py) · Public symbols: **11**
 
 **Classes:** `RProvider`, `MetricsProvider`, `RoutedLayoutMetrics`, `MethodRow`, `LayoutComparisonConfig`, `LayoutComparisonArtifact`
 
-**Functions:** `coupling_map_from_gate_errors()`, `ideal_xy_order_parameter()`, `routed_layout_metrics()`, `run_layout_method_comparison()`
+**Functions:** `coupling_map_from_gate_errors()`, `calibrated_edge_error()`, `ideal_xy_order_parameter()`, `routed_layout_metrics()`, `run_layout_method_comparison()`
 
 ### `scpn_quantum_control.benchmarks.layout_relaxation_experiment`
 
 RESEARCH: the preregistered layout-relaxation seed-sweep experiment.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/benchmarks/layout_relaxation_experiment.py) · Public symbols: **5**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/benchmarks/layout_relaxation_experiment.py) · Public symbols: **7**
 
-**Classes:** `RelaxationExperimentInstance`, `InstanceOutcome`, `RelaxationExperimentArtifact`
+**Classes:** `RelaxationExperimentInstance`, `InstanceOutcome`, `RelaxationExperimentArtifact`, `OutcomeSummary`
 
-**Functions:** `preregistered_instances()`, `run_layout_relaxation_experiment()`
+**Functions:** `preregistered_instances()`, `summarise_outcomes()`, `run_layout_relaxation_experiment()`
 
 ### `scpn_quantum_control.benchmarks.method_comparison`
 
@@ -3657,11 +3657,11 @@ Discrete layout optimiser over the Kuramoto-XY-aware cost model.
 
 RESEARCH: Sinkhorn continuous relaxation of the Kuramoto layout search.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/hardware/kuramoto_layout_relaxation.py) · Public symbols: **6**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/hardware/kuramoto_layout_relaxation.py) · Public symbols: **7**
 
 **Classes:** `SinkhornRelaxationConfig`, `RelaxationSearchResult`
 
-**Functions:** `sinkhorn_normalise()`, `coupling_graph_distances()`, `swap_distance_surrogate()`, `relax_kuramoto_layout()`
+**Functions:** `sinkhorn_normalise()`, `coupling_graph_distances()`, `swap_distance_surrogate()`, `swap_distance_gradient()`, `relax_kuramoto_layout()`
 
 ### `scpn_quantum_control.hardware.noise_model`
 
@@ -5393,9 +5393,9 @@ Local transverse coherence, local phase support and the two synchronisation orde
 
 Trotter error analysis for the XY Kuramoto Hamiltonian.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/phase/trotter_error.py) · Public symbols: **7**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/phase/trotter_error.py) · Public symbols: **10**
 
-**Functions:** `trotter_error_norm()`, `trotter_error_sweep()`, `commutator_norm_bound()`, `nested_commutator_norm_bound()`, `trotter_error_bound()`, `optimal_dt()`, `frequency_heterogeneity()`
+**Functions:** `trotter_error_norm()`, `trotter_error_sweep()`, `commutator_norm_bound()`, `nested_commutator_norm_bound()`, `trotter_error_bound()`, `edge_product_commutator_bound()`, `edge_product_error_bound()`, `edge_product_steps()`, `optimal_dt()`, `frequency_heterogeneity()`
 
 ### `scpn_quantum_control.phase.trotter_upde`
 
@@ -5425,11 +5425,13 @@ Variational Quantum Imaginary Time Evolution (VarQITE).
 
 ### `scpn_quantum_control.phase.xy_compiler`
 
-Domain-specific circuit compiler for XY Hamiltonian evolution.
+Compile time evolution under the Kuramoto-XY Hamiltonian into two-qubit gates.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/phase/xy_compiler.py) · Public symbols: **3**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/phase/xy_compiler.py) · Public symbols: **5**
 
-**Functions:** `xy_gate()`, `compile_xy_trotter()`, `depth_comparison()`
+**Classes:** `XYTerm`
+
+**Functions:** `xy_terms()`, `xy_gate()`, `compile_xy_trotter()`, `depth_comparison()`
 
 ### `scpn_quantum_control.phase.xy_kuramoto`
 

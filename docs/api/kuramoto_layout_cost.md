@@ -24,11 +24,14 @@ frequency vector, distinct non-negative physical indices, fidelity in `[0, 1]`,
 positive finite evolution time, and positive repetition count. Invalid inputs
 fail before compilation or routing.
 
-The default `routed_layout_depth` compiles the existing XY product-formula
-circuit and routes it with Qiskit against the supplied coupling map and initial
-layout. Callers may inject a `DepthProvider` when they already own a measured or
-cached routing result. Injection changes only the depth source; validation,
-Trotter error, fidelity pricing, and weighted assembly remain identical.
+The default `routed_layout_depth` compiles the circuit of
+[`compile_xy_trotter`](../xy_compiler.md) in the requested `order` and routes it with
+Qiskit against the supplied connectivity (a `CouplingMap`, directed edges, or `None` for
+all-to-all) and initial layout. The error term is `edge_product_error_bound` of the same
+circuit. Callers may inject a `DepthProvider` when they already own a measured or
+cached routing result; it receives `t`, `reps` and `order`. Injection changes only the
+depth source; validation, Trotter error, fidelity pricing, and weighted assembly remain
+identical.
 
 ```python
 from qiskit.transpiler import CouplingMap

@@ -32,6 +32,7 @@ import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from qiskit import QuantumCircuit
@@ -52,7 +53,7 @@ def prep_bitstring(qc: QuantumCircuit, bitstring: str) -> None:
     """Prepare computational basis state |bitstring⟩.
 
     Convention: bitstring[0] = qubit 0 (little-endian).
-    E.g. bitstring='0011' → apply X to qubits 0 and 1.
+    E.g. bitstring='0011' → apply X to qubits 2 and 3.
     """
     for q, bit in enumerate(bitstring):
         if bit == "1":
@@ -113,9 +114,9 @@ def build_readout_baseline_circuit(n: int, bitstring: str) -> QuantumCircuit:
 # ============================================================
 
 
-def build_experiment_a() -> list[tuple[dict, QuantumCircuit]]:
+def build_experiment_a() -> list[tuple[dict[str, Any], QuantumCircuit]]:
     """Build experiment A for the DLA parity depth and sector sweep."""
-    circuits: list[tuple[dict, QuantumCircuit]] = []
+    circuits: list[tuple[dict[str, Any], QuantumCircuit]] = []
     depths = [2, 4, 6, 8, 10, 14, 20, 30]
     sectors = {
         "even": "0011",  # popcount=2, P=+1
@@ -141,9 +142,9 @@ def build_experiment_a() -> list[tuple[dict, QuantumCircuit]]:
     return circuits
 
 
-def build_experiment_b() -> list[tuple[dict, QuantumCircuit]]:
+def build_experiment_b() -> list[tuple[dict[str, Any], QuantumCircuit]]:
     """B: Scaling at n=6, 3 depths, 2 sectors, 1 rep."""
-    circuits: list[tuple[dict, QuantumCircuit]] = []
+    circuits: list[tuple[dict[str, Any], QuantumCircuit]] = []
     depths = [4, 8, 16]
     sectors = {
         "even": "000011",  # popcount=2, P=+1
@@ -167,9 +168,9 @@ def build_experiment_b() -> list[tuple[dict, QuantumCircuit]]:
     return circuits
 
 
-def build_experiment_c() -> list[tuple[dict, QuantumCircuit]]:
+def build_experiment_c() -> list[tuple[dict[str, Any], QuantumCircuit]]:
     """C: Readout baseline at n=4."""
-    circuits: list[tuple[dict, QuantumCircuit]] = []
+    circuits: list[tuple[dict[str, Any], QuantumCircuit]] = []
     for init in ("0000", "1111", "0101", "1010"):
         meta = {
             "experiment": "C_readout_baseline",
@@ -197,7 +198,7 @@ def parity_of_bitstring(s: str) -> int:
     return s.replace(" ", "").count("1") % 2
 
 
-def analyse_counts(counts: dict, meta: dict) -> dict:
+def analyse_counts(counts: dict[str, int], meta: dict[str, Any]) -> dict[str, Any]:
     """Summarize parity leakage and initial-state retention from shot counts."""
     total = sum(counts.values())
     if total == 0:
@@ -229,7 +230,7 @@ def analyse_counts(counts: dict, meta: dict) -> dict:
     }
 
 
-def aggregate_experiment_a(results: list[dict]) -> list[dict]:
+def aggregate_experiment_a(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Compute mean leakage per (depth, sector) across reps."""
     buckets: dict[tuple[int, str], list[float]] = {}
     for r in results:
@@ -400,7 +401,7 @@ def main() -> int:
     print(f"Pre-save metadata: {results_path}")
     print()
 
-    all_results_raw: list[dict] = []
+    all_results_raw: list[dict[str, Any]] = []
     job_ids: list[str] = []
 
     # Batch 1: Experiments A + B (shots_a)

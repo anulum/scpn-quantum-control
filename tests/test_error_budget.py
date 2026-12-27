@@ -12,8 +12,11 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-import scpn_quantum_control.qec.error_budget as error_budget_module
 from scpn_quantum_control.bridge.knm_hamiltonian import OMEGA_N_16, build_knm_paper27
+from scpn_quantum_control.phase.trotter_error import (
+    edge_product_commutator_bound,
+    edge_product_error_bound,
+)
 from scpn_quantum_control.qec.error_budget import (
     ErrorBudget,
     compare_error_budgets,
@@ -88,27 +91,46 @@ class TestMinimumCodeDistance:
         d_clean = minimum_code_distance(1e-6, 0.001)
         assert d_clean <= d_noisy
 
+    def test_unreachable_target_returns_the_largest_considered_distance(self) -> None:
+        """No distance helps above the threshold, so the search ends at its limit."""
+        assert minimum_code_distance(1e-6, 0.02, max_distance=9) == 9
+
 
 class TestComputeErrorBudget:
     """Exercise complete Kuramoto-XY error-budget construction."""
 
-    def test_trotter_search_uses_declared_iteration_ceiling(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A permanently excessive bound exits at the fail-closed step ceiling."""
-        monkeypatch.setattr(
-            error_budget_module, "trotter_error_bound", lambda *_args, **_kwargs: 1.0
-        )
-        coupling = build_knm_paper27(L=4)
-
+    @pytest.mark.parametrize("order", [1, 2])
+    def test_steps_are_the_fewest_whose_circuit_bound_fits_its_third(self, order: int) -> None:
+        """The bound belongs to the compiled circuit, and one step less misses the target."""
+        coupling, omega = build_knm_paper27(L=4), OMEGA_N_16[:4]
         budget = compute_error_budget(
-            coupling,
-            OMEGA_N_16[:4],
-            target_total_error=0.01,
+            coupling, omega, t_total=2.0, trotter_order=order, target_total_error=0.03
         )
+        steps = budget.n_trotter_steps
+        assert steps > 1
+        assert budget.trotter_error <= 0.01 * (1 + 1e-12)
+        assert budget.trotter_error == edge_product_error_bound(coupling, omega, 2.0, steps, order)
+        assert edge_product_error_bound(coupling, omega, 2.0, steps - 1, order) > 0.01
+        assert budget.commutator_bound == edge_product_commutator_bound(coupling, omega)
 
-        assert budget.n_trotter_steps == 131072
-        assert budget.trotter_error == 1.0
+    def test_equal_frequencies_still_have_a_product_formula_error(self) -> None:
+        """Couplings that share an oscillator do not commute, so one step is not exact."""
+        coupling = np.array([[0.0, 0.7, 0.0], [0.7, 0.0, 0.5], [0.0, 0.5, 0.0]])
+        budget = compute_error_budget(coupling, np.ones(3))
+        assert budget.frequency_heterogeneity == 0.0
+        assert budget.trotter_error > 0.0
+        assert budget.n_trotter_steps > 1
+
+    @pytest.mark.parametrize(("order", "cz", "single"), [(1, 4, 14), (2, 6, 22)])
+    def test_gate_error_counts_the_gates_of_one_compiled_step(
+        self, order: int, cz: int, single: int
+    ) -> None:
+        """Each coupling costs two CNOTs and six rotations, each field one rotation."""
+        coupling = np.array([[0.0, 0.7, 0.0], [0.7, 0.0, 0.5], [0.0, 0.5, 0.0]])
+        budget = compute_error_budget(
+            coupling, np.array([0.3, 0.0, 0.9]), trotter_order=order, p_physical=1e-3, cz_error=0.1
+        )
+        assert budget.gate_error_per_step == pytest.approx(cz * 0.1 + single * 1e-3)
 
     def test_returns_error_budget(self) -> None:
         """The estimator returns its public result record."""
@@ -158,21 +180,16 @@ class TestComputeErrorBudget:
         assert b_clean.total_physical_qubits <= b_noisy.total_physical_qubits
 
     def test_scpn_16_osc_resource_estimate(self) -> None:
-        """Record the actual resource estimate for 16-oscillator SCPN."""
+        """The sixteen-oscillator estimate adds up from its own parts."""
         K = build_knm_paper27(L=16)
         omega = OMEGA_N_16
         budget = compute_error_budget(K, omega, target_total_error=0.01)
-        print("\n  16-osc error budget:")
-        print(f"  Code distance: d={budget.code_distance}")
-        print(f"  Physical qubits/osc: {budget.physical_qubits_per_osc}")
-        print(f"  Total physical qubits: {budget.total_physical_qubits}")
-        print(f"  Trotter steps: {budget.n_trotter_steps}")
-        print(f"  QEC rounds: {budget.qec_rounds_total}")
-        print(f"  Trotter error: {budget.trotter_error:.6f}")
-        print(f"  Gate error/step: {budget.gate_error_per_step:.6f}")
-        print(f"  Logical error/round: {budget.logical_error_rate:.2e}")
-        print(f"  Total error: {budget.total_error:.6f}")
-        assert isinstance(budget.total_physical_qubits, int)
+        assert budget.total_physical_qubits == 16 * (2 * budget.code_distance**2 - 1)
+        assert budget.qec_rounds_total == budget.n_trotter_steps * budget.code_distance
+        assert budget.total_error == pytest.approx(
+            budget.trotter_error
+            + budget.n_trotter_steps * (budget.gate_error_per_step + budget.logical_error_rate)
+        )
 
 
 class TestCompareErrorBudgets:

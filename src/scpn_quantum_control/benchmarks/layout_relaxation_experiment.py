@@ -55,7 +55,7 @@ from .layout_method_comparison import (
     run_layout_method_comparison,
 )
 
-EXPERIMENT_SCHEMA_VERSION = "1.0"
+EXPERIMENT_SCHEMA_VERSION = "1.1"
 
 #: Repository-relative path of the preregistered protocol this run executes.
 PREREGISTRATION_REFERENCE = "docs/layout_relaxation_preregistration.md"
@@ -296,6 +296,76 @@ def _verdict(wins: int, n_instances: int, null_hypothesis_rejected: bool) -> str
     )
 
 
+@dataclass(frozen=True)
+class OutcomeSummary:
+    """Aggregate of all instances against the preregistered null hypothesis.
+
+    Parameters
+    ----------
+    baseline_mean_cost, relaxation_mean_cost
+        Mean best true cost of the discrete baseline and of the relaxation.
+    baseline_cost_std, relaxation_cost_std
+        Population standard deviations of the same costs.
+    wins, ties, losses
+        Numbers of instances with a lower, equal and higher relaxation cost.
+    null_hypothesis_rejected
+        Whether the relaxation has the lower mean cost.
+    verdict
+        Preregistered verdict string.
+
+    """
+
+    baseline_mean_cost: float
+    relaxation_mean_cost: float
+    baseline_cost_std: float
+    relaxation_cost_std: float
+    wins: int
+    ties: int
+    losses: int
+    null_hypothesis_rejected: bool
+    verdict: str
+
+
+def summarise_outcomes(outcomes: tuple[InstanceOutcome, ...]) -> OutcomeSummary:
+    """Aggregate instance outcomes into the preregistered statistics and verdict.
+
+    Parameters
+    ----------
+    outcomes
+        Outcomes of the compared instances, at least one.
+
+    Returns
+    -------
+    OutcomeSummary
+        Means, population standard deviations, counts and the verdict.
+
+    Raises
+    ------
+    ValueError
+        If there is no outcome.
+
+    """
+    if not outcomes:
+        raise ValueError("outcomes must not be empty")
+    baseline_costs = [outcome.baseline_cost for outcome in outcomes]
+    relaxation_costs = [outcome.relaxation_cost for outcome in outcomes]
+    baseline_mean, relaxation_mean = mean(baseline_costs), mean(relaxation_costs)
+    wins = sum(1 for outcome in outcomes if outcome.cost_delta < 0.0)
+    losses = sum(1 for outcome in outcomes if outcome.cost_delta > 0.0)
+    rejected = relaxation_mean < baseline_mean
+    return OutcomeSummary(
+        baseline_mean_cost=baseline_mean,
+        relaxation_mean_cost=relaxation_mean,
+        baseline_cost_std=pstdev(baseline_costs),
+        relaxation_cost_std=pstdev(relaxation_costs),
+        wins=wins,
+        ties=len(outcomes) - wins - losses,
+        losses=losses,
+        null_hypothesis_rejected=rejected,
+        verdict=_verdict(wins, len(outcomes), rejected),
+    )
+
+
 def run_layout_relaxation_experiment(
     gate_errors: GateErrors,
     K: FloatArray,
@@ -386,15 +456,6 @@ def run_layout_relaxation_experiment(
         )
         outcomes.append(_instance_outcome(instance, comparison))
 
-    baseline_costs = [outcome.baseline_cost for outcome in outcomes]
-    relaxation_costs = [outcome.relaxation_cost for outcome in outcomes]
-    baseline_mean = mean(baseline_costs)
-    relaxation_mean = mean(relaxation_costs)
-    wins = sum(1 for outcome in outcomes if outcome.cost_delta < 0.0)
-    losses = sum(1 for outcome in outcomes if outcome.cost_delta > 0.0)
-    ties = len(outcomes) - wins - losses
-    null_hypothesis_rejected = relaxation_mean < baseline_mean
-
     timing_grade = "isolated_measured" if readiness.ready else "advisory_shared_host"
     notes = [RESEARCH_LABEL, _TRUE_COST_NOTE, _BUDGET_NOTE]
     if not readiness.ready:
@@ -402,15 +463,7 @@ def run_layout_relaxation_experiment(
 
     return RelaxationExperimentArtifact(
         outcomes=tuple(outcomes),
-        baseline_mean_cost=baseline_mean,
-        relaxation_mean_cost=relaxation_mean,
-        baseline_cost_std=pstdev(baseline_costs),
-        relaxation_cost_std=pstdev(relaxation_costs),
-        wins=wins,
-        ties=ties,
-        losses=losses,
-        null_hypothesis_rejected=null_hypothesis_rejected,
-        verdict=_verdict(wins, len(outcomes), null_hypothesis_rejected),
+        **asdict(summarise_outcomes(tuple(outcomes))),
         timing_grade=timing_grade,
         host=asdict(readiness),
         config={

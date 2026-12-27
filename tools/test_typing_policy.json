@@ -437,6 +437,7 @@
         "tests/test_dynamic_coupling.py",
         "tests/test_dynamical_lie_algebra.py",
         "tests/test_dynamical_lie_algebra_contracts.py",
+        "tests/test_edge_product_bounds.py",
         "tests/test_eeg_benchmark.py",
         "tests/test_effectful_ad_replay.py",
         "tests/test_effectful_program_semantics.py",

@@ -60,6 +60,12 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   external Kuramoto solver are public.
 - The dynamic compile audits are qualified on PyTorch 2.16. `installed_torch_requirements` of the framework overlay is
   public.
+- `edge_product_commutator_bound`, `edge_product_error_bound` and `edge_product_steps` in
+  `scpn_quantum_control.phase.trotter_error` bound the error of the circuit of `compile_xy_trotter`. `xy_terms` and
+  `XYTerm` list its terms, and `prepare=False` leaves out the prepared state.
+- `swap_distance_gradient`, `calibrated_edge_error`, `summarise_outcomes` and `OutcomeSummary` are public in the
+  layout modules.
+- `scripts/run_layout_method_comparison.py` and `scripts/run_layout_relaxation_experiment.py` take `--order`.
 
 ### Changed
 
@@ -93,9 +99,21 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   `upload-pages-artifact` 5.0.1, `create-issue-from-file` 6.1.0, `scorecard-action` 2.6.0 and `codecov-action` 7.2.0,
   and the tools pnpm 12.31.0, `cargo-audit` 0.23.0 and `cargo-cyclonedx` 0.5.10.
   `scripts/provision_isolated_benchmark_runner.sh` installs GitHub Actions runner 2.339.1.
+- The layout cost, the method comparison and the relaxation experiment use the order of the product formula in every
+  part. The comparison refuses a nested search or relaxation with another time, step count or order.
+- `estimate_error_budget` takes the step count, the error and the gates of the compiled circuit. The required steps
+  and code distances of a problem change with it.
+- The records of the layout scripts are named after all settings, and an existing one is refused. Their schemas are 1.3
+  and 1.1.
+- `scripts/generate_native_decomposition_readiness.py` names its files after the day of the record and refuses to
+  replace one.
 
 ### Fixed
 
+- `xy_gate` and `compile_xy_trotter` compile the exchange interaction `exp(-i a (XX + YY))` and the fields of the
+  Kuramoto-XY Hamiltonian. The former gate only rotated the second qubit, and the former field had half of the angle
+  and the opposite sign.
+- `routed_layout_depth` accepts an iterable of edges, as documented.
 - The hardening audit of the differentiable modules lists `phase/qnode_execution_counts.py` and
   `phase/qnode_shared_probes.py` with their tests.
 - The coverage of the Studio's browser journeys leaves out the statements that React Fast Refresh adds to a component

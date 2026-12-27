@@ -159,4 +159,4 @@ uncertainty reporting, and backend capability checks are registered.
 
 - [Neural Quantum States](neural_quantum_states.md) — RBM variational ansatz
 - [GPU Batch VQE](gpu.md) — parallel parameter scanning
-- [XY Compiler](xy_compiler.md) — depth-optimised circuits for VQE
+- [XY Compiler](xy_compiler.md) — exact two-CNOT gates for the Kuramoto-XY couplings

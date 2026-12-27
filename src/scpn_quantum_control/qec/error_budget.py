@@ -10,8 +10,8 @@
 Combines three error sources to determine the minimum code distance
 d and total physical qubit count for a target logical error rate:
 
-    1. Trotter error: epsilon_T from commutator bounds
-    2. Gate error: epsilon_G from physical error rates (CZ, 1Q)
+    1. Trotter error: epsilon_T from the commutator bound of the compiled circuit
+    2. Gate error: epsilon_G from physical error rates (CZ, 1Q) and its gate counts
     3. Logical error: epsilon_L(d, p_phys) from surface code threshold
 
 Total error budget:
@@ -36,7 +36,12 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from ..phase.trotter_error import commutator_norm_bound, trotter_error_bound
+from ..phase.trotter_error import (
+    edge_product_commutator_bound,
+    edge_product_error_bound,
+    edge_product_steps,
+)
+from ..phase.xy_compiler import compile_xy_trotter
 
 # Surface code threshold. Google Willow (2024): achieved below-threshold
 # operation at d=7 with p_phys ≈ 0.3%.
@@ -71,7 +76,7 @@ class ErrorBudget:
     qec_rounds_total
         Total number of QEC rounds across the Trotter evolution.
     commutator_bound
-        Commutator-norm bound used for the Trotter estimate.
+        Bound of the sum of the commutator norms of all pairs of terms.
     frequency_heterogeneity
         Relative spread of the oscillator natural frequencies.
 
@@ -174,7 +179,11 @@ def compute_error_budget(
         - 1/3 to gate errors
         - 1/3 to logical errors
 
-    Then determines the Trotter steps needed and code distance.
+    Then determines the Trotter steps needed and code distance. The steps are the
+    smallest number for which the bound of the circuit of
+    :func:`~scpn_quantum_control.phase.xy_compiler.compile_xy_trotter` meets the first
+    third. The gates are those of one of its steps; a CNOT is priced as a CZ, without
+    the single-qubit gates that turn one into the other.
 
     Parameters
     ----------
@@ -205,24 +214,12 @@ def compute_error_budget(
     eps_trotter_budget = target_total_error / 3.0
     eps_logical_budget = target_total_error / 3.0
 
-    # Trotter error: find n_steps such that eps_T <= budget
-    comm_bound = commutator_norm_bound(K, omega)
-    if comm_bound < 1e-15:
-        n_steps = 1
-        eps_trotter = 0.0
-    else:
-        # Binary search for minimum steps
-        n_steps = 1
-        while n_steps < 100000:
-            eps_t = trotter_error_bound(K, omega, t_total, n_steps, order=trotter_order)
-            if eps_t <= eps_trotter_budget:
-                break
-            n_steps *= 2
-        eps_trotter = trotter_error_bound(K, omega, t_total, n_steps, order=trotter_order)
+    n_steps = edge_product_steps(K, omega, eps_trotter_budget, t_total, trotter_order)
+    eps_trotter = edge_product_error_bound(K, omega, t_total, n_steps, trotter_order)
 
-    # Gate error per step: n_osc CZ gates + 2*n_osc single-qubit gates
-    n_cz_per_step = n * (n - 1) // 2
-    n_1q_per_step = 2 * n
+    step = compile_xy_trotter(K, omega, t_total / n_steps, 1, trotter_order, prepare=False)
+    n_cz_per_step = step.num_nonlocal_gates()
+    n_1q_per_step = step.size() - n_cz_per_step
     eps_gate_per_step = n_cz_per_step * cz_error + n_1q_per_step * p_physical
     eps_gate_total = n_steps * eps_gate_per_step
 
@@ -250,7 +247,7 @@ def compute_error_budget(
         total_physical_qubits=total_phys,
         n_trotter_steps=n_steps,
         qec_rounds_total=qec_rounds,
-        commutator_bound=comm_bound,
+        commutator_bound=edge_product_commutator_bound(K, omega),
         frequency_heterogeneity=freq_het,
     )
 

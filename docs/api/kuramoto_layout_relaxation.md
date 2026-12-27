@@ -11,9 +11,10 @@ discrete optimiser remains the recommended route.
 `sinkhorn_normalise(logits, n_iterations)` alternates row and column
 normalisation in log space and returns a numerically doubly-stochastic matrix.
 `swap_distance_surrogate(P, K, distances)` then prices expected coupling-graph
-distance under the relaxed placement. The optimiser differentiates that
-surrogate, applies the gradient to placement logits, and rounds each annealing
-step with a Hungarian assignment.
+distance under the relaxed placement. `swap_distance_gradient(P, K, distances)` is its
+derivative by the placement. The search uses the magnitudes of the symmetrised
+couplings, because a gate costs the same for either sign, applies the gradient to
+placement logits, and rounds each annealing step with a Hungarian assignment.
 
 Rounded candidates are evaluated by `kuramoto_layout_cost`, not by the
 surrogate. Consequently the comparison retains routed depth, product-formula

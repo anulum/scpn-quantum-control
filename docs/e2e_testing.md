@@ -85,7 +85,7 @@ difference is computational cost.
 
 **What is tested:**
 - XY-compiled circuit exports to valid QASM
-- XY compiler produces circuits with measurable depth
+- XY compiler gives a shallower circuit than Qiskit's synthesis for the tested system
 - All export formats (Qiskit, QASM, Quil) are consistent
 - Ancilla circuit is QASM-exportable
 

@@ -111,9 +111,15 @@ class TestDepthModelAndOptimiser:
         k = np.zeros((4, 4))
         omega = np.zeros(4)
         # 0-1-2-3 runs along the top row: fully adjacent.
-        assert provider((0, 1, 2, 3), k, omega, None, t=1.0, reps=5) == 20
+        assert provider((0, 1, 2, 3), k, omega, None, t=1.0, reps=5, order=1) == 20
         # 3-4 crosses the row boundary (not an edge): one SWAP penalty.
-        assert provider((2, 3, 4, 5), k, omega, None, t=1.0, reps=5) == 35
+        assert provider((2, 3, 4, 5), k, omega, None, t=1.0, reps=5, order=1) == 35
+
+    def test_chain_provider_prices_only_the_first_order_circuit(self) -> None:
+        """The two-colour schedule has no second-order form, so its price is refused."""
+        provider = chain_swap_depth_provider(_grid_calibration())
+        with pytest.raises(ValueError, match="first-order formula"):
+            provider((0, 1), np.zeros((2, 2)), np.zeros(2), None, t=1.0, reps=5, order=2)
 
     def test_optimised_layout_is_adjacent_permutation_of_best_region(self) -> None:
         """The optimised layout is an adjacent permutation of the best region."""

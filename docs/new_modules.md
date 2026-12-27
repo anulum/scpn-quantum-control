@@ -345,11 +345,11 @@ reproducibility, variational energy checks, output metadata, explicit
 
 ### `phase/xy_compiler.py` — XY-Optimised Gate Decomposition
 
-Domain-specific compiler for the XX+YY interaction. Each coupling term
-$e^{-iK_{ij}t(X_iX_j + Y_iY_j)}$ decomposes into 2 CNOT + 1 Rx, which is
-more efficient than generic PauliEvolutionGate Trotter decomposition.
-
-Inspired by MISTIQS domain-specific TFIM compiler.
+Compiler for the XX+YY interaction. Each coupling term
+$e^{-i\theta(X_iX_j + Y_iY_j)}$ is one exact gate with 2 CNOTs, one `Rx` and one `Rz`
+between them, and a right-angle `Rx` before and after them on both qubits. The
+[compiler page](xy_compiler.md) holds the error bound of the whole circuit and a
+measured comparison with Qiskit's synthesis.
 
 ```python
 from scpn_quantum_control.phase.xy_compiler import compile_xy_trotter, depth_comparison
@@ -358,11 +358,13 @@ qc = compile_xy_trotter(K, omega, t=0.1, reps=5, order=2)
 print(f"Depth: {qc.depth()}, gates: {qc.size()}")
 
 cmp = depth_comparison(K, omega, t=0.1, reps=5)
-print(f"Generic: {cmp['generic_depth']}, Optimised: {cmp['optimised_depth']}")
+print(f"Qiskit synthesis: {cmp['generic_depth']}, compiled: {cmp['optimised_depth']}")
 print(f"Reduction: {cmp['reduction_pct']}%")
 ```
 
-**Tests:** 4 (circuit creation, order 2 ≥ order 1, depth comparison, unitarity)
+**Tests:** `tests/test_xy_compiler.py` compares the gate, both product formulas and the
+prepared state with matrix exponentials of the Hamiltonian; `tests/test_edge_product_bounds.py`
+checks the error bound against dense evolutions.
 
 ---
 

@@ -158,7 +158,7 @@ claims only when the evidence exists.
 | Package version | 1.4.1 |
 | Public API exports | 883 |
 | Python source modules | 914 |
-| Public Python classes | 1729 |
+| Public Python classes | 1731 |
 | Domain package families | 41 |
 | API documentation pages | 14 |
 | Rust PyO3 function bindings | 177 |
@@ -166,7 +166,7 @@ claims only when the evidence exists.
 | Notebook files | 109 |
 | Example files | 43 |
 | Optional extras | 43 |
-| Python test files | 1707 |
+| Python test files | 1708 |
 | Public documentation pages | 385 |
 | GitHub Actions workflows | 45 |
 

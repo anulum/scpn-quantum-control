@@ -165,6 +165,6 @@ counts = job.result()[0].data
 
 ## See Also
 
-- [XY Compiler](xy_compiler.md) — depth-optimised circuits before export
+- [XY Compiler](xy_compiler.md) — exact two-CNOT gates for the Kuramoto-XY couplings
 - [Error Mitigation](error_mitigation.md) — ZNE/DDD on exported circuits
 - [Backend Selector](backend_selector.md) — auto-select hardware vs simulation

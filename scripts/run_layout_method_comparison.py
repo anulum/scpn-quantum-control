@@ -13,7 +13,8 @@ two-cluster calibration topology (the same shape as ``dynq_qubit_mapping.md``
 §6.5): a low-error cluster, a high-error bridge coupler, and a noisier second
 cluster. Writes a JSON artifact with measured depths, the analytic
 success-probability model, and honest labelling, and prints the Markdown table
-used in the documentation benchmarks section.
+used in the documentation benchmarks section. The file name holds every setting that
+changes the circuit or the search, and an existing record is never overwritten.
 """
 
 from __future__ import annotations
@@ -88,6 +89,7 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--n", type=int, default=4, help="Logical qubit count of the XY problem.")
     parser.add_argument("--t", type=float, default=0.1, help="Evolution time.")
     parser.add_argument("--reps", type=int, default=5, help="Trotter repetitions.")
+    parser.add_argument("--order", type=int, choices=(1, 2), default=1, help="Formula order.")
     parser.add_argument("--seed", type=int, default=7, help="Shared DynQ/optimiser/SABRE seed.")
     parser.add_argument(
         "--reserved-core",
@@ -111,12 +113,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     int
         Process exit code (``0`` on success).
 
+    Raises
+    ------
+    FileExistsError
+        If the record of these settings exists already; nothing is computed then.
+
     """
     args = _parse_args(argv)
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     n = int(args.n)
+    out_path = out_dir / (
+        f"layout_method_comparison_n{n}_t{args.t}_reps{args.reps}"
+        f"_order{args.order}_seed{args.seed}.json"
+    )
+    if out_path.exists():
+        raise FileExistsError(f"{out_path} exists; choose another --out-dir")
     K = (np.ones((n, n)) - np.eye(n)).astype(np.float64)
     omega = np.linspace(0.1, 0.4, n, dtype=np.float64)
 
@@ -128,13 +141,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         config=LayoutComparisonConfig(
             t=args.t,
             reps=args.reps,
+            order=args.order,
             seed=args.seed,
             reserved_core=args.reserved_core,
         ),
     )
 
     payload = artifact.to_dict()
-    out_path = out_dir / f"layout_method_comparison_n{n}_seed{args.seed}.json"
     out_path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
 
     print(artifact.render_markdown_table())
