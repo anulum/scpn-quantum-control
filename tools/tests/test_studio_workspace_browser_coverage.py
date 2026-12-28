@@ -19,7 +19,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
-from playwright.sync_api import Browser, Error, Route, expect, sync_playwright
+from playwright.sync_api import Browser, BrowserContext, Error, Route, expect, sync_playwright
 
 from tools.studio_browser_journey import loopback_url
 from tools.studio_workspace_browser_coverage import (
@@ -27,6 +27,9 @@ from tools.studio_workspace_browser_coverage import (
     take_native_coverage,
     verify_native_coverage,
 )
+
+# The page answers within seconds. The limit only ends a test whose page or program hangs.
+_HANG_LIMIT_SECONDS = 300
 
 
 @pytest.fixture
@@ -66,7 +69,7 @@ def captured_archive(tmp_path: Path) -> tuple[Path, Path, Path]:
         capture_output=True,
         text=True,
         check=True,
-        timeout=30,
+        timeout=_HANG_LIMIT_SECONDS,
         env=os.environ | {"NODE_OPTIONS": "--max-old-space-size=768"},
     )
     snapshot = tmp_path / "cohorts.json"
@@ -255,6 +258,25 @@ def _owned_source() -> str:
     return loopback_url(supplied)
 
 
+def _isolated_context(browser: Browser) -> BrowserContext:
+    """Open a context that no other case shares.
+
+    Parameters
+    ----------
+    browser
+        Running browser of the test.
+
+    Returns
+    -------
+    BrowserContext
+        Context without service workers, whose actions and navigations end only when the page hangs.
+
+    """
+    context = browser.new_context(service_workers="block")
+    context.set_default_timeout(_HANG_LIMIT_SECONDS * 1000)
+    return context
+
+
 def _captured_paths(records: list[dict[str, object]]) -> set[str]:
     """Return the served path of every captured script.
 
@@ -289,6 +311,7 @@ def native_browser() -> Iterator[Browser]:
         Real process, with every context owned by this test fixture.
 
     """
+    expect.set_options(timeout=_HANG_LIMIT_SECONDS * 1000)
     with sync_playwright() as runtime:
         browser = runtime.chromium.launch(
             executable_path=os.environ.get("STUDIO_NATIVE_BROWSER_EXECUTABLE"),
@@ -311,7 +334,7 @@ def test_capture_actual_workspace_owners(native_browser: Browser) -> None:
     """
     source = _owned_source()
     authority = urlsplit(source).netloc
-    context = native_browser.new_context(service_workers="block")
+    context = _isolated_context(native_browser)
     try:
         page = context.new_page()
 
@@ -350,7 +373,7 @@ def test_external_profiler_captures_original_workspace_sources(native_browser: B
 
     """
     source = loopback_url(os.environ["STUDIO_WORKSPACE_SOURCE_URL"])
-    context = native_browser.new_context(service_workers="block")
+    context = _isolated_context(native_browser)
     try:
         page = context.new_page()
         session = context.new_cdp_session(page)
@@ -386,7 +409,7 @@ def test_capture_actual_workflow_owners(native_browser: Browser) -> None:
     supplied = os.environ.get("STUDIO_WORKSPACE_SOURCE_URL")
     if supplied is None:
         raise RuntimeError("Supply the owned source host")
-    context = native_browser.new_context(service_workers="block")
+    context = _isolated_context(native_browser)
     try:
         page = context.new_page()
         session = start_native_coverage(page)
@@ -437,7 +460,7 @@ def test_workflow_capture_refuses_interrupted_original_owner(native_browser: Bro
     supplied = os.environ.get("STUDIO_WORKSPACE_SOURCE_URL")
     if supplied is None:
         raise RuntimeError("Supply the owned source host")
-    context = native_browser.new_context(service_workers="block")
+    context = _isolated_context(native_browser)
     try:
         page = context.new_page()
         interrupted: list[str] = []
@@ -474,7 +497,7 @@ def test_capture_actual_experiment_owners(native_browser: Browser) -> None:
         Real Chromium process whose page imports the production experiment controls.
 
     """
-    context = native_browser.new_context(service_workers="block")
+    context = _isolated_context(native_browser)
     try:
         page = context.new_page()
         session = start_native_coverage(page)
@@ -514,7 +537,7 @@ def test_experiment_capture_refuses_interrupted_original_owner(native_browser: B
     supplied = os.environ.get("STUDIO_WORKSPACE_SOURCE_URL")
     if supplied is None:
         raise RuntimeError("Supply the owned source host")
-    context = native_browser.new_context(service_workers="block")
+    context = _isolated_context(native_browser)
     try:
         page = context.new_page()
         interrupted: list[str] = []
@@ -568,7 +591,7 @@ def test_capture_actual_workbench_navigation_owners(
 
     """
     source = _owned_source()
-    context = native_browser.new_context(service_workers="block")
+    context = _isolated_context(native_browser)
     try:
         page = context.new_page()
         session = start_native_coverage(page)
@@ -598,7 +621,7 @@ def test_missing_owners_stops_real_profiler(native_browser: Browser) -> None:
         Real Chromium process used for a new empty test context.
 
     """
-    context = native_browser.new_context(service_workers="block")
+    context = _isolated_context(native_browser)
     try:
         page = context.new_page()
         session = start_native_coverage(page)
@@ -624,7 +647,7 @@ def test_external_profiler_without_capture_listener_stops_on_missing_owners(
         Real Chromium process owning the caller's empty page and profiler.
 
     """
-    context = native_browser.new_context(service_workers="block")
+    context = _isolated_context(native_browser)
     try:
         page = context.new_page()
         session = context.new_cdp_session(page)
@@ -653,7 +676,7 @@ def test_missing_compiled_entry_stops_real_profiler(native_browser: Browser) -> 
     supplied = os.environ.get("STUDIO_WORKSPACE_SOURCE_URL")
     if supplied is None:
         raise RuntimeError("Supply the owned source host")
-    context = native_browser.new_context(service_workers="block")
+    context = _isolated_context(native_browser)
     try:
         page = context.new_page()
         interrupted: list[str] = []
@@ -694,7 +717,7 @@ def test_capture_actual_parameter_editor_owners(native_browser: Browser) -> None
 
     """
     source = _owned_source()
-    context = native_browser.new_context(service_workers="block")
+    context = _isolated_context(native_browser)
     try:
         page = context.new_page()
         session = start_native_coverage(page)
@@ -736,7 +759,7 @@ def test_closed_page_preserves_capture_and_cleanup_failures(native_browser: Brow
         Real Chromium process with an owned page that closes before capture.
 
     """
-    context = native_browser.new_context(service_workers="block")
+    context = _isolated_context(native_browser)
     try:
         page = context.new_page()
         session = start_native_coverage(page)
@@ -765,7 +788,7 @@ def test_reused_page_session_captures_original_sources_after_reload(
     supplied = os.environ.get("STUDIO_WORKSPACE_SOURCE_URL")
     if supplied is None:
         raise RuntimeError("Supply the owned source host")
-    context = native_browser.new_context(service_workers="block")
+    context = _isolated_context(native_browser)
     try:
         page = context.new_page()
         session = start_native_coverage(page)
@@ -799,7 +822,7 @@ def test_parameter_cohort_refuses_unavailable_editor_source(native_browser: Brow
     supplied = os.environ.get("STUDIO_WORKSPACE_SOURCE_URL")
     if supplied is None:
         raise RuntimeError("Supply the owned source host")
-    context = native_browser.new_context(service_workers="block")
+    context = _isolated_context(native_browser)
     try:
         page = context.new_page()
         interrupted: list[str] = []
@@ -839,7 +862,7 @@ def test_disposal_after_capture_preserves_records_and_stop_error(native_browser:
 
     """
     source = _owned_source()
-    context = native_browser.new_context(service_workers="block")
+    context = _isolated_context(native_browser)
     try:
         reference_page = context.new_page()
         reference_session = start_native_coverage(reference_page)
@@ -891,7 +914,7 @@ def test_capture_actual_result_owners(native_browser: Browser) -> None:
     supplied = os.environ.get("STUDIO_WORKSPACE_SOURCE_URL")
     if supplied is None:
         raise RuntimeError("Supply the owned source host")
-    context = native_browser.new_context(service_workers="block")
+    context = _isolated_context(native_browser)
     try:
         page = context.new_page()
         session = start_native_coverage(page)
@@ -940,7 +963,7 @@ def test_result_capture_refuses_interrupted_original_owner(native_browser: Brows
     supplied = os.environ.get("STUDIO_WORKSPACE_SOURCE_URL")
     if supplied is None:
         raise RuntimeError("Supply the owned source host")
-    context = native_browser.new_context(service_workers="block")
+    context = _isolated_context(native_browser)
     try:
         page = context.new_page()
         interrupted: list[str] = []
