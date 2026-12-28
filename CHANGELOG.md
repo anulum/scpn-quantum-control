@@ -238,6 +238,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Repository hygiene
 
+- The test image installs `curl`, which the wait for the servers of the browser journeys calls.
 - The import coverage includes the test of the version of an uninstalled source tree.
 - The full IQM layout-transfer matrix is tested on the recorded calibrations of the Garnet model and of the live Garnet.
 - The version of an uninstalled source tree is tested in an interpreter that finds only the source and the standard library.

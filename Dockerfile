@@ -59,8 +59,9 @@ RUN useradd --create-home sqc
 WORKDIR /app
 
 # QuTiP and PyYAML ship no CPython 3.15 wheels yet; their sources need C and C++.
+# The wait for the servers of the browser journeys asks them with curl.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git gcc g++ libc6-dev \
+    && apt-get install -y --no-install-recommends git gcc g++ libc6-dev curl \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=wasm-builder /usr/local/rustup /opt/rustup
