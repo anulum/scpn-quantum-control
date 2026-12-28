@@ -6572,7 +6572,7 @@
           "as_of": "committed declarations carry no observation time",
           "validity_domain": "the input states no validity scope"
         },
-        "source_digest": "6134533c6ea69097beaeb172f8593053c0f1d23437a27661cad9a1cb242e45ec",
+        "source_digest": "28958491262818c6593cfff121c5f2698fb25350097cbf3a7983c78262c6dea8",
         "source_ref": ".github/workflows/ci.yml",
         "status": "current",
         "validity_domain": null
@@ -7579,8 +7579,8 @@
       }
     ],
     "schema": "quantum_atlas_snapshot.v1",
-    "source_commit": "e84d1f1fa5872853f94649e87985e61998e0e0ab",
+    "source_commit": "4f407eaebbefa1d0b64fc78272b5e9ea7a73304b",
     "tombstones": []
   },
-  "snapshot_digest": "2f695506a74dad9e5a8d0d281fa8de5f1c3d6c9b39c2cc6be7174306da3660da"
+  "snapshot_digest": "9743554da11ad8122441a55601bb5561105cef96f5023cd2f03b49afac31c427"
 }

@@ -695,11 +695,15 @@ install and holds `benchmarks/classical_baselines.py` at 100%, the
 `topology-extra-coverage` run on Python 3.13, which installs the `[topology]`
 extra from `requirements-ci-topology-py313-linux.txt` (resolved
 against the 3.13 lock and audited in the job) and holds the four ripser
-modules at 100%, and the `enzyme-execution-coverage` run, which builds the
+modules at 100%, the `enzyme-execution-coverage` run, which builds the
 Enzyme plugin from its pinned source against LLVM 18, differentiates real C
-kernels with it and holds `compiler/mlir_enzyme_execution_runner.py` at 100%.
+kernels with it and holds `compiler/mlir_enzyme_execution_runner.py` at 100%,
+and the `fusion-core-frc-bridge-quality` run, which solves real FRC equilibria
+with the pinned `scpn-fusion` solver and holds `bridge/fusion_core_frc.py` and
+`control/qaoa_pulsed_cost.py` at 100%.
 Workflow tests refuse an exact-gated parity run, the quimb baseline run, the
-ripser topology run or the Enzyme run that is not uploaded and combined.
+ripser topology run, the Enzyme run or the FRC solver run that is not uploaded
+and combined.
 Coverage recovery must stay module-specific; coverage-bucket tests remain
 forbidden.
 

@@ -90,7 +90,7 @@ jobs:
     needs: [static-analysis, native-build]
     uses: ./.github/workflows/ci-python-tests.yml
   native-integration:
-    needs: [static-analysis, native-build, differentiable-control, simulation-artifact, framework-parity, python-tests]
+    needs: [static-analysis, native-build, differentiable-control, simulation-artifact, framework-parity, topology-evidence, python-tests]
     if: ${{ !cancelled() }}
     uses: ./.github/workflows/ci-native-integration.yml
     with:

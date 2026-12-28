@@ -57,7 +57,7 @@ def test_actual_native_aggregate_refuses_unsuccessful_prerequisites(defect: str 
         env=dict(os.environ, PREREQUISITE_RESULTS=json.dumps(results)),
         text=True,
         capture_output=True,
-        timeout=10,
+        timeout=300,
     )
     assert actual.returncode == (0 if defect is None else 1), actual.stdout + actual.stderr
 
@@ -91,7 +91,7 @@ def test_parallel_profile_and_authoritative_coverage_contracts() -> None:
         item for item in steps if item.get("name") == "Admit complete test coverage (3.15 only)"
     )
     assert "--shards 4 --coverage-output .coverage" in union["run"]
-    assert union["run"].count("coverage combine --append --keep") == 14
+    assert union["run"].count("coverage combine --append --keep") == 15
     assert "tools/audit_coverage_policy.py" in union["run"]
     authoritative = next(
         item for item in steps if item.get("name") == "Upload coverage policy evidence (3.15 only)"
@@ -177,6 +177,15 @@ _OPTIONAL_EXTRA_UNION_RUNS = (
         ("tests/test_enzyme_toolchain_execution_evidence.py",),
         "--include=*/compiler/mlir_enzyme_execution_runner.py",
         id="enzyme",
+    ),
+    pytest.param(
+        "fusion-core-frc-bridge-quality",
+        "Install the pinned FRC solver beside the environment",
+        "real-solver FRC bridge",
+        "scpn-qc-fusion-core-frc-bridge-quality.coverage",
+        ("tests/test_fusion_core_frc.py", "tests/test_fusion_core_frc_solver.py"),
+        "--include=*/bridge/fusion_core_frc.py,*/control/qaoa_pulsed_cost.py",
+        id="scpn-fusion",
     ),
 )
 

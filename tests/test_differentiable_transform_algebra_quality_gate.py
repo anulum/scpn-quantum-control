@@ -55,6 +55,7 @@ def test_owning_workflow_uses_canonical_gates_and_required_framework_profile() -
         "differentiable-control",
         "simulation-artifact",
         "framework-parity",
+        "topology-evidence",
         "python-tests",
     ]
     assert "gates.build_static_quality_gates" in native_job
