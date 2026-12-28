@@ -104,15 +104,19 @@ print(json.dumps({
 
 
 def test_public_version_survives_source_import_without_distribution_metadata() -> None:
-    """Import the package where only its source and the standard library can be found."""
+    """Import the package where only its source and the standard library can be found.
+
+    The process starts with its site directories, so that a coverage run also measures it, and leaves
+    them before the import.
+    """
     source = """
-import json, sys
-sys.path.insert(0, sys.argv[1])
+import json, sys, sysconfig
+sys.path[:] = [sys.argv[1], sysconfig.get_path('stdlib'), sysconfig.get_config_var('DESTSHARED')]
 import scpn_quantum_control as package
 print(json.dumps({'version': package.__version__, 'root_file': package.__file__}))
 """
     result = subprocess.run(
-        [sys.executable, "-I", "-S", "-c", source, str(ROOT / "src")],
+        [sys.executable, "-I", "-c", source, str(ROOT / "src")],
         cwd=ROOT,
         capture_output=True,
         text=True,
