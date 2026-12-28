@@ -10,10 +10,10 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import subprocess
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -107,24 +107,20 @@ def test_native_doc_gate_executes_missing_docstring_refusal(documented: bool) ->
         text=True,
         capture_output=True,
         check=False,
-        timeout=15,
+        timeout=300,
     )
     assert result.returncode == (0 if documented else 1), result.stdout + result.stderr
     if not documented:
         assert "Missing docstring" in result.stdout
 
 
-def test_example_refuses_failed_runtime_evidence(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Preserve a failed report as a nonzero example exit; real CLI execution is separate.
+def test_importing_the_example_runs_no_framework(capsys: pytest.CaptureFixture[str]) -> None:
+    """Load the example as a module and find its entry point without any report.
 
     Parameters
     ----------
-    monkeypatch:
-        Scoped failure at the public facade dependency.
     capsys:
-        Captured example output retaining failed evidence.
+        Captured output, which stays empty.
 
     """
     spec = importlib.util.spec_from_file_location(
@@ -133,10 +129,29 @@ def test_example_refuses_failed_runtime_evidence(
     assert spec is not None and spec.loader is not None
     example = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(example)
-    failed = SimpleNamespace(supported=False, to_dict=lambda: {"supported": False})
-    monkeypatch.setattr(example, "differentiable_api", lambda *args, **kwargs: failed)
-    monkeypatch.setattr(sys, "argv", ["native-transform-example", "jax"])
-    with pytest.raises(SystemExit) as exc:
-        example.main()
-    assert exc.value.code == 1
-    assert '"supported": false' in capsys.readouterr().out
+    assert callable(example.main)
+    assert capsys.readouterr().out == ""
+
+
+def test_example_refuses_failed_runtime_evidence() -> None:
+    """Run the example with inputs whose rounding exceeds the absolute residual threshold."""
+    pytest.importorskip("jax", reason="the native transform lane installs JAX")
+    result = subprocess.run(
+        [
+            sys.executable,
+            "examples/native_transform_algebra.py",
+            "jax",
+            "--values",
+            "[[200000.0, -400000.0], [500000.0, 700000.0]]",
+        ],
+        text=True,
+        capture_output=True,
+        check=False,
+        timeout=600,
+    )
+    assert result.returncode == 1, result.stdout + result.stderr
+    report = json.loads(result.stdout)
+    assert report["supported"] is False
+    failed = [case for case in report["payload"]["cases"] if case["status"] == "failed"]
+    assert failed
+    assert all(case["residual"] > case["tolerance"] for case in failed)

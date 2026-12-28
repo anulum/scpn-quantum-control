@@ -1645,7 +1645,11 @@ the registered JAX QNode Hessian against an independent trigonometric oracle.
 python tools/check_differentiable_transform_algebra.py --framework jax
 python tools/check_differentiable_transform_algebra.py --framework pytorch --values '[[0.2,0.5],[-0.4,0.7]]' --batch-axis 1
 python examples/native_transform_algebra.py tensorflow
+python examples/native_transform_algebra.py jax --values '[0.3, -0.6]'
 ```
+
+The example prints the complete report. It exits with status 1 when a row fails, for example when
+the rounding of large inputs exceeds the absolute residual threshold.
 
 The required-runtime CI cohort executes each framework in a separate process and
 enforces exact statement/branch coverage on its declared owners. Ordinary sparse

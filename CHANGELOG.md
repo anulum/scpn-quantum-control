@@ -37,6 +37,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Added
 
+- `examples/native_transform_algebra.py` takes the inputs of the qualification with `--values`.
 - `STUDIO_BROWSER_LIMIT_MS` lengthens the limit of the browser journeys on a busy host.
 - `tools/wait_for_studio_servers.sh` waits until the servers of a browser journey answer and reports one that has ended.
 - Records of 2026-12-27 for the corrected Kuramoto-XY circuit: the layout-method comparison in both orders of the

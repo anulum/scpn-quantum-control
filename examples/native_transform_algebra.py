@@ -22,11 +22,16 @@ def main() -> None:
     """Print native quartic, structured and custom derivative qualification."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("framework", choices=("jax", "pytorch", "tensorflow"))
+    parser.add_argument(
+        "--values",
+        default="[[0.2, -0.4], [0.5, 0.7]]",
+        help="JSON vector or matrix of real inputs; default: %(default)s",
+    )
     args = parser.parse_args()
     result = differentiable_api(
         "transform_algebra_report",
         adapter=args.framework,
-        values=[[0.2, -0.4], [0.5, 0.7]],
+        values=json.loads(args.values),
     )
     print(json.dumps(result.to_dict(), indent=2))
     if not result.supported:
