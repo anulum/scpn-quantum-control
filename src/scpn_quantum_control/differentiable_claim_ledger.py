@@ -49,15 +49,21 @@ _BANNED_PUBLIC_PHRASES = (
     "sota",
     "production performance",
 )
-_CLAIM_LEDGER_METADATA = {
-    "SPDX-License-Identifier": "AGPL-3.0-or-later",
-    "commercial_license": "available",
-    "contact": "www.anulum.li | protoscience@anulum.li",
-    "copyright_code": "© Code 2020–2026 Miroslav Šotek. All rights reserved.",
-    "copyright_concepts": "© Concepts 1996–2026 Miroslav Šotek. All rights reserved.",
-    "orcid": "0009-0009-3560-0851",
-    "title": "SCPN Quantum Control — Differentiable Phase-QNode Claim Ledger",
-}
+_FIRST_END_YEAR = 2026
+_CODE_LINE = re.compile("© Code 2020–([0-9]{4}) ")
+
+
+def _claim_ledger_metadata(end_year: int) -> dict[str, str]:
+    """Return the identity fields of a ledger that was last changed in ``end_year``."""
+    return {
+        "SPDX-License-Identifier": "AGPL-3.0-or-later",
+        "commercial_license": "available",
+        "contact": "www.anulum.li | protoscience@anulum.li",
+        "copyright_code": f"© Code 2020–{end_year} Miroslav Šotek. All rights reserved.",
+        "copyright_concepts": f"© Concepts 1996–{end_year} Miroslav Šotek. All rights reserved.",
+        "orcid": "0009-0009-3560-0851",
+        "title": "SCPN Quantum Control — Differentiable Phase-QNode Claim Ledger",
+    }
 
 
 @dataclass(frozen=True)
@@ -231,12 +237,15 @@ class ClaimLedger:
         Stable ledger artefact identity.
     rows
         Non-empty ordered claim rows.
+    end_year
+        Year of the last change, which both copyright lines name; at least 2026.
 
     """
 
     schema: str
     artifact_id: str
     rows: tuple[ClaimLedgerRow, ...]
+    end_year: int = _FIRST_END_YEAR
 
     def __post_init__(self) -> None:
         """Validate ledger identity, row types, and row uniqueness.
@@ -258,6 +267,8 @@ class ClaimLedger:
         claim_ids = tuple(row.claim_id for row in self.rows)
         if len(set(claim_ids)) != len(claim_ids):
             raise ValueError("claim ledger rows contain duplicate claim_id values")
+        if type(self.end_year) is not int or not _FIRST_END_YEAR <= self.end_year <= 9999:
+            raise ValueError("claim ledger end_year must be a year of four digits from 2026")
 
     def __iter__(self) -> Iterator[ClaimLedgerRow]:
         """Iterate over claim-ledger rows.
@@ -280,7 +291,7 @@ class ClaimLedger:
 
         """
         return {
-            **_CLAIM_LEDGER_METADATA,
+            **_claim_ledger_metadata(self.end_year),
             "schema": self.schema,
             "artifact_id": self.artifact_id,
             "claims": [row.to_dict() for row in self.rows],
@@ -559,7 +570,9 @@ def load_differentiable_claim_ledger(path: Path = DEFAULT_LEDGER_PATH) -> ClaimL
     """
     decoded: object = json.loads(path.read_text(encoding="utf-8"))
     payload = _mapping(decoded, "claim ledger")
-    for field_name, expected in _CLAIM_LEDGER_METADATA.items():
+    code_line = _CODE_LINE.match(_required_string(payload, "copyright_code", "claim ledger"))
+    end_year = _FIRST_END_YEAR if code_line is None else int(code_line[1])
+    for field_name, expected in _claim_ledger_metadata(end_year).items():
         if _required_string(payload, field_name, "claim ledger") != expected:
             raise ValueError(f"claim ledger {field_name} does not match the canonical value")
     claims = _required_value(payload, "claims", "claim ledger")
@@ -572,6 +585,7 @@ def load_differentiable_claim_ledger(path: Path = DEFAULT_LEDGER_PATH) -> ClaimL
             ClaimLedgerRow.from_dict(_mapping(row, f"claim ledger row {index}"))
             for index, row in enumerate(claims)
         ),
+        end_year=end_year,
     )
 
 

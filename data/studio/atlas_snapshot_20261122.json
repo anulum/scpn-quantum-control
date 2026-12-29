@@ -6170,7 +6170,7 @@
           "as_of": "committed declarations carry no observation time",
           "validity_domain": "the input states no validity scope"
         },
-        "source_digest": "ca98bf06015110ece630ab0367e8bdad60529c3f66ea26be114c9d2d2c9c456c",
+        "source_digest": "5c72857a2b9398ac4619f9461ada9849e104419c545d18f3a002fa54e8cc669b",
         "source_ref": "src/scpn_quantum_control/differentiable_claim_ledger.py",
         "status": "current",
         "validity_domain": null
@@ -7104,7 +7104,7 @@
           "as_of": "committed declarations carry no observation time",
           "validity_domain": "the input states no validity scope"
         },
-        "source_digest": "257122b93d5ee0cbcd0834de74d14835ece9962b2e2c5863ccc7c4323d97f149",
+        "source_digest": "f05aec9b377dee48037ef9a0a9946ab4ddd59977e069c8ad1eecd653b9c69d43",
         "source_ref": "tests/test_differentiable_claim_ledger.py",
         "status": "current",
         "validity_domain": null
@@ -7579,8 +7579,8 @@
       }
     ],
     "schema": "quantum_atlas_snapshot.v1",
-    "source_commit": "f7ea66bb575f2018cc4c2e7adfccb4fcf2350441",
+    "source_commit": "82be4665f437140ff71c69d2ef88783976a3b829",
     "tombstones": []
   },
-  "snapshot_digest": "7bc18508616f965d1ce97982dfb77ac4be2e1bb6b0cce95a023759dadc40459a"
+  "snapshot_digest": "b34427daf2c8c5e4bd5b5d494746e2db0b18b3c88e731cf3a169eeea305f2d76"
 }

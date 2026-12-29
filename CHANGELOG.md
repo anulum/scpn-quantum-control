@@ -76,6 +76,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Changed
 
+- The claim ledger loads with each end year from 2026 that both copyright lines name; `ClaimLedger` keeps it in
+  `end_year`.
 - The exported `verify_operator_review.py` carries the year in which its dossier was created, and a dossier without an
   exact creation time gives no script.
 - The README lists the commercial licence tiers without amounts; prices are given on enquiry by e-mail.

@@ -506,6 +506,71 @@ def test_claim_ledger_constructor_rejects_identity_row_and_uniqueness_drift() ->
         )
 
 
+def _ledger_with_years(path: Path, code: str, concepts: str) -> Path:
+    """Write the committed ledger with other end years in its two copyright lines."""
+    payload = json.loads(DEFAULT_LEDGER_PATH.read_text(encoding="utf-8"))
+    for name, start, year in (
+        ("copyright_code", "Code 2020–", code),
+        ("copyright_concepts", "Concepts 1996–", concepts),
+    ):
+        assert f"{start}2026 " in payload[name]
+        payload[name] = payload[name].replace(f"{start}2026 ", f"{start}{year} ")
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("year", ["2026", "2027", "2041"])
+def test_claim_ledger_keeps_the_year_of_its_last_change(tmp_path: Path, year: str) -> None:
+    """A ledger changed in a later year loads and round-trips with that year.
+
+    Parameters
+    ----------
+    tmp_path
+        Folder for the changed ledger.
+    year
+        End year of both copyright lines.
+
+    """
+    path = _ledger_with_years(tmp_path / "ledger.json", year, year)
+    ledger = load_differentiable_claim_ledger(path)
+    assert ledger.end_year == int(year)
+    assert ledger.to_dict() == json.loads(path.read_text(encoding="utf-8"))
+    assert ledger.rows == load_differentiable_claim_ledger().rows
+
+
+@pytest.mark.parametrize(
+    ("code", "concepts", "message"),
+    [
+        ("2027", "2026", "copyright_concepts does not match"),
+        ("2026", "2027", "copyright_concepts does not match"),
+        ("20270", "20270", "copyright_code does not match"),
+        ("２０２７", "２０２７", "copyright_code does not match"),
+        ("2025", "2025", "end_year must be a year"),
+    ],
+)
+def test_claim_ledger_refuses_other_years(
+    tmp_path: Path, code: str, concepts: str, message: str
+) -> None:
+    """Both copyright lines must name the same year of four digits from 2026.
+
+    Parameters
+    ----------
+    tmp_path
+        Folder for the changed ledger.
+    code
+        End year of the line on code.
+    concepts
+        End year of the line on concepts.
+    message
+        Part of the refusal.
+
+    """
+    with pytest.raises(ValueError, match=message):
+        load_differentiable_claim_ledger(
+            _ledger_with_years(tmp_path / "ledger.json", code, concepts)
+        )
+
+
 def test_claim_ledger_loader_rejects_malformed_top_level_and_row_shapes(
     tmp_path: Path,
 ) -> None:
