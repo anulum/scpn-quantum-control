@@ -9,12 +9,13 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
-from types import SimpleNamespace
 from typing import cast
 
 import pytest
 
+from scpn_quantum_control._generated_year import generated_text
 from scpn_quantum_control.differentiable_claim_ledger import (
     ClaimLedgerRow,
     DifferentiableSupportSurfaceAlignment,
@@ -30,6 +31,19 @@ from scpn_quantum_control.differentiable_claim_rendering import (
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DATA_ROOT = REPO_ROOT / "data" / "differentiable_phase_qnode"
+
+
+@dataclass(frozen=True)
+class _CallerRow:
+    """Row of a caller who brings an own type instead of the validated ledger row."""
+
+    claim_id: str
+    claim_text: str
+    evidence_artifact_ids: tuple[str, ...]
+    benchmark_artifact_ids: tuple[str, ...]
+    known_gaps: tuple[str, ...]
+    promotion_status: PromotionStatus
+    claim_boundary: str
 
 
 def _row(
@@ -57,20 +71,21 @@ def _row(
     )
 
 
-def test_committed_markdown_artifacts_match_public_renderers_byte_for_byte() -> None:
-    """All committed claim Markdown is the exact output of public renderers."""
+def test_committed_markdown_artifacts_match_public_renderers() -> None:
+    """All committed claim Markdown is the output of public renderers with its year of change."""
     ledger = load_differentiable_claim_ledger()
     alignment = load_differentiable_support_surface_alignment()
 
-    assert (DATA_ROOT / "claim_ledger.md").read_text(
-        encoding="utf-8"
-    ) == render_claim_ledger_markdown(ledger)
-    assert (DATA_ROOT / "public_claim_table_20260616.md").read_text(
-        encoding="utf-8"
-    ) == render_public_claim_table(ledger)
-    assert (DATA_ROOT / "differentiable_support_surface_alignment_20260627.md").read_text(
-        encoding="utf-8"
-    ) == render_differentiable_support_surface_alignment_markdown(alignment)
+    for name, rendered in (
+        ("claim_ledger.md", render_claim_ledger_markdown(ledger)),
+        ("public_claim_table_20260616.md", render_public_claim_table(ledger)),
+        (
+            "differentiable_support_surface_alignment_20260627.md",
+            render_differentiable_support_surface_alignment_markdown(alignment),
+        ),
+    ):
+        path = DATA_ROOT / name
+        assert path.read_text(encoding="utf-8") == generated_text(path, rendered), name
 
 
 def test_claim_summary_folds_lines_and_escapes_table_delimiters() -> None:
@@ -128,7 +143,7 @@ def test_public_table_renders_every_status_and_escapes_promoted_content() -> Non
 
 def test_public_table_rejects_unknown_status_instead_of_downgrading_it() -> None:
     """Unknown internal states cannot silently appear as bounded candidates."""
-    row = SimpleNamespace(
+    row = _CallerRow(
         claim_id="unknown_status",
         claim_text="bounded claim",
         evidence_artifact_ids=("artefact-1",),

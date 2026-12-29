@@ -18,6 +18,7 @@ from typing import cast, get_args
 import pytest
 
 import scpn_quantum_control as scpn
+from scpn_quantum_control._generated_year import generated_text
 from scpn_quantum_control.differentiable_api import differentiable_api
 from scpn_quantum_control.differentiable_claim_ledger import (
     load_differentiable_claim_ledger,
@@ -268,7 +269,9 @@ def test_committed_inventory_artifacts_match_public_serializers() -> None:
     markdown_path = json_path.with_suffix(".md")
 
     expected_json = json.dumps(inventory.to_dict(), indent=2, sort_keys=True) + "\n"
-    expected_markdown = render_differentiable_rust_python_inventory_markdown(inventory) + "\n"
+    expected_markdown = generated_text(
+        markdown_path, render_differentiable_rust_python_inventory_markdown(inventory) + "\n"
+    )
 
     assert json_path.read_text(encoding="utf-8") == expected_json
     assert markdown_path.read_text(encoding="utf-8") == expected_markdown

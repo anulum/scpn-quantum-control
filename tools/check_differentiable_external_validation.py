@@ -31,6 +31,7 @@ from scpn_quantum_control.differentiable_dependency_environment_map import (
 from scpn_quantum_control.differentiable_external_validation import (
     DEFAULT_EXTERNAL_VALIDATION_ARTIFACT_BUNDLE_PATH,
     DEFAULT_EXTERNAL_VALIDATION_ENVIRONMENT_LOCK_PATH,
+    REPO_ROOT,
     build_external_validation_artifact_bundle,
     build_external_validation_environment_lock,
     load_external_validation_artifact_bundle,
@@ -41,16 +42,14 @@ from scpn_quantum_control.differentiable_external_validation import (
     validate_external_validation_environment_lock,
 )
 
-ROOT = Path(__file__).resolve().parent.parent
-ENVIRONMENT_PATH = DEFAULT_EXTERNAL_VALIDATION_ENVIRONMENT_LOCK_PATH
-ENVIRONMENT_MARKDOWN_PATH = ENVIRONMENT_PATH.with_suffix(".md")
-BUNDLE_PATH = DEFAULT_EXTERNAL_VALIDATION_ARTIFACT_BUNDLE_PATH
-BUNDLE_MARKDOWN_PATH = BUNDLE_PATH.with_suffix(".md")
-MAP_PATH = (
-    ROOT
-    / "data/differentiable_phase_qnode/differentiable_dependency_environment_map_20260627.json"
+ENVIRONMENT_NAME = DEFAULT_EXTERNAL_VALIDATION_ENVIRONMENT_LOCK_PATH.relative_to(REPO_ROOT)
+"""Environment manifest, relative to the root of a checkout; its Markdown lies beside it."""
+BUNDLE_NAME = DEFAULT_EXTERNAL_VALIDATION_ARTIFACT_BUNDLE_PATH.relative_to(REPO_ROOT)
+"""Artefact bundle, relative to the root of a checkout; its Markdown lies beside it."""
+MAP_NAME = Path(
+    "data/differentiable_phase_qnode/differentiable_dependency_environment_map_20260627.json"
 )
-MAP_MARKDOWN_PATH = MAP_PATH.with_suffix(".md")
+"""Dependency map, relative to the root of a checkout; its Markdown lies beside it."""
 
 
 def _write_json(path: Path, payload: dict[str, object]) -> None:
@@ -58,68 +57,102 @@ def _write_json(path: Path, payload: dict[str, object]) -> None:
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
-def _write_dependency_map() -> None:
+def _write_markdown(path: Path, rendered: str) -> None:
+    """Write one rendered document with the ownership years that belong to it."""
+    path.write_text(generated_text(path, rendered), encoding="utf-8")
+
+
+def _write_dependency_map(root: Path) -> None:
     """Write the dependency map pair, built from the environment pair on disk."""
-    environment_map = run_differentiable_dependency_environment_map()
-    MAP_PATH.write_text(json.dumps(environment_map.to_dict(), indent=2) + "\n", encoding="utf-8")
-    MAP_MARKDOWN_PATH.write_text(
-        generated_text(
-            MAP_MARKDOWN_PATH,
-            render_differentiable_dependency_environment_map_markdown(environment_map),
-        ),
-        encoding="utf-8",
+    environment_map = run_differentiable_dependency_environment_map(repo_root=root)
+    path = root / MAP_NAME
+    path.write_text(json.dumps(environment_map.to_dict(), indent=2) + "\n", encoding="utf-8")
+    _write_markdown(
+        path.with_suffix(".md"),
+        render_differentiable_dependency_environment_map_markdown(environment_map),
     )
 
 
-def refresh_manifests() -> None:
-    """Refresh the environment pair, then the dependency map, then the bundle that hashes both."""
-    environment = build_external_validation_environment_lock(repo_root=ROOT)
-    _write_json(ENVIRONMENT_PATH, environment.to_dict())
-    ENVIRONMENT_MARKDOWN_PATH.write_text(
-        generated_text(
-            ENVIRONMENT_MARKDOWN_PATH,
-            render_external_validation_environment_lock_markdown(environment) + "\n",
-        ),
-        encoding="utf-8",
+def refresh_manifests(root: Path = REPO_ROOT) -> None:
+    """Refresh the environment pair, then the dependency map, then the bundle that hashes both.
+
+    Parameters
+    ----------
+    root : pathlib.Path, optional
+        Checkout whose manifests are written.
+
+    """
+    environment = build_external_validation_environment_lock(repo_root=root)
+    path = root / ENVIRONMENT_NAME
+    _write_json(path, environment.to_dict())
+    _write_markdown(
+        path.with_suffix(".md"),
+        render_external_validation_environment_lock_markdown(environment) + "\n",
     )
-    _write_dependency_map()
-    bundle = build_external_validation_artifact_bundle(repo_root=ROOT)
-    _write_json(BUNDLE_PATH, bundle.to_dict())
-    BUNDLE_MARKDOWN_PATH.write_text(
-        generated_text(
-            BUNDLE_MARKDOWN_PATH,
-            render_external_validation_artifact_bundle_markdown(bundle) + "\n",
-        ),
-        encoding="utf-8",
+    _write_dependency_map(root)
+    bundle = build_external_validation_artifact_bundle(repo_root=root)
+    path = root / BUNDLE_NAME
+    _write_json(path, bundle.to_dict())
+    _write_markdown(
+        path.with_suffix(".md"),
+        render_external_validation_artifact_bundle_markdown(bundle) + "\n",
     )
 
 
-def audit_dependency_map() -> tuple[str, ...]:
-    """Return what the live dependency map lacks and where the committed map differs from it."""
-    environment_map = run_differentiable_dependency_environment_map()
-    findings = list(validate_differentiable_dependency_environment_map(environment_map).errors)
-    if json.loads(MAP_PATH.read_text(encoding="utf-8")) != environment_map.to_dict():
-        findings.append(f"committed JSON differs from the live map: {MAP_PATH.name}")
-    if MAP_MARKDOWN_PATH.read_text(encoding="utf-8") != generated_text(
-        MAP_MARKDOWN_PATH,
+def audit_dependency_map(root: Path = REPO_ROOT) -> tuple[str, ...]:
+    """Return what the live dependency map lacks and where the committed map differs from it.
+
+    Parameters
+    ----------
+    root : pathlib.Path, optional
+        Checkout whose map is compared with its sources.
+
+    Returns
+    -------
+    tuple[str, ...]
+        One sentence for each finding; empty when the committed pair is current.
+
+    """
+    environment_map = run_differentiable_dependency_environment_map(repo_root=root)
+    findings = list(
+        validate_differentiable_dependency_environment_map(environment_map, repo_root=root).errors
+    )
+    path = root / MAP_NAME
+    if json.loads(path.read_text(encoding="utf-8")) != environment_map.to_dict():
+        findings.append(f"committed JSON differs from the live map: {path.name}")
+    markdown = path.with_suffix(".md")
+    if markdown.read_text(encoding="utf-8") != generated_text(
+        markdown,
         render_differentiable_dependency_environment_map_markdown(environment_map),
     ):
-        findings.append(f"committed Markdown differs from the live map: {MAP_MARKDOWN_PATH.name}")
+        findings.append(f"committed Markdown differs from the live map: {markdown.name}")
     return tuple(findings)
 
 
-def audit_manifests() -> tuple[str, ...]:
-    """Return prefixed drift findings from both manifest pairs and the dependency map."""
-    environment = load_external_validation_environment_lock(ENVIRONMENT_PATH)
+def audit_manifests(root: Path = REPO_ROOT) -> tuple[str, ...]:
+    """Return prefixed drift findings from both manifest pairs and the dependency map.
+
+    Parameters
+    ----------
+    root : pathlib.Path, optional
+        Checkout whose manifests are checked.
+
+    Returns
+    -------
+    tuple[str, ...]
+        Findings of the environment, the dependency map and the bundle, in that order.
+
+    """
+    environment = load_external_validation_environment_lock(root / ENVIRONMENT_NAME)
     environment_result = validate_external_validation_environment_lock(
         environment,
-        repo_root=ROOT,
+        repo_root=root,
     )
-    bundle = load_external_validation_artifact_bundle(BUNDLE_PATH)
-    bundle_result = validate_external_validation_artifact_bundle(bundle, repo_root=ROOT)
+    bundle = load_external_validation_artifact_bundle(root / BUNDLE_NAME)
+    bundle_result = validate_external_validation_artifact_bundle(bundle, repo_root=root)
     return (
         *(f"environment: {error}" for error in environment_result.errors),
-        *(f"dependency map: {error}" for error in audit_dependency_map()),
+        *(f"dependency map: {error}" for error in audit_dependency_map(root)),
         *(f"bundle: {error}" for error in bundle_result.errors),
     )
 
@@ -132,10 +165,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="Refresh the environment pair, then the dependency map, then the bundle pair.",
     )
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=REPO_ROOT,
+        help="Checkout to work on; the default is the one that holds this tool.",
+    )
     args = parser.parse_args(argv)
     if args.write:
-        refresh_manifests()
-    errors = audit_manifests()
+        refresh_manifests(args.root)
+    errors = audit_manifests(args.root)
     if errors:
         print("differentiable external-validation manifest gate: FAIL")
         for error in errors:

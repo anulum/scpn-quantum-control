@@ -31,6 +31,7 @@ from scpn_quantum_control import (
     run_differentiable_dependency_environment_map,
     validate_differentiable_dependency_environment_map,
 )
+from scpn_quantum_control._generated_year import generated_text
 from scpn_quantum_control.differentiable_dependency_environment_map import (
     DIFFERENTIABLE_DEPENDENCY_ENVIRONMENT_MAP_CLAIM_BOUNDARY,
     DIFFERENTIABLE_DEPENDENCY_ENVIRONMENT_VALIDATION_CLAIM_BOUNDARY,
@@ -262,13 +263,11 @@ def test_dependency_environment_committed_artifacts_match_live_lock_evidence() -
             encoding="utf-8"
         )
     )
-    committed_markdown = (
-        artifact_root / "differentiable_dependency_environment_map_20260627.md"
-    ).read_text(encoding="utf-8")
+    markdown_path = artifact_root / "differentiable_dependency_environment_map_20260627.md"
 
     assert committed_json == environment_map.to_dict()
-    assert committed_markdown == render_differentiable_dependency_environment_map_markdown(
-        environment_map
+    assert markdown_path.read_text(encoding="utf-8") == generated_text(
+        markdown_path, render_differentiable_dependency_environment_map_markdown(environment_map)
     )
 
 

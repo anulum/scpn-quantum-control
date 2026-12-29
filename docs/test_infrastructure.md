@@ -785,6 +785,10 @@ Markdown first, then the dependency map, then the bundle that hashes both, with:
 python tools/check_differentiable_external_validation.py --write
 ```
 
+`--root` names another checkout to check or refresh; the default is the one that
+holds the tool. A refresh gives a changed Markdown document the current year and
+keeps the year of an unchanged one.
+
 CI, local preflight and the `differentiable-external-validation` commit hook
 execute the read-only form. The hook uses the standard library only and runs on
 every commit, so a commit that changes a pinned file without its manifests is

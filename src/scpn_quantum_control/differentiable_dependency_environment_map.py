@@ -354,14 +354,17 @@ class DifferentiableDependencyEnvironmentMapValidation:
 def run_differentiable_dependency_environment_map(
     *,
     environment_lock: ExternalValidationEnvironmentLock | None = None,
+    repo_root: Path = REPO_ROOT,
 ) -> DifferentiableDependencyEnvironmentMap:
     """Build the dependency and environment map from lockfile evidence.
 
     Parameters
     ----------
     environment_lock : ExternalValidationEnvironmentLock, optional
-        Prebuilt lock evidence. When omitted, the current repository lockfiles
+        Prebuilt lock evidence. When omitted, the lockfiles below ``repo_root``
         are summarised through the external-validation environment builder.
+    repo_root : pathlib.Path, optional
+        Checkout whose lockfiles and cited sources are read.
 
     Returns
     -------
@@ -370,12 +373,12 @@ def run_differentiable_dependency_environment_map(
 
     """
     loaded_lock = (
-        build_external_validation_environment_lock()
+        build_external_validation_environment_lock(repo_root=repo_root)
         if environment_lock is None
         else environment_lock
     )
     profiles = _default_dependency_profiles(loaded_lock)
-    evidence_records = build_differentiable_dependency_environment_evidence()
+    evidence_records = build_differentiable_dependency_environment_evidence(repo_root=repo_root)
     ready_count = sum(1 for profile in profiles if profile.environment_ready)
     ready_evidence_count = sum(1 for record in evidence_records if record.environment_ready)
     return DifferentiableDependencyEnvironmentMap(

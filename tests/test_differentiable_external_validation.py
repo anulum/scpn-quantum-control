@@ -10,6 +10,9 @@
 from __future__ import annotations
 
 import json
+import os
+import re
+import shutil
 import subprocess
 import sys
 from dataclasses import replace
@@ -20,8 +23,6 @@ import pytest
 import yaml
 
 from scpn_quantum_control.differentiable_dependency_environment_map import (
-    DifferentiableDependencyEnvironmentMap,
-    render_differentiable_dependency_environment_map_markdown,
     run_differentiable_dependency_environment_map,
 )
 from scpn_quantum_control.differentiable_external_validation import (
@@ -29,6 +30,7 @@ from scpn_quantum_control.differentiable_external_validation import (
     EXTERNAL_VALIDATION_ARTIFACT_BUNDLE_SCHEMA,
     EXTERNAL_VALIDATION_ENVIRONMENT_LOCK_ARTIFACT_ID,
     EXTERNAL_VALIDATION_ENVIRONMENT_LOCK_SCHEMA,
+    REPO_ROOT,
     EnvironmentLockfileSummary,
     ExternalValidationArtifactBundle,
     ExternalValidationArtifactEntry,
@@ -331,181 +333,185 @@ def test_external_validation_manifest_gate_passes_live_pairs(
     assert "manifest gate: PASS" in capsys.readouterr().out
 
 
-def test_external_validation_manifest_gate_prefixes_both_failure_classes(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.fixture
+def pinned_checkout(tmp_path: Path) -> Path:
+    """Copy the manifests and every file they pin into a checkout of the test's own.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Folder of the test.
+
+    Returns
+    -------
+    pathlib.Path
+        Root of a checkout whose manifests are current.
+
+    """
+    names = {
+        name.with_suffix(suffix)
+        for name in (
+            _manifest_gate.ENVIRONMENT_NAME,
+            _manifest_gate.MAP_NAME,
+            _manifest_gate.BUNDLE_NAME,
+        )
+        for suffix in (".json", ".md")
+    }
+    names |= {Path(row.path) for row in load_external_validation_environment_lock().lockfiles}
+    names |= {Path(row.path) for row in load_external_validation_artifact_bundle().entries}
+    for record in run_differentiable_dependency_environment_map().evidence_records:
+        names |= {Path(name) for name in record.evidence_paths}
+    root = tmp_path / "checkout"
+    for name in names:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(REPO_ROOT / name, root / name)
+    return root
+
+
+def _end_years(document: bytes) -> set[str]:
+    """Return the end years that the ownership lines of ``document`` name."""
+    head = document.decode("utf-8").splitlines()[:9]
+    return {
+        year
+        for line in head
+        for year in re.findall(r"(?:Concepts 1996|Code 2020)–([0-9]{4}) ", line)
+    }
+
+
+def test_external_validation_manifest_gate_prefixes_every_failure_class(
+    pinned_checkout: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """The gate must distinguish environment, dependency-map and bundle drift, in that order."""
-    environment_failure = ExternalValidationEnvironmentLockValidation(
-        passed=False,
-        errors=("environment drift",),
-        checked_paths=(),
-    )
-    bundle_failure = ExternalValidationEnvironmentLockValidation(
-        passed=False,
-        errors=("bundle drift",),
-        checked_paths=(),
-    )
-    monkeypatch.setattr(
-        _manifest_gate, "load_external_validation_environment_lock", lambda path: object()
-    )
-    monkeypatch.setattr(
-        _manifest_gate, "load_external_validation_artifact_bundle", lambda path: object()
-    )
-    monkeypatch.setattr(
-        _manifest_gate,
-        "validate_external_validation_environment_lock",
-        lambda manifest, repo_root: environment_failure,
-    )
-    monkeypatch.setattr(
-        _manifest_gate,
-        "validate_external_validation_artifact_bundle",
-        lambda bundle, repo_root: bundle_failure,
-    )
-    monkeypatch.setattr(_manifest_gate, "audit_dependency_map", lambda: ("map drift",))
+    arguments = ["--root", str(pinned_checkout)]
+    assert _manifest_gate.audit_manifests(pinned_checkout) == ()
+    ledger = "data/differentiable_phase_qnode/claim_ledger.json"
+    for name in ("requirements-dev.txt", str(_manifest_gate.MAP_NAME), ledger):
+        with (pinned_checkout / name).open("a", encoding="utf-8") as handle:
+            handle.write("\n")
 
-    assert _manifest_gate.audit_manifests() == (
-        "environment: environment drift",
-        "dependency map: map drift",
-        "bundle: bundle drift",
-    )
-    assert _manifest_gate.main([]) == 1
-    output = capsys.readouterr().out
-    assert "manifest gate: FAIL" in output
-    assert "environment: environment drift" in output
-    assert "dependency map: map drift" in output
-    assert "bundle: bundle drift" in output
+    findings = _manifest_gate.audit_manifests(pinned_checkout)
+
+    assert "environment: sha256 mismatch: requirements-dev.txt" in findings
+    assert f"bundle: sha256 mismatch: {_manifest_gate.MAP_NAME.as_posix()}" in findings
+    assert f"bundle: sha256 mismatch: {ledger}" in findings
+    capsys.readouterr()
+    assert _manifest_gate.main(arguments) == 1
+    assert capsys.readouterr().out.splitlines() == [
+        "differentiable external-validation manifest gate: FAIL",
+        *(f"  - {finding}" for finding in findings),
+    ]
+
+    path = pinned_checkout / _manifest_gate.MAP_NAME
+    stale = json.loads(path.read_text(encoding="utf-8"))
+    stale["ready_profile_count"] += 1
+    path.write_text(json.dumps(stale, indent=2) + "\n", encoding="utf-8")
+    classes = [
+        finding.partition(": ")[0] for finding in _manifest_gate.audit_manifests(pinned_checkout)
+    ]
+    assert list(dict.fromkeys(classes)) == ["environment", "dependency map", "bundle"]
 
 
-def test_external_validation_manifest_gate_refreshes_dependency_order(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+def test_external_validation_manifest_gate_refreshes_in_dependency_order(
+    pinned_checkout: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Refresh the environment pair, then the dependency map, then the bundle that hashes both."""
-    environment_path = tmp_path / "environment.json"
-    map_path = tmp_path / "map.json"
-    map_markdown_path = tmp_path / "map.md"
-    environment_markdown_path = tmp_path / "environment.md"
-    bundle_path = tmp_path / "bundle.json"
-    bundle_markdown_path = tmp_path / "bundle.md"
-    environment = ExternalValidationEnvironmentLock(
-        artifact_id="environment",
-        schema=EXTERNAL_VALIDATION_ENVIRONMENT_LOCK_SCHEMA,
-        python_version="3.12.0",
-        platform="test",
-        lockfiles=(),
-        classification="functional_non_isolated",
-        claim_boundary="no isolated_affinity benchmark claims",
-    )
-    bundle = ExternalValidationArtifactBundle(
-        artifact_id="bundle",
-        schema="scpn_qc_differentiable_external_validation_artifact_bundle_v1",
-        entries=(),
-        classification="functional_non_isolated",
-        claim_boundary="no isolated_affinity benchmark claims",
-    )
-    monkeypatch.setattr(_manifest_gate, "ROOT", tmp_path)
-    monkeypatch.setattr(_manifest_gate, "ENVIRONMENT_PATH", environment_path)
-    monkeypatch.setattr(
-        _manifest_gate,
-        "ENVIRONMENT_MARKDOWN_PATH",
-        environment_markdown_path,
-    )
-    monkeypatch.setattr(_manifest_gate, "BUNDLE_PATH", bundle_path)
-    monkeypatch.setattr(_manifest_gate, "BUNDLE_MARKDOWN_PATH", bundle_markdown_path)
-    monkeypatch.setattr(_manifest_gate, "MAP_PATH", map_path)
-    monkeypatch.setattr(_manifest_gate, "MAP_MARKDOWN_PATH", map_markdown_path)
-    monkeypatch.setattr(
-        _manifest_gate,
-        "build_external_validation_environment_lock",
-        lambda repo_root: environment,
-    )
-    environment_map = run_differentiable_dependency_environment_map()
+    """One refresh makes all pairs current, because each is written before the one that pins it."""
+    with (pinned_checkout / "pyproject.toml").open("a", encoding="utf-8") as handle:
+        handle.write("# another line\n")
+    pairs = [
+        (pinned_checkout / name).with_suffix(suffix)
+        for name in (
+            _manifest_gate.ENVIRONMENT_NAME,
+            _manifest_gate.MAP_NAME,
+            _manifest_gate.BUNDLE_NAME,
+        )
+        for suffix in (".json", ".md")
+    ]
+    before = [path.read_bytes() for path in pairs]
+    arguments = ["--root", str(pinned_checkout)]
+    assert _manifest_gate.main(arguments) == 1
+    assert [path.read_bytes() for path in pairs] == before
+    capsys.readouterr()
 
-    def build_map() -> DifferentiableDependencyEnvironmentMap:
-        """Require the environment pair on disk before the map that pins it is built."""
-        assert environment_path.is_file()
-        assert environment_markdown_path.is_file()
-        assert not bundle_path.exists()
-        return environment_map
+    assert _manifest_gate.main([*arguments, "--write"]) == 0
 
-    monkeypatch.setattr(_manifest_gate, "run_differentiable_dependency_environment_map", build_map)
+    assert "manifest gate: PASS" in capsys.readouterr().out
+    refreshed = [path.read_bytes() for path in pairs]
+    assert all(old != new for old, new in zip(before[::2], refreshed[::2], strict=True))
+    assert _manifest_gate.main([*arguments, "--write"]) == 0
+    assert [path.read_bytes() for path in pairs] == refreshed
 
-    def build_bundle(*, repo_root: Path) -> ExternalValidationArtifactBundle:
-        assert repo_root == tmp_path
-        assert environment_path.is_file()
-        assert environment_markdown_path.is_file()
-        assert map_path.is_file()
-        assert map_markdown_path.is_file()
-        return bundle
 
-    monkeypatch.setattr(
-        _manifest_gate,
-        "build_external_validation_artifact_bundle",
-        build_bundle,
+def _refresh_at(checkout: Path, epoch: str) -> list[bytes]:
+    """Refresh ``checkout`` with the program at ``epoch`` and return its three documents."""
+    subprocess.run(
+        [
+            sys.executable,
+            "tools/check_differentiable_external_validation.py",
+            "--write",
+            "--root",
+            str(checkout),
+        ],
+        env={**os.environ, "SOURCE_DATE_EPOCH": epoch},
+        check=True,
+        timeout=300,
     )
-    monkeypatch.setattr(
-        _manifest_gate,
-        "render_external_validation_environment_lock_markdown",
-        lambda manifest: "environment markdown",
-    )
-    monkeypatch.setattr(
-        _manifest_gate,
-        "render_external_validation_artifact_bundle_markdown",
-        lambda manifest: "bundle markdown",
-    )
+    return [
+        (checkout / name).with_suffix(".md").read_bytes()
+        for name in (
+            _manifest_gate.ENVIRONMENT_NAME,
+            _manifest_gate.MAP_NAME,
+            _manifest_gate.BUNDLE_NAME,
+        )
+    ]
 
-    _manifest_gate.refresh_manifests()
 
-    assert json.loads(environment_path.read_text(encoding="utf-8"))["artifact_id"] == (
-        "environment"
-    )
-    assert json.loads(bundle_path.read_text(encoding="utf-8"))["artifact_id"] == "bundle"
-    assert environment_markdown_path.read_text(encoding="utf-8") == "environment markdown\n"
-    assert bundle_markdown_path.read_text(encoding="utf-8") == "bundle markdown\n"
-    assert json.loads(map_path.read_text(encoding="utf-8")) == environment_map.to_dict()
-    assert map_markdown_path.read_text(
-        encoding="utf-8"
-    ) == render_differentiable_dependency_environment_map_markdown(environment_map)
-    committed = Path(
-        "data/differentiable_phase_qnode/differentiable_dependency_environment_map_20260627.json"
-    )
-    assert map_path.read_bytes() == committed.read_bytes()
+def test_external_validation_refresh_stamps_only_changed_documents(pinned_checkout: Path) -> None:
+    """A refresh in 2027 gives a changed document the new year and leaves an unchanged one."""
+    last_second_of_2026, first_second_of_2027 = "1798761599", "1798761600"
+    # The environment document names the running interpreter, so the first refresh may change it.
+    documents = _refresh_at(pinned_checkout, last_second_of_2026)
+    assert [_end_years(document) for document in documents] == [{"2026"}] * 3
+    assert _refresh_at(pinned_checkout, first_second_of_2027) == documents
+
+    with (pinned_checkout / "requirements-dev.txt").open("a", encoding="utf-8") as handle:
+        handle.write("another-package==1.0\n")
+    refreshed = _refresh_at(pinned_checkout, first_second_of_2027)
+
+    changed = [new != old for old, new in zip(documents, refreshed, strict=True)]
+    assert any(changed)
+    assert [_end_years(document) for document in refreshed] == [
+        {"2027"} if new else {"2026"} for new in changed
+    ]
 
 
 def test_external_validation_manifest_gate_detects_a_stale_dependency_map(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+    pinned_checkout: Path,
 ) -> None:
     """A map that no longer matches its pinned sources fails the gate, JSON and Markdown alike."""
-    committed_json = Path(
-        "data/differentiable_phase_qnode/differentiable_dependency_environment_map_20260627.json"
-    )
-    map_path = tmp_path / committed_json.name
+    map_path = pinned_checkout / _manifest_gate.MAP_NAME
     map_markdown_path = map_path.with_suffix(".md")
-    map_path.write_bytes(committed_json.read_bytes())
-    map_markdown_path.write_bytes(committed_json.with_suffix(".md").read_bytes())
-    monkeypatch.setattr(_manifest_gate, "MAP_PATH", map_path)
-    monkeypatch.setattr(_manifest_gate, "MAP_MARKDOWN_PATH", map_markdown_path)
-    assert _manifest_gate.audit_dependency_map() == ()
+    committed = map_path.read_bytes()
+    assert _manifest_gate.audit_dependency_map(pinned_checkout) == ()
 
-    stale = json.loads(map_path.read_text(encoding="utf-8"))
+    stale = json.loads(committed)
     record = stale["evidence_records"][0]
     record["evidence_sha256"] = ["0" * 64, *record["evidence_sha256"][1:]]
     map_path.write_text(json.dumps(stale, indent=2) + "\n", encoding="utf-8")
-    assert _manifest_gate.audit_dependency_map() == (
+    assert _manifest_gate.audit_dependency_map(pinned_checkout) == (
         f"committed JSON differs from the live map: {map_path.name}",
     )
     assert "dependency map: committed JSON differs from the live map: " + map_path.name in (
-        _manifest_gate.audit_manifests()
+        _manifest_gate.audit_manifests(pinned_checkout)
     )
 
-    map_path.write_bytes(committed_json.read_bytes())
+    map_path.write_bytes(committed)
     map_markdown_path.write_text("stale summary\n", encoding="utf-8")
-    assert _manifest_gate.audit_dependency_map() == (
+    assert _manifest_gate.audit_dependency_map(pinned_checkout) == (
         f"committed Markdown differs from the live map: {map_markdown_path.name}",
     )
-    assert _manifest_gate.main([]) == 1
+    assert _manifest_gate.main(["--root", str(pinned_checkout)]) == 1
 
 
 def test_commit_hook_runs_the_manifest_gate_on_every_commit() -> None:
@@ -530,24 +536,6 @@ def test_manifest_gate_needs_only_the_standard_library() -> None:
     )
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.strip() == "differentiable external-validation manifest gate: PASS"
-
-
-def test_external_validation_manifest_gate_write_mode_refreshes_then_checks(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The write CLI mode must refresh before its mandatory validation pass."""
-    calls: list[str] = []
-
-    def audit() -> tuple[()]:
-        """Record the read-only audit call and return no findings."""
-        calls.append("audit")
-        return ()
-
-    monkeypatch.setattr(_manifest_gate, "refresh_manifests", lambda: calls.append("refresh"))
-    monkeypatch.setattr(_manifest_gate, "audit_manifests", audit)
-
-    assert _manifest_gate.main(["--write"]) == 0
-    assert calls == ["refresh", "audit"]
 
 
 def test_provider_gradient_boundary_artifact_preserves_no_submit_boundary() -> None:
@@ -952,7 +940,6 @@ def test_external_validation_result_requires_pass_error_coherence() -> None:
 
 def test_external_validation_loaders_reject_malformed_json_shapes(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Manifest roots and evidence collections must retain exact JSON shapes."""
     path = tmp_path / "manifest.json"
@@ -976,6 +963,6 @@ def test_external_validation_loaders_reject_malformed_json_shapes(
     with pytest.raises(ValueError, match=r"lockfiles\[0\] must be an object"):
         load_external_validation_environment_lock(path)
 
-    monkeypatch.setattr(json, "loads", lambda text: {1: "bad"})
-    with pytest.raises(ValueError, match="string keys"):
+    path.write_text('{1: "bad"}', encoding="utf-8")
+    with pytest.raises(json.JSONDecodeError):
         load_external_validation_environment_lock(path)

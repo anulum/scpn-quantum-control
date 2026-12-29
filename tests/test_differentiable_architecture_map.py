@@ -24,6 +24,7 @@ from scpn_quantum_control import (
     run_differentiable_architecture_map,
     validate_differentiable_architecture_map,
 )
+from scpn_quantum_control._generated_year import generated_text
 from scpn_quantum_control.differentiable_architecture_map import (
     DIFFERENTIABLE_ARCHITECTURE_MAP_ARTIFACT_ID,
     DIFFERENTIABLE_ARCHITECTURE_MAP_CLAIM_BOUNDARY,
@@ -336,7 +337,7 @@ def test_architecture_map_injected_dependencies_validate_and_fail_closed() -> No
 
 
 def test_architecture_map_committed_artifacts_match_public_serializers() -> None:
-    """Committed JSON and Markdown must be byte-identical to public renderers."""
+    """Committed JSON and Markdown must equal the public renderers, but for the year of change."""
     architecture_map = run_differentiable_architecture_map()
     json_path = (
         REPO_ROOT / "data/differentiable_phase_qnode/differentiable_architecture_map_20260627.json"
@@ -344,7 +345,9 @@ def test_architecture_map_committed_artifacts_match_public_serializers() -> None
     markdown_path = json_path.with_suffix(".md")
 
     expected_json = json.dumps(architecture_map.to_dict(), indent=2, sort_keys=True) + "\n"
-    expected_markdown = render_differentiable_architecture_map_markdown(architecture_map) + "\n"
+    expected_markdown = generated_text(
+        markdown_path, render_differentiable_architecture_map_markdown(architecture_map) + "\n"
+    )
 
     assert json_path.read_text(encoding="utf-8") == expected_json
     assert markdown_path.read_text(encoding="utf-8") == expected_markdown
