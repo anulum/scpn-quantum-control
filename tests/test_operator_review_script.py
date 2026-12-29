@@ -13,17 +13,25 @@ import ast
 import subprocess
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
-pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
+if TYPE_CHECKING:
+    from test_operator_review_dossier import review_inputs
 
-from test_operator_review_dossier import review_inputs  # noqa: E402
+    from scpn_quantum_control.canonical_encoding import canonical_digest
+    from scpn_quantum_control.studio.executive_execute import ExecuteActionHandler
+    from scpn_quantum_control.studio.operator_review_script import build_review_script
+    from scpn_quantum_control.studio.workspace import write_json
+else:
+    pytest.importorskip("scpn_studio_platform", reason="studio extra not installed")
+    from test_operator_review_dossier import review_inputs
 
-from scpn_quantum_control.canonical_encoding import canonical_digest  # noqa: E402
-from scpn_quantum_control.studio.executive_execute import ExecuteActionHandler  # noqa: E402
-from scpn_quantum_control.studio.operator_review_script import build_review_script  # noqa: E402
-from scpn_quantum_control.studio.workspace import write_json  # noqa: E402
+    from scpn_quantum_control.canonical_encoding import canonical_digest
+    from scpn_quantum_control.studio.executive_execute import ExecuteActionHandler
+    from scpn_quantum_control.studio.operator_review_script import build_review_script
+    from scpn_quantum_control.studio.workspace import write_json
 
 
 @pytest.mark.parametrize(
@@ -153,6 +161,87 @@ def test_script_builder_refuses_changed_source(fault: str) -> None:
         raw = write_json(wire)
     with pytest.raises(ValueError):
         build_review_script(raw)
+
+
+def _dossier_created_at(created_at: str) -> str:
+    """Return a correctly sealed dossier text with another creation time.
+
+    Parameters
+    ----------
+    created_at
+        Value of the creation field, valid or not.
+
+    Returns
+    -------
+    str
+        Dossier text whose execution and complete identities match its content.
+
+    """
+    request, inputs = review_inputs()
+    wire = ExecuteActionHandler().prepare_review(request, **inputs).to_dict()
+    body = wire["body"]
+    body["created_at"] = created_at
+    bound = (
+        "plan_sha256",
+        "profile_sha256",
+        "workload_sha256",
+        "payload",
+        "semantic_settings_sha256",
+        "policy_decision_sha256",
+        "calibration",
+        "created_at",
+        "expires_at",
+    )
+    body["execution_sha256"] = canonical_digest(
+        "studio.operator-review-execution.v1", {name: body[name] for name in bound}
+    )
+    wire["sha256"] = canonical_digest(
+        wire["schema"], {k: v for k, v in wire.items() if k != "sha256"}
+    )
+    return write_json(wire)
+
+
+@pytest.mark.parametrize(
+    ("created_at", "year"),
+    [
+        ("2025-06-01T00:00:00Z", 2026),
+        ("2026-12-31T23:59:59Z", 2026),
+        ("2027-01-01T00:00:00Z", 2027),
+        ("2031-07-01T12:00:00Z", 2031),
+    ],
+)
+def test_script_carries_the_year_of_its_dossier(created_at: str, year: int) -> None:
+    """The copyright lines follow the dossier, never the clock of the machine.
+
+    Parameters
+    ----------
+    created_at
+        Creation time of the dossier in UTC.
+    year
+        End year that both lines must name.
+
+    """
+    text = _dossier_created_at(created_at)
+    script = build_review_script(text)
+    assert script.source.splitlines()[2:4] == [
+        f"# © Concepts 1996–{year} Miroslav Šotek. All rights reserved.",
+        f"# © Code 2020–{year} Miroslav Šotek. All rights reserved.",
+    ]
+    assert build_review_script(text) == script
+
+
+@pytest.mark.parametrize("created_at", ["", "2027-01-01", "2027-01-01T24:00:00Z"])
+def test_script_refuses_an_unreadable_creation_time(created_at: str) -> None:
+    """A sealed dossier without an exact UTC second gives no script.
+
+    Parameters
+    ----------
+    created_at
+        Value that is no exact UTC second.
+
+    """
+    with pytest.raises(ValueError, match="operator timestamp"):
+        build_review_script(_dossier_created_at(created_at))
 
 
 def test_native_export_bundle_retains_original_dossier_and_script() -> None:

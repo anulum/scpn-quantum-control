@@ -30,15 +30,18 @@ def build_review_script(dossier_text: str) -> GeneratedScript:
     GeneratedScript
         A usable Python script; default prints original review-only metadata,
         and optional --payload verifies bytes. Neither mode submits anything.
+        Its copyright lines end with the UTC year in which the dossier was
+        created, at least 2026, so the same dossier always gives the same bytes.
 
     Raises
     ------
     ValueError
-        If the source is not a correctly sealed native review dossier.
+        If the source is not a correctly sealed native review dossier or its
+        creation time is not an exact UTC second.
 
     """
     from ..canonical_encoding import canonical_digest
-    from ..hardware.operator_policy_contracts import _hash
+    from ..hardware.operator_policy_contracts import _hash, utc_second
     from .executive import build_generated_script
     from .operator_review_dossier import (
         DOSSIER_BODY_FIELDS,
@@ -80,6 +83,7 @@ def build_review_script(dossier_text: str) -> GeneratedScript:
             raise ValueError("review script refuses a changed native source reference")
     if _execution_identity(body) != body["execution_sha256"]:
         raise ValueError("review script refuses a changed execution reference")
+    year = max(2026, utc_second(body["created_at"]).year)
     source = (
         # The next line is the header of the emitted script, not a licence tag
         # of this file; the licence linter must not read it as one.
@@ -87,8 +91,8 @@ def build_review_script(dossier_text: str) -> GeneratedScript:
         "# SPDX-License-Identifier: AGPL-3.0-or-later\n"
         # REUSE-IgnoreEnd
         "# Commercial license available\n"
-        "# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.\n"
-        "# © Code 2020–2026 Miroslav Šotek. All rights reserved.\n"
+        f"# © Concepts 1996–{year} Miroslav Šotek. All rights reserved.\n"
+        f"# © Code 2020–{year} Miroslav Šotek. All rights reserved.\n"
         "# ORCID: 0009-0009-3560-0851\n"
         "# Contact: www.anulum.li | protoscience@anulum.li\n"
         "# SCPN Quantum Control — standalone operator review verifier\n"

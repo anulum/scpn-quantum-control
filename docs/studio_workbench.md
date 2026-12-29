@@ -1530,6 +1530,8 @@ accepts at most eight MiB of expanded UTF-8 export text.
 prints the original dossier. Supplying `--payload /path/to/compiled.bin` also
 checks the exact original byte count and SHA-256, refusing missing, changed,
 empty or oversized files. Both modes remain offline and never submit a job.
+Its copyright lines name the year in which the dossier was created, so the same
+dossier always gives the same script.
 This verifier is distinct from the legacy provider submission script scaffold.
 
 The shared real-browser scenario exercises native input changes, immutable
