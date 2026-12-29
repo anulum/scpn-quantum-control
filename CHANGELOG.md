@@ -6,6 +6,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Security
 
+- The Python locks take `pymdown-extensions` 14.1 (GHSA-f37v-jhx3-fwrv, GHSA-rqp6-q632-qw36, GHSA-prvm-5m5m-wh9v,
+  GHSA-w87c-rh4m-rw6g) and `httpx2` with `httpcore2` 2.18.4 (GHSA-7px4-cqxm-cg2p).
 - The locks take `python-dotenv` 1.2.5 (GHSA-3f4c-pq79-c39p) and `httpx2` with `httpcore2` 2.18.2
   (GHSA-h5wf-h55x-73m2, GHSA-wwwj-544w-g5v6).
 - The lock of the Studio portal takes `ws` 8.23.4 (GHSA-w7p6-25gg-jppr, GHSA-rx28-c24h-x234, GHSA-25qv-j4h4-x525,

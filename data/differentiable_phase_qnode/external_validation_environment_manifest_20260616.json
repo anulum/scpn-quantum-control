@@ -24,8 +24,8 @@
       "path": "requirements-dev.txt",
       "pinned_package_count": 35,
       "role": "Developer verification dependency lock input",
-      "sha256": "40b4a208ae357fa395361f62e72b8b72b581187e9bb9e35e140aab9710a3df5f",
-      "size_bytes": 1992
+      "sha256": "1d942bc0b6af3557ec8c599a4b079c9d9c396bc327d4366d7ed45f31fc34d8ae",
+      "size_bytes": 1990
     },
     {
       "line_count": 449,
@@ -40,24 +40,24 @@
       "path": "requirements-ci-py312-linux.txt",
       "pinned_package_count": 162,
       "role": "Python 3.12 Linux CI lockfile",
-      "sha256": "b71b79d1309b814b4950b0e0459839999216427ce60ac23132252e8e19c46983",
-      "size_bytes": 252143
+      "sha256": "2dbd9296fcde4f3c027f18d67fc93d7c43cc1d239dedecf6f093b32ebedb2672",
+      "size_bytes": 252141
     },
     {
       "line_count": 3379,
       "path": "requirements-ci-py313-linux.txt",
       "pinned_package_count": 162,
       "role": "Python 3.13 Linux CI lockfile",
-      "sha256": "3632b3cf30112ff25d04f3807d3194d93815c9acab1efc025d84ccf3ad55fa44",
-      "size_bytes": 252038
+      "sha256": "4d3a3e971dc0832ed553f7a3b0c3bf10d5791be5f613f6e2ce070f398ec56ead",
+      "size_bytes": 252036
     },
     {
       "line_count": 3378,
       "path": "requirements-ci-py315-linux.txt",
       "pinned_package_count": 162,
       "role": "Python 3.15 Linux CI lockfile",
-      "sha256": "232744f97efece6bec848703ca00e20d2296a57f24324d4bd520b512098a868e",
-      "size_bytes": 252024
+      "sha256": "91e942855cc60612affdecb963b09d1efa179349a811b7a8c66808daf7e68d84",
+      "size_bytes": 252022
     },
     {
       "line_count": 54,
