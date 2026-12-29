@@ -34,7 +34,7 @@ import numpy as np
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 from numpy.typing import NDArray
 
-from scpn_quantum_control._generated_year import generated_text
+from scpn_quantum_control._generated_year import generated_text, ownership_year
 
 TargetSku = Literal["zu3eg", "zu9eg"]
 HLSArtifactRole = Literal["cpp_source", "cpp_testbench", "constraints_xdc"]
@@ -242,13 +242,14 @@ def _render_xdc(target_sku: TargetSku, sample_rate_hz: float) -> str:
     ideal_period_ns = 1.0e9 / sample_rate_hz
     period_ns = max(ideal_period_ns, _BASELINE_PERIOD_NS)
     capped = ideal_period_ns < _BASELINE_PERIOD_NS
+    year = ownership_year()
     lines = [
         # REUSE-IgnoreStart
         "# SPDX-License-Identifier: AGPL-3.0-or-later",
         # REUSE-IgnoreEnd
         "# Commercial license available",
-        "# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.",
-        "# © Code 2020–2026 Miroslav Šotek. All rights reserved.",
+        f"# © Concepts 1996–{year} Miroslav Šotek. All rights reserved.",
+        f"# © Code 2020–{year} Miroslav Šotek. All rights reserved.",
         "# ORCID: 0009-0009-3560-0851",
         "# Contact: www.anulum.li | protoscience@anulum.li",
         "# SCPN Quantum Control — UltraScale+ pulse-player timing constraints",

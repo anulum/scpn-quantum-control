@@ -34,6 +34,36 @@ def _utc_now() -> datetime:
         raise ValueError("SOURCE_DATE_EPOCH is outside the supported UTC range") from exc
 
 
+def ownership_year(*, now: datetime | None = None) -> int:
+    """Return the UTC year that new generated text carries in its ownership lines.
+
+    Parameters
+    ----------
+    now : datetime.datetime, optional
+        Aware instant that decides the year. The default is
+        ``SOURCE_DATE_EPOCH`` when it is set, otherwise the system clock.
+
+    Returns
+    -------
+    int
+        The year in UTC, at least 2026.
+
+    Raises
+    ------
+    ValueError
+        If the instant is naive, lies before 2026 or comes from an invalid
+        ``SOURCE_DATE_EPOCH``.
+
+    """
+    instant = _utc_now() if now is None else now
+    if instant.utcoffset() is None:
+        raise ValueError("an aware timestamp is required")
+    year = instant.astimezone(UTC).year
+    if year < 2026:
+        raise ValueError("UTC clock predates the ownership policy")
+    return year
+
+
 def generated_text(path: Path, rendered: str, *, now: datetime | None = None) -> str:
     """Keep an unchanged document's valid year or stamp new content in UTC.
 
@@ -65,12 +95,7 @@ def generated_text(path: Path, rendered: str, *, now: datetime | None = None) ->
         pair of lines, or if ``path`` is a link or not a regular file.
 
     """
-    instant = _utc_now() if now is None else now
-    if instant.utcoffset() is None:
-        raise ValueError("an aware timestamp is required")
-    current = instant.astimezone(UTC).year
-    if current < 2026:
-        raise ValueError("UTC clock predates the ownership policy")
+    current = ownership_year(now=now)
     matches = _OWNER.finditer(rendered)
     first = next(matches, None)
     labels = _OWNERSHIP_LABEL.finditer(rendered)

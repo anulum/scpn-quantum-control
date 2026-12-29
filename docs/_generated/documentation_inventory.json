@@ -1,12 +1,12 @@
 {
   "SPDX-License-Identifier": "AGPL-3.0-or-later",
-  "content_digest": "19dbcb270b64f57476571ee919f2c80547fc3f36b8c8bf6ed75fcde5c5b2f1f1",
+  "content_digest": "2bfaf0a2258c0b51d668c11357bd8f060f8645e089d1e81a11ad8471b4b8d644",
   "counts": {
     "module_docstring_gaps": 0,
     "notebooks": 109,
     "primary_navigation_pages": 164,
     "public_documentation_pages": 386,
-    "public_module_symbols": 4926,
+    "public_module_symbols": 4927,
     "public_symbol_docstring_gaps": 0,
     "python_modules": 914,
     "root_package_exports": 883

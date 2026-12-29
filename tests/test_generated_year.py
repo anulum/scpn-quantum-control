@@ -7,6 +7,7 @@
 # SCPN Quantum Control — generated document rollover tests
 """Exercise UTC boundaries on disk and through the temporary comparison path."""
 
+import json
 import os
 from datetime import UTC, datetime
 from pathlib import Path
@@ -57,6 +58,30 @@ def test_generated_text_rollover(tmp_path: Path, mark: str, dash: str, owner: st
         generated_text(path, old.replace("2026", "2027", 1), now=_AFTER)
     with pytest.raises(ValueError, match="regular"):
         generated_text(tmp_path, old, now=_AFTER)
+
+
+_CONSTRAINTS = """
+import json, sys
+from scpn_quantum_control.codegen import pulse_to_vivado_hls, write_bundle
+bundle = pulse_to_vivado_hls([0.0, 0.5], 100e6, "zu3eg")
+write_bundle(bundle, sys.argv[1])
+print(json.dumps(bundle.constraints_xdc))
+"""
+
+
+def test_generated_constraints_equal_their_file_on_both_sides_of_midnight(tmp_path: Path) -> None:
+    """The constraints of a new bundle carry the current year, in memory and on disk."""
+    program = tmp_path / "program.py"
+    program.write_text(_CONSTRAINTS, encoding="utf-8")
+    texts = {}
+    for epoch, year in (("1798761599", "2026"), ("1798761600", "2027")):
+        out = tmp_path / year
+        done = run_script(program, out, env={**os.environ, "SOURCE_DATE_EPOCH": epoch})
+        assert done.returncode == 0, done.stderr
+        texts[year] = json.loads(done.stdout)
+        assert (out / "pulse_constraints.xdc").read_text(encoding="utf-8") == texts[year]
+        assert texts[year].count(f"–{year} Miroslav") == 2
+    assert texts["2026"].replace("–2026 ", "–2027 ") == texts["2027"]
 
 
 @pytest.mark.parametrize("epoch", ["1798761599", "1798761600", None])

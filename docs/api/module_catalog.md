@@ -5,7 +5,7 @@ module-level class or function discoverable without importing optional
 provider, accelerator, or scientific dependencies.
 
 - **914 modules** across **42 package families**
-- **4926 documented public module-level symbols**
+- **4927 documented public module-level symbols**
 - **883 root-package exports** governed by the stable API surface
 
 The catalog is an inventory, not a stability or product claim. Start with
@@ -6443,9 +6443,9 @@ No public module-level class or function is declared.
 
 Select the ownership year at the destination boundary, before hashing or checking.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/_generated_year.py) · Public symbols: **1**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/_generated_year.py) · Public symbols: **2**
 
-**Functions:** `generated_text()`
+**Functions:** `ownership_year()`, `generated_text()`
 
 ### `scpn_quantum_control._paths`
 

@@ -76,6 +76,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Changed
 
+- The timing constraints of a new UltraScale+ bundle carry the current year in UTC in memory as well as in the written
+  file.
 - `run_differentiable_dependency_environment_map` takes `repo_root`, and
   `tools/check_differentiable_external_validation.py` takes `--root` for the checkout to work on.
 - The claim ledger loads with each end year from 2026 that both copyright lines name; `ClaimLedger` keeps it in
