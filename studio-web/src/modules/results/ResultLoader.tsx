@@ -13,6 +13,8 @@ import { inspectAnalyseProducer, inspectKuramotoResult } from "../../shared/resu
 import { ResultRefusal } from "../../shared/results/resultModel";
 import type { ResultSnapshot } from "../../shared/results/resultModel";
 import { ResultInspector } from "./ResultInspector";
+import { useDraftText } from "../../shared/drafts/draftStore";
+import { KeptDraftNotice } from "../../shared/drafts/KeptDraftNotice";
 
 /** Original source run supplied by the continuously mounted Workbench owner. */
 export interface ResultLoaderProps {
@@ -34,7 +36,7 @@ const undecided: ImportDecision = { admitted: false, message: "" };
 
 /** Admit producer metadata before replacing a result; asynchronous stale imports cannot win. */
 export function ResultLoader({ plan = null, outcome = null }: ResultLoaderProps) {
-  const [json, setJson] = useState("");
+  const { text: json, write: setJson, restored } = useDraftText("result-producer", "");
   const [native, setNative] = useState<ResultSnapshot | null>(null),
     [imported, setImported] = useState<ImportedResult | null>(null);
   const [decision, setDecision] = useState(undecided),
@@ -85,6 +87,10 @@ export function ResultLoader({ plan = null, outcome = null }: ResultLoaderProps)
     setDecision(undecided);
     setSelectedFile(file);
     return ++generation.current;
+  };
+  const change = (text: string) => {
+    takeInput(null);
+    setJson(text);
   };
   const refuse = (message: string) => setDecision({ admitted: false, message });
   const inspect = async (text: string, file: string | null) => {
@@ -141,14 +147,13 @@ export function ResultLoader({ plan = null, outcome = null }: ResultLoaderProps)
       {native !== null && <ResultInspector key={native.sourceSha256} result={native} />}
       <label>
         Result producer JSON
-        <textarea
-          value={json}
-          onChange={(event) => {
-            takeInput(null);
-            setJson(event.target.value);
-          }}
-        />
+        <textarea value={json} onChange={(event) => change(event.target.value)} />
       </label>
+      <KeptDraftNotice
+        restored={restored}
+        field="Result producer JSON"
+        discard={() => change("")}
+      />
       <button
         type="button"
         disabled={busy || json === ""}

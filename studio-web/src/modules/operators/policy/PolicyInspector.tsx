@@ -11,6 +11,8 @@ import example from "../../../../../data/studio/operator_policy_decisions.json?r
 import { writeJson } from "../../../shared/contracts/jsonTransport";
 import { parseOperatorDecision } from "./policyDecision";
 import type { OperatorDecisionSnapshot } from "./policyDecision";
+import { useDraftText } from "../../../shared/drafts/draftStore";
+import { KeptDraftNotice } from "../../../shared/drafts/KeptDraftNotice";
 
 /** Display the source's dated verdict and original values without rerunning policy. */
 function DecisionDetails({
@@ -123,8 +125,8 @@ function DecisionDetails({
 
 /** Inspect and verbatim-export native policy metadata without submission or storage writes. */
 export function PolicyInspector() {
-  const [draft, setDraft] = useState(""),
-    [snapshot, setSnapshot] = useState<OperatorDecisionSnapshot | null>(null);
+  const { text: draft, write: setDraft, restored } = useDraftText("operator-policy", "");
+  const [snapshot, setSnapshot] = useState<OperatorDecisionSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null),
     [pending, setPending] = useState(false);
   const ticket = useRef(0),
@@ -185,6 +187,11 @@ export function PolicyInspector() {
           onChange={(event) => change(event.target.value)}
         />
       </label>
+      <KeptDraftNotice
+        restored={restored}
+        field="Operator policy JSON"
+        discard={() => change("")}
+      />
       <button
         type="button"
         disabled={pending}

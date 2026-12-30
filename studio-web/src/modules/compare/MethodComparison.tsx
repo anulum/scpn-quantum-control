@@ -12,6 +12,7 @@ import { resultLimits } from "../../shared/results/resultModel";
 import { methodMeaningFields } from "./methodComparisonArtifact";
 import type { MethodComparisonArtifact, MethodInterval } from "./methodComparisonArtifact";
 import { useMethodComparison } from "./useMethodComparison";
+import { KeptDraftNotice } from "../../shared/drafts/KeptDraftNotice";
 
 /** Format original lossless scalars; an unknown cost remains explicitly unavailable. */
 function valueText(value: unknown): string {
@@ -81,6 +82,12 @@ export function MethodComparison() {
           onChange={(event) => controller.edit(event.target.value)}
         />
       </label>
+      <KeptDraftNotice
+        restored={controller.restored}
+        field="Native method comparison JSON"
+        disabled={controller.pending}
+        discard={() => controller.edit("")}
+      />
       <button
         type="button"
         disabled={controller.pending || controller.draft === ""}

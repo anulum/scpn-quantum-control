@@ -11,10 +11,12 @@ import recorded from "../../../../../data/studio/provider_observation_cases.json
 import { writeJson } from "../../../shared/contracts/jsonTransport";
 import { isProviderObservationRefresh, parseProviderObservation } from "./providerObservation";
 import type { ProviderObservation } from "./providerObservation";
+import { useDraftText } from "../../../shared/drafts/draftStore";
+import { KeptDraftNotice } from "../../../shared/drafts/KeptDraftNotice";
 
 /** Inspect and refresh exact native exports while preserving original job identity and evidence. */
 export function JobJournal() {
-  const [draft, setDraft] = useState("");
+  const { text: draft, write: setDraft, restored } = useDraftText("provider-observation", "");
   const [admitted, setAdmitted] = useState<ProviderObservation | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -27,6 +29,13 @@ export function JobJournal() {
       ticket.current++;
     };
   }, []);
+
+  function change(value: string) {
+    ticket.current++;
+    setDraft(value);
+    setError(null);
+    setPending(false);
+  }
 
   async function inspect(raw: string, previous: ProviderObservation | null) {
     const current = ++ticket.current;
@@ -75,14 +84,14 @@ export function JobJournal() {
           value={draft}
           rows={6}
           spellCheck={false}
-          onChange={(event) => {
-            ticket.current++;
-            setDraft(event.target.value);
-            setError(null);
-            setPending(false);
-          }}
+          onChange={(event) => change(event.target.value)}
         />
       </label>
+      <KeptDraftNotice
+        restored={restored}
+        field="Provider observation JSON"
+        discard={() => change("")}
+      />
       <button
         type="button"
         disabled={pending}

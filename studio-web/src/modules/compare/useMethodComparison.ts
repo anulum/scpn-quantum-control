@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { resultLimits } from "../../shared/results/resultModel";
 import { MAX_COMPARISON_BYTES, parseMethodComparison } from "./methodComparisonArtifact";
 import type { MethodComparisonArtifact } from "./methodComparisonArtifact";
+import { useDraftText } from "../../shared/drafts/draftStore";
 
 /** Native File/Blob byte interface; importing content never installs executable code. */
 export interface MethodComparisonFile {
@@ -27,6 +28,7 @@ async function readOriginalFile(file: MethodComparisonFile): Promise<string> {
 /** Independent read-only controller; no workspace storage, numerical solver or provider is called. */
 export interface MethodComparisonController {
   /** Unsaved local import text. */ readonly draft: string;
+  /** Whether the text was kept from an earlier visit. */ readonly restored: boolean;
   /** Last completely admitted source; malformed replacement preserves it. */ readonly admitted: MethodComparisonArtifact | null;
   /** Current original read/digest is pending. */ readonly pending: boolean;
   /** Last observable replacement refusal. */ readonly error: string | null;
@@ -45,8 +47,8 @@ export interface MethodComparisonController {
 
 /** Retain prior evidence on refusal and discard late File/digest completions after replacement or unmount. */
 export function useMethodComparison(): MethodComparisonController {
-  const [draft, setDraft] = useState(""),
-    [admitted, setAdmitted] = useState<MethodComparisonArtifact | null>(null),
+  const { text: draft, write: setDraft, restored } = useDraftText("method-comparison", "");
+  const [admitted, setAdmitted] = useState<MethodComparisonArtifact | null>(null),
     [pending, setPending] = useState(false),
     [error, setError] = useState<string | null>(null),
     [selected, setSelected] = useState(""),
@@ -97,6 +99,7 @@ export function useMethodComparison(): MethodComparisonController {
   }
   return {
     draft,
+    restored,
     admitted,
     pending,
     error,

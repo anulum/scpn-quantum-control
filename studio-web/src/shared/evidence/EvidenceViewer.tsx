@@ -14,6 +14,8 @@ import { readJson } from "../contracts";
 import { EvidenceInspector } from "./EvidenceInspector";
 import { projectEvidenceBundle } from "./evidence";
 import type { EvidenceView } from "./evidence";
+import { useDraftText } from "../drafts/draftStore";
+import { KeptDraftNotice } from "../drafts/KeptDraftNotice";
 
 type Snapshot =
   | { readonly kind: "replay"; readonly unit: ProgramAdUnit; readonly revision: string }
@@ -21,7 +23,7 @@ type Snapshot =
 
 /** Inspect pasted source metadata locally; imported data never selects executable code. */
 export function EvidenceViewer() {
-  const [text, setText] = useState("");
+  const { text, write: setText, restored } = useDraftText("evidence-json", "");
   const [loaded, setLoaded] = useState<Snapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inspect = (): void => {
@@ -61,6 +63,7 @@ export function EvidenceViewer() {
         Evidence JSON
         <textarea value={text} onChange={(event) => setText(event.target.value)} rows={8} />
       </label>
+      <KeptDraftNotice restored={restored} field="Evidence JSON" discard={() => setText("")} />
       <button type="button" onClick={inspect}>
         Inspect snapshot
       </button>

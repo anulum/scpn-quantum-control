@@ -6,7 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SCPN Quantum Control — linked original workflow graph and JSON editor
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { readJson, writeJson } from "../../shared/contracts";
 import {
   parseWorkflow,
@@ -16,6 +16,8 @@ import {
 } from "../../shared/workflows/workflowModel";
 import type { WorkflowDefinition } from "../../shared/workflows/workflowModel";
 import { buildWorkflowCells } from "../../shared/workflows/workflowSweep";
+import { KeptDraftNotice } from "../../shared/drafts/KeptDraftNotice";
+import { useDraftStore } from "../../shared/drafts/draftStore";
 
 /** Original selected graph and workspace transaction owner supplied by the caller. */
 export interface WorkflowEditorProps {
@@ -39,11 +41,21 @@ const unpreviewed: GraphNotice = {
   saved: null,
 };
 const documentText = (definition: WorkflowDefinition) => writeJson(workflowDocument(definition));
+/** Field of the graph text in the draft store. */
+const graphField = "workflow-graph";
 
 /** Edit one exact JSON source and display its admitted typed dependency graph from the same document. */
 export function WorkflowEditor({ definition, disabled, onSave, onCompose }: WorkflowEditorProps) {
-  const [text, setText] = useState(() => (definition === null ? "" : documentText(definition)));
-  const [admitted, setAdmitted] = useState<WorkflowDefinition | null>(definition);
+  const drafts = useDraftStore();
+  const original = useMemo(
+    () => (definition === null ? "" : documentText(definition)),
+    [definition],
+  );
+  const [kept, setKept] = useState(() => drafts.read(graphField, original));
+  const [text, setText] = useState(kept ?? original);
+  const [admitted, setAdmitted] = useState<WorkflowDefinition | null>(
+    kept === null ? definition : null,
+  );
   const [cellCount, setCellCount] = useState<number | null>(null);
   const [notice, setNotice] = useState(unpreviewed);
   const [pending, setPending] = useState(false);
@@ -52,14 +64,16 @@ export function WorkflowEditor({ definition, disabled, onSave, onCompose }: Work
     operationPending = useRef(false);
   const announce = (message: string, saved: string | null = null) => setNotice({ message, saved });
   useEffect(() => {
-    const next = definition === null ? "" : documentText(definition);
+    // Text typed on this very graph comes back without a verdict: it has to be previewed again.
+    const unfinished = drafts.read(graphField, original);
     ++generation.current;
-    setText(next);
-    setAdmitted(definition);
+    setKept(unfinished);
+    setText(unfinished ?? original);
+    setAdmitted(unfinished === null ? definition : null);
     setCellCount(null);
     // The workspace returns a saved graph as a new definition. The notice of that save stays true.
-    setNotice((prior) => (prior.saved === next ? prior : unpreviewed));
-  }, [definition]);
+    setNotice((prior) => (prior.saved === original ? prior : unpreviewed));
+  }, [definition, original, drafts]);
   useEffect(() => {
     live.current = true;
     return () => {
@@ -67,6 +81,18 @@ export function WorkflowEditor({ definition, disabled, onSave, onCompose }: Work
       ++generation.current;
     };
   }, []);
+  const write = (next: string) => {
+    if (next === original) drafts.forget(graphField);
+    else drafts.keep(graphField, original, next);
+    setText(next);
+  };
+  const edit = (next: string, graph: WorkflowDefinition | null) => {
+    ++generation.current;
+    write(next);
+    setAdmitted(graph);
+    setCellCount(null);
+    setNotice(unpreviewed);
+  };
   const preview = async (json: string) => {
     const epoch = ++generation.current;
     try {
@@ -125,7 +151,7 @@ export function WorkflowEditor({ definition, disabled, onSave, onCompose }: Work
                   const original = await onCompose();
                   if (!live.current || epoch !== generation.current) return;
                   const json = documentText(original);
-                  setText(json);
+                  write(json);
                   await preview(json);
                 });
               }
@@ -140,15 +166,15 @@ export function WorkflowEditor({ definition, disabled, onSave, onCompose }: Work
           rows={12}
           value={text}
           disabled={disabled || pending}
-          onChange={(event) => {
-            ++generation.current;
-            setText(event.currentTarget.value);
-            setAdmitted(null);
-            setCellCount(null);
-            setNotice(unpreviewed);
-          }}
+          onChange={(event) => edit(event.currentTarget.value, null)}
         />
       </label>
+      <KeptDraftNotice
+        restored={kept !== null && text !== original}
+        field="Workflow JSON"
+        disabled={disabled || pending}
+        discard={() => edit(original, definition)}
+      />
       <button
         type="button"
         disabled={disabled || pending || text.length === 0}
@@ -168,6 +194,8 @@ export function WorkflowEditor({ definition, disabled, onSave, onCompose }: Work
                 const epoch = generation.current;
                 void perform(async () => {
                   await onSave(admitted);
+                  // Saved text is not unfinished, whatever graph it began from.
+                  drafts.forget(graphField);
                   if (live.current && epoch === generation.current)
                     announce(
                       "Original workflow graph saved; prior journals and evidence retained",

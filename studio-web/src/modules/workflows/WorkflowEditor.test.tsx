@@ -18,6 +18,8 @@ import {
   WorkflowRefusal,
 } from "../../shared/workflows/workflowModel";
 import type { WorkflowDefinition } from "../../shared/workflows/workflowModel";
+import { createDraftStore, DraftProvider } from "../../shared/drafts/draftStore";
+import type { DraftStore } from "../../shared/drafts/draftStore";
 
 limitOnlyHangingTests();
 afterEach(() => {
@@ -466,4 +468,103 @@ it("keeps the notice of a save when the store returns the saved graph, and no lo
   expect(status()).toBe(savedText);
   view.rerender(<WorkflowEditor definition={otherGraph()} disabled={false} onSave={save} />);
   expect(status()).toBe(unpreviewedText);
+});
+
+/** The same graph under another name: another original for the editor. */
+function renamed(definition: WorkflowDefinition, name: string) {
+  const wire = readJson(writeJson(workflowDocument(definition))) as Record<string, unknown>;
+  (wire["body"] as Record<string, unknown>)["workflow_id"] = name;
+  return parseWorkflow(wire);
+}
+const textOf = (definition: WorkflowDefinition) => writeJson(workflowDocument(definition));
+const jsonField = () => screen.getByRole("textbox", { name: "Workflow JSON" });
+const saveButton = () => screen.getByRole("button", { name: "Save workflow graph" });
+const keptButton = () => screen.queryByRole("button", { name: "Discard kept Workflow JSON" });
+
+function inWorkbench(
+  drafts: DraftStore,
+  definition: WorkflowDefinition | null,
+  onSave: (saved: WorkflowDefinition) => Promise<void> = async () => {},
+) {
+  return (
+    <DraftProvider value={drafts}>
+      <WorkflowEditor
+        definition={definition}
+        disabled={false}
+        onCompose={async () => graph()}
+        onSave={onSave}
+      />
+    </DraftProvider>
+  );
+}
+
+it("returns unfinished graph text only to the graph it began from, and without a verdict", async () => {
+  const drafts = createDraftStore(),
+    definition = graph(),
+    other = renamed(definition, "another-graph");
+  const first = render(inWorkbench(drafts, definition));
+  expect(saveButton()).toHaveProperty("disabled", false);
+  fireEvent.change(jsonField(), { target: { value: textOf(other) } });
+  first.unmount();
+
+  // As on a real return: the editor opens before the workspace has read its graph.
+  const second = render(inWorkbench(drafts, null));
+  expect(jsonField()).toHaveProperty("value", "");
+  second.rerender(inWorkbench(drafts, definition));
+  expect(jsonField()).toHaveProperty("value", textOf(other));
+  expect(saveButton()).toHaveProperty("disabled", true);
+  expect(screen.queryByRole("list", { name: "Original workflow dependency graph" })).toBeNull();
+  second.rerender(inWorkbench(drafts, renamed(definition, "third-graph")));
+  expect(screen.getByText(/Workflow third-graph/)).toBeTruthy();
+  expect(keptButton()).toBeNull();
+  second.unmount();
+
+  render(inWorkbench(drafts, definition));
+  expect(jsonField()).toHaveProperty("value", textOf(other));
+  expect(saveButton()).toHaveProperty("disabled", true);
+  fireEvent.click(keptButton() as HTMLElement);
+  expect(jsonField()).toHaveProperty("value", textOf(definition));
+  expect(saveButton()).toHaveProperty("disabled", false);
+  expect(keptButton()).toBeNull();
+});
+
+it("keeps a composed graph that was not saved and forgets it once it is saved", async () => {
+  const drafts = createDraftStore(),
+    definition = graph(),
+    earlier = renamed(definition, "earlier-graph"),
+    saved: WorkflowDefinition[] = [];
+  const first = render(inWorkbench(drafts, earlier));
+  fireEvent.click(screen.getByRole("button", { name: "Compose local workflow" }));
+  await waitFor(() => expect(screen.getByText(/6 exact cells/)).toBeTruthy());
+  first.unmount();
+
+  const second = render(
+    inWorkbench(drafts, earlier, async (value) => {
+      saved.push(value);
+    }),
+  );
+  expect(jsonField()).toHaveProperty("value", textOf(definition));
+  fireEvent.click(screen.getByRole("button", { name: "Preview workflow graph" }));
+  await waitFor(() => expect(saveButton()).toHaveProperty("disabled", false));
+  fireEvent.click(saveButton());
+  await waitFor(() => expect(screen.getByRole("status").textContent).toContain("graph saved"));
+  expect(saved.map(textOf)).toEqual([textOf(definition)]);
+  second.unmount();
+
+  // The earlier graph is opened again from the history: it shows its own text.
+  render(inWorkbench(drafts, earlier));
+  expect(jsonField()).toHaveProperty("value", textOf(earlier));
+  expect(keptButton()).toBeNull();
+});
+
+it("forgets text that was typed back to the original graph", () => {
+  const drafts = createDraftStore(),
+    definition = graph();
+  const first = render(inWorkbench(drafts, definition));
+  fireEvent.change(jsonField(), { target: { value: "{" } });
+  fireEvent.change(jsonField(), { target: { value: textOf(definition) } });
+  first.unmount();
+  render(inWorkbench(drafts, definition));
+  expect(jsonField()).toHaveProperty("value", textOf(definition));
+  expect(saveButton()).toHaveProperty("disabled", false);
 });

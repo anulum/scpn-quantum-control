@@ -13,6 +13,8 @@ import { writeJson } from "../../shared/contracts/jsonTransport";
 import { sourceSelection } from "../../shared/programs/programSource";
 import { parseCompilerTrace } from "./compilerTraceModel";
 import type { CompilerTraceSnapshot, QualifiedTracePass } from "./compilerTraceModel";
+import { useDraftText } from "../../shared/drafts/draftStore";
+import { KeptDraftNotice } from "../../shared/drafts/KeptDraftNotice";
 
 /** Display the declared native input/output mappings and metadata deltas. */
 function PassDetails({
@@ -153,7 +155,7 @@ function PassDetails({
  * @returns Read-only importer, original source selection and exact trace export.
  */
 export function CompilerTrace() {
-  const [draft, setDraft] = useState("");
+  const { text: draft, write: setDraft, restored } = useDraftText("compiler-trace", "");
   const [snapshot, setSnapshot] = useState<CompilerTraceSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -247,6 +249,7 @@ export function CompilerTrace() {
           onChange={(event) => change(event.target.value)}
         />
       </label>
+      <KeptDraftNotice restored={restored} field="Compiler trace JSON" discard={() => change("")} />
       <button
         type="button"
         disabled={pending}

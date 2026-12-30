@@ -42,6 +42,7 @@ import {
   selectedWorkspaceDocument,
   useSelectionState,
 } from "../shared/selection/selectionStore";
+import { type DraftStore, createDraftStore, DraftProvider } from "../shared/drafts/draftStore";
 
 const committedDeclarations = declaredBy(studioManifest);
 
@@ -82,6 +83,23 @@ function SelectedObject({
       </p>
       {atlasHref !== null ? <a href={atlasHref}>Show it in the Atlas</a> : null}
     </section>
+  );
+}
+
+/** Supply what outlives a view to every view below: the selection and the unfinished texts. */
+function WorkbenchStores({
+  selection,
+  drafts,
+  children,
+}: {
+  readonly selection: SelectionStore;
+  readonly drafts: DraftStore;
+  readonly children: ReactNode;
+}) {
+  return (
+    <SelectionProvider value={selection}>
+      <DraftProvider value={drafts}>{children}</DraftProvider>
+    </SelectionProvider>
   );
 }
 
@@ -129,6 +147,8 @@ export function Workbench({
   const [selectedSource, selectSource] = useState<string | null>(null);
   // One selection per workbench, shared by the Atlas, the parameter draft and the sources.
   const selection = useMemo(() => createSelectionStore(), []);
+  // Unfinished text outlives the view it was typed in, for as long as the workbench is mounted.
+  const drafts = useMemo(() => createDraftStore(), []);
   const sourcePreview = workspace.preview ?? workspace.saved?.preview ?? null;
   const [jobRequest, requestJob] = useState<{
     readonly sequence: number;
@@ -204,7 +224,7 @@ export function Workbench({
       ? null
       : formatWorkbenchRoute({ ...context, filter: null, view: "atlas", instrument: "workspace" });
   return (
-    <SelectionProvider value={selection}>
+    <WorkbenchStores selection={selection} drafts={drafts}>
       <section
         className="qsp-workbench"
         data-mode={mode}
@@ -438,6 +458,6 @@ export function Workbench({
           </p>
         </footer>
       </section>
-    </SelectionProvider>
+    </WorkbenchStores>
   );
 }

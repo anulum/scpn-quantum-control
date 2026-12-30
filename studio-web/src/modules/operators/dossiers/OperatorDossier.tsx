@@ -12,6 +12,8 @@ import example from "../../../../../data/studio/operator_review_dossier.json?raw
 import { writeJson } from "../../../shared/contracts/jsonTransport";
 import { parseOperatorDossier, reviewDocument, reviewStatus } from "./operatorDossierModel";
 import type { HumanReview, OperatorDossierSnapshot } from "./operatorDossierModel";
+import { useDraftText } from "../../../shared/drafts/draftStore";
+import { KeptDraftNotice } from "../../../shared/drafts/KeptDraftNotice";
 
 function download(text: string, filename: string): void {
   const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
@@ -27,8 +29,8 @@ function download(text: string, filename: string): void {
 
 /** Display immutable source and record separate in-memory human review choices. */
 export function OperatorDossier() {
-  const [draft, setDraft] = useState(""),
-    [snapshot, setSnapshot] = useState<OperatorDossierSnapshot | null>(null);
+  const { text: draft, write: setDraft, restored } = useDraftText("operator-dossier", "");
+  const [snapshot, setSnapshot] = useState<OperatorDossierSnapshot | null>(null);
   const [receipt, setReceipt] = useState<{
     record: HumanReview;
     text: string;
@@ -169,6 +171,11 @@ export function OperatorDossier() {
           onChange={(event) => change(event.target.value)}
         />
       </label>
+      <KeptDraftNotice
+        restored={restored}
+        field="Operator dossier JSON"
+        discard={() => change("")}
+      />
       <button
         type="button"
         disabled={pending}

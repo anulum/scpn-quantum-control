@@ -18,6 +18,7 @@ import {
   readComparisonArchive,
 } from "./comparisonSources";
 import type { ComparisonArchive } from "./comparisonSources";
+import { useDraftStore } from "../../shared/drafts/draftStore";
 
 /** Explicit baseline/candidate position; neither is a mutable saved workspace head. */
 export type ComparisonSideIndex = 0 | 1;
@@ -67,6 +68,9 @@ export interface RunComparisonController {
   /** Produce a new comparison without replacing any source bytes or saved data. */ compare(): Promise<void>;
 }
 
+/** Fields of the two texts in the draft store; they do not depend on the workspace shown. */
+const sideFields = ["run-comparison/baseline", "run-comparison/candidate"] as const;
+
 function initial(json: string): ComparisonSide {
   return { json, admitted: null, revisionHash: "", runHash: null };
 }
@@ -84,9 +88,10 @@ export function useRunComparison(
   sourceJson: string,
   rawCodecs: ReadonlyMap<string, RawCodec>,
 ): RunComparisonController {
+  const drafts = useDraftStore();
   const [sides, setSides] = useState<readonly [ComparisonSide, ComparisonSide]>(() => [
-    initial(sourceJson),
-    initial(sourceJson),
+    initial(drafts.read(sideFields[0], "") ?? sourceJson),
+    initial(drafts.read(sideFields[1], "") ?? sourceJson),
   ]);
   const [comparison, setComparison] = useState<SelectedRunComparison | null>(null);
   const [message, setMessage] = useState(
@@ -104,6 +109,12 @@ export function useRunComparison(
   }, []);
   const update = (side: ComparisonSideIndex, action: (current: ComparisonSide) => ComparisonSide) =>
     setSides((prior) => (side === 0 ? [action(prior[0]), prior[1]] : [prior[0], action(prior[1])]));
+  const write = (side: ComparisonSideIndex, json: string) => {
+    // A side with the text of the workspace follows the workspace at the next visit.
+    if (json === sourceJson) drafts.forget(sideFields[side]);
+    else drafts.keep(sideFields[side], "", json);
+    update(side, (prior) => ({ ...prior, json }));
+  };
   const invalidate = () => {
     ++generation.current;
     setBusy(false);
@@ -127,7 +138,7 @@ export function useRunComparison(
   };
   const edit = (side: ComparisonSideIndex, json: string) => {
     invalidate();
-    update(side, (prior) => ({ ...prior, json }));
+    write(side, json);
     setMessage(
       "Source input changed. Read it before comparing; the previous admitted comparison and saved workspace are retained.",
     );
@@ -155,7 +166,7 @@ export function useRunComparison(
             cause,
           });
         }
-        update(side, (prior) => ({ ...prior, json }));
+        write(side, json);
         setMessage(
           "Original source bytes read locally. Complete archive admission is required; saved data unchanged.",
         );

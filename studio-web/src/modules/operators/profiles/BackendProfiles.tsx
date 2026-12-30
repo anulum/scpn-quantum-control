@@ -15,6 +15,8 @@ import {
   selectBackendProfile,
 } from "./backendProfileModel";
 import type { BackendProfile, BackendProfileSnapshot, ProfileBinding } from "./backendProfileModel";
+import { useDraftText } from "../../../shared/drafts/draftStore";
+import { KeptDraftNotice } from "../../../shared/drafts/KeptDraftNotice";
 
 /** Render source declarations and observations without treating either as approval. */
 function ProfileDetails({
@@ -193,8 +195,8 @@ function ProfileDetails({
 
 /** Inspect and select dated offline profiles without network calls or secret storage. */
 export function BackendProfiles() {
-  const [draft, setDraft] = useState(""),
-    [snapshot, setSnapshot] = useState<BackendProfileSnapshot | null>(null);
+  const { text: draft, write: setDraft, restored } = useDraftText("backend-profiles", "");
+  const [snapshot, setSnapshot] = useState<BackendProfileSnapshot | null>(null);
   const [selectedRoute, setSelectedRoute] = useState(""),
     [binding, setBinding] = useState<ProfileBinding | null>(null);
   const [error, setError] = useState<string | null>(null),
@@ -275,6 +277,11 @@ export function BackendProfiles() {
           onChange={(event) => change(event.target.value)}
         />
       </label>
+      <KeptDraftNotice
+        restored={restored}
+        field="Backend profiles JSON"
+        discard={() => change("")}
+      />
       <button
         type="button"
         disabled={pending}

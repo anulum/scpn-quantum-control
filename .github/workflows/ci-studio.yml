@@ -720,7 +720,7 @@ jobs:
           --coverage.include='src/modules/workflows/*.{ts,tsx}' --coverage.include='src/shared/workflows/*.{ts,tsx}'
           --coverage.include='src/shared/storage/*.{ts,tsx}'
           --coverage.include='src/shared/workspace/*.{ts,tsx}'
-          --coverage.include='src/shared/selection/*.{ts,tsx}'
+          --coverage.include='src/shared/selection/*.{ts,tsx}' --coverage.include='src/shared/drafts/*.{ts,tsx}'
           --coverage.include=src/QuantumStudioPanel.tsx
           --coverage.include='quality/*.ts' --coverage.include=src/shared/storage/workspaceDownload.ts --coverage.include=src/shared/wasmAssets.ts --coverage.include=src/shared/browser/ScrollRegion.tsx
           --coverage.exclude='**/*.test.{ts,tsx}'

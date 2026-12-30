@@ -21,6 +21,8 @@ import type {
   ProgramDiagnostic,
   ProgramGateName,
 } from "../../shared/programs/programSource";
+import { useDraftText } from "../../shared/drafts/draftStore";
+import { KeptDraftNotice } from "../../shared/drafts/KeptDraftNotice";
 
 /** Reproducible original source with an ordered two-bit readout. */
 export const INITIAL_PROGRAM_SOURCE =
@@ -165,7 +167,11 @@ export function ProgramEditor({
   /** Native source compiler; production uses the shipped Rust/WASM binding. */
   compiler?: ProgramCompiler;
 }) {
-  const [source, setSource] = useState(INITIAL_PROGRAM_SOURCE);
+  const {
+    text: source,
+    write: setSource,
+    restored,
+  } = useDraftText("program-source", INITIAL_PROGRAM_SOURCE);
   const [plan, setPlan] = useState<CompiledProgram | null>(null);
   const [diagnostic, setDiagnostic] = useState<ProgramDiagnostic | null>(null);
   const [trace, setTrace] = useState<readonly TraceEntry[]>([]);
@@ -285,6 +291,11 @@ export function ProgramEditor({
           onChange={(event) => changeSource(event.target.value)}
         />
       </label>
+      <KeptDraftNotice
+        restored={restored}
+        field="Program source"
+        discard={() => changeSource(INITIAL_PROGRAM_SOURCE)}
+      />
       <fieldset>
         <legend>Append structured operation</legend>
         <label>

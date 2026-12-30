@@ -17,6 +17,7 @@ import type {
   JobResult,
 } from "../../shared/transport/localJobs";
 import type { LocalServiceConnection } from "../../shared/transport/localService";
+import { useDraftText } from "../../shared/drafts/draftStore";
 
 /** A request for the shipped three-node ``simulate`` handler, editable before running. */
 export const EXAMPLE_REQUEST: JobRequest = {
@@ -60,6 +61,8 @@ export interface Following {
 export interface LocalJobs {
   /** Editable JSON text of the job request. */
   readonly requestText: string;
+  /** Whether the request text was kept from an earlier visit. */
+  readonly requestRestored: boolean;
   /** Attempt identifier typed for reconnecting. */
   readonly attemptText: string;
   /** The attempt as the service last reported it. */
@@ -75,9 +78,9 @@ export interface LocalJobs {
   /** The attempt being polled, if any. */
   readonly following: Following | null;
   /** Replace the request text. */
-  readonly setRequestText: Dispatch<SetStateAction<string>>;
+  readonly setRequestText: (text: string) => void;
   /** Replace the attempt identifier text. */
-  readonly setAttemptText: Dispatch<SetStateAction<string>>;
+  readonly setAttemptText: (text: string) => void;
   /** Replace the shown attempt. */
   readonly setAttempt: Dispatch<SetStateAction<AttemptView | null>>;
   /** Replace the shown events. */
@@ -100,9 +103,13 @@ export interface LocalJobs {
   readonly cancel: (attemptId: string) => Promise<void>;
 }
 
+/** The request text of an untouched panel. */
+export const exampleText = JSON.stringify(EXAMPLE_REQUEST, null, 2);
+
 function useJobState() {
-  const [requestText, setRequestText] = useState(JSON.stringify(EXAMPLE_REQUEST, null, 2));
-  const [attemptText, setAttemptText] = useState("");
+  const request = useDraftText("local-job/request", exampleText);
+  // The attempt stays too: a reader who returns can reconnect to it.
+  const { text: attemptText, write: setAttemptText } = useDraftText("local-job/attempt", "");
   const [attempt, setAttempt] = useState<AttemptView | null>(null);
   const [events, setEvents] = useState<readonly JobEvent[]>([]);
   const [plan, setPlan] = useState<Readonly<Record<string, unknown>> | null>(null);
@@ -110,8 +117,16 @@ function useJobState() {
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [following, setFollowing] = useState<Following | null>(null);
   return {
-    ...{ requestText, attemptText, attempt, events, plan, recordDigest, refusal, following },
-    ...{ setRequestText, setAttemptText, setAttempt, setEvents, setPlan, setRecordDigest },
+    ...{ requestText: request.text, requestRestored: request.restored },
+    ...{ attemptText, attempt, events, plan, recordDigest, refusal, following },
+    ...{
+      setRequestText: request.write,
+      setAttemptText,
+      setAttempt,
+      setEvents,
+      setPlan,
+      setRecordDigest,
+    },
     ...{ setRefusal, setFollowing },
   };
 }

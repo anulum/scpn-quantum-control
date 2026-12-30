@@ -9,6 +9,8 @@
 import { useId } from "react";
 import type { LocalServiceConnection } from "../../shared/transport/localService";
 import type { LocalJobs } from "./useLocalJobs";
+import { exampleText } from "./useLocalJobs";
+import { KeptDraftNotice } from "../../shared/drafts/KeptDraftNotice";
 
 /** Address and session token of the shared service connection. */
 export function ServiceFields({ connection }: { readonly connection: LocalServiceConnection }) {
@@ -44,6 +46,11 @@ export function RequestFields({ jobs }: { readonly jobs: LocalJobs }) {
         rows={12}
         value={jobs.requestText}
         onChange={(event) => jobs.setRequestText(event.target.value)}
+      />
+      <KeptDraftNotice
+        restored={jobs.requestRestored}
+        field="Job request"
+        discard={() => jobs.setRequestText(exampleText)}
       />
       <div>
         <button type="button" onClick={() => void jobs.preview()}>

@@ -6,11 +6,10 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // scpn-quantum-control — CapabilityCatalogue
 
-import { useState } from "react";
-
 import type { StudioManifestView } from "../../shared/browser/data";
 import { catalogueMatchesSource } from "./catalogue";
 import type { Catalogue, RuntimeAvailability } from "./catalogue";
+import { useDraftText } from "../../shared/drafts/draftStore";
 
 /** Read-only search over source declarations and measured browser kernel availability. */
 export function CapabilityCatalogue({
@@ -25,9 +24,10 @@ export function CapabilityCatalogue({
   /** Shell-provided context encoding; the catalogue retains original runtime/source admission. */
   routeHref?: (route: string) => string;
 }) {
-  const [task, setTask] = useState("");
-  const [runtime, setRuntime] = useState("");
-  const [backend, setBackend] = useState("");
+  // The filters come back with the view; "Clear filters" gives them up.
+  const { text: task, write: setTask } = useDraftText("capability-catalogue/task", "");
+  const { text: runtime, write: setRuntime } = useDraftText("capability-catalogue/runtime", "");
+  const { text: backend, write: setBackend } = useDraftText("capability-catalogue/backend", "");
   const current = catalogueMatchesSource(catalogue, manifest);
   const rows = catalogue.rows.filter(
     (row) =>

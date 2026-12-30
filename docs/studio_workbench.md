@@ -91,6 +91,18 @@ reload restores the last saved archive. Export remains the independent backup.
 View links and breadcrumbs are keyboard accessible, and navigating focuses the
 view or its instrument target. Navigation wraps to fit narrow host layouts.
 
+Text that you typed or pasted into another view is there again when you return
+to it: program source, compiler trace, workflow graph, job request, both sides
+of a run comparison, method comparison, result and evidence imports, the four
+imports of Devices & Operations and the filters of the capability catalogue.
+The view says that it shows kept text and offers **Discard kept ...** to put the
+original back. Only the text is kept, never its verdict: inspect, preview or
+compile it again. A workflow graph gets its text back only while the workspace
+shows the graph that the text began from, and a saved graph is no longer kept.
+The text stays in the memory of the page. It is not stored in the browser, the
+address or the workspace archive, and a reload forgets it. Coefficients changed
+in the parameter editor are not kept; save the revision before leaving Model.
+
 Model, Run, Analyse, Compare and unavailable-view modules load on navigation. The compatibility
 Workspace overview still includes its original instrument dependencies at
 startup; lazy route modules do not imply that all numerical code has been
@@ -1123,8 +1135,9 @@ Imported plan, calibration and review digests are metadata references. They gran
 no run approval. Selecting another route or importing changed dated metadata
 clears all dependent references, including when two brokers name the same physical
 device. References survive only for the exact same row digest. Selection belongs
-to the mounted profile view; export before leaving it or reloading. Workspace
-archives and unsaved workspace drafts remain independent.
+to the mounted profile view; export before leaving it or reloading. The pasted
+text stays until a reload. Workspace archives and unsaved workspace drafts
+remain independent.
 
 The native adapter reuses the existing route catalogue and HAL profiles. Its
 typed canonical bytes and schema-prefixed SHA-256 digests come from the shared
@@ -1172,8 +1185,9 @@ This action constructs no numerical result and submits no provider job.
 Changing source immediately clears the current compiled plan and disables its
 export. A late result for an earlier draft is discarded. The last ten compilation
 attempts retain their original revision and digest or refusal category. This
-history belongs to the mounted editor; export the source before leaving Model
-or reloading. Workspace archives and earlier saved results remain independent.
+history belongs to the mounted editor. The source text itself is there again
+when you return to Model; export it before reloading. Workspace archives and
+earlier saved results remain independent.
 
 The supported source is a bounded OpenQASM 2.0 subset:
 

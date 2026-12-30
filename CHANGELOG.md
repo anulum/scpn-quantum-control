@@ -39,6 +39,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Added
 
+- The Studio keeps text that was typed or pasted into a view until the page is reloaded. The view names kept text,
+  checks it only on request and can discard it.
 - `examples/native_transform_algebra.py` takes the inputs of the qualification with `--values`.
 - `STUDIO_BROWSER_LIMIT_MS` lengthens the limit of the browser journeys on a busy host.
 - `tools/wait_for_studio_servers.sh` waits until the servers of a browser journey answer and reports one that has ended.
