@@ -13,31 +13,44 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { inspectModuleBoundaries } from "../../quality/moduleBoundary";
 
-it.each(["empty", "missing shared", "missing modules"])(
-  "refuses a %s inventory instead of qualifying an uninspected module tree",
-  (kind) => {
-    const root = mkdtempSync(join(tmpdir(), "studio-boundary-inventory-"));
-    try {
-      if (kind !== "missing shared") mkdirSync(join(root, "shared"));
-      if (kind !== "missing modules") {
-        mkdirSync(join(root, "modules/example"), { recursive: true });
-        if (kind === "missing shared")
-          writeFileSync(join(root, "modules/example/index.ts"), "export {};");
-      }
-      expect(() => inspectModuleBoundaries(root)).toThrow(
-        "Module and shared source inventory must exist and contain module sources",
-      );
-    } finally {
-      rmSync(root, { recursive: true });
+const inventory = ["modules/example/index.ts", "shared/value.ts", "shared/contracts/value.ts"];
+
+it.each([
+  { name: "any source", absent: inventory },
+  ...inventory.map((path) => ({ name: path, absent: [path] })),
+])("refuses an inventory without $name, because it has no forbidden edge either", ({ absent }) => {
+  const root = mkdtempSync(join(tmpdir(), "studio-boundary-inventory-"));
+  const write = (path: string) => {
+    mkdirSync(join(root, path, ".."), { recursive: true });
+    writeFileSync(join(root, path), "export {};");
+  };
+  try {
+    for (const path of inventory) {
+      if (!absent.includes(path)) write(path);
+      else mkdirSync(join(root, path, ".."), { recursive: true });
     }
-  },
-);
+    expect(() => inspectModuleBoundaries(root)).toThrow(
+      "Modules, shared owners and shared contracts must each hold a source",
+    );
+    for (const path of absent) write(path);
+    expect(inspectModuleBoundaries(root)).toEqual([]);
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
+it("refuses a tree without any folder", () => {
+  expect(() => inspectModuleBoundaries(join(tmpdir(), "studio-no-such-tree"))).toThrow(
+    "must each hold a source",
+  );
+});
 
 it("inspects root entries, import-equals and local exports while excluding test and data files", () => {
   const root = mkdtempSync(join(tmpdir(), "studio-boundary-import-equals-"));
   try {
     mkdirSync(join(root, "modules/second"), { recursive: true });
-    mkdirSync(join(root, "shared"));
+    mkdirSync(join(root, "shared/contracts"), { recursive: true });
+    writeFileSync(join(root, "shared/contracts/value.ts"), "export {};");
     writeFileSync(
       join(root, "modules/root.ts"),
       "import other = require('./second/source'); export const local = 1;",

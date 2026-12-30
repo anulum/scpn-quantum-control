@@ -49,6 +49,8 @@ function within(directory: string, path: string): boolean {
  *
  * @param sourceRoot - The application's source directory, or an isolated source tree for a refusal test.
  * @returns Every forbidden edge in deterministic file and syntax order.
+ * @throws Error - When modules, shared owners or shared contracts have no source, because an empty
+ * inventory has no forbidden edge either.
  */
 export function inspectModuleBoundaries(sourceRoot: string): readonly ModuleBoundaryFinding[] {
   const root = resolve(sourceRoot);
@@ -57,11 +59,16 @@ export function inspectModuleBoundaries(sourceRoot: string): readonly ModuleBoun
   const app = join(root, "app");
   const contracts = join(shared, "contracts");
   const moduleFiles = sourceFiles(modules);
-  if (!existsSync(shared) || moduleFiles.length === 0) {
-    throw new Error("Module and shared source inventory must exist and contain module sources");
+  const sharedFiles = sourceFiles(shared);
+  if (
+    moduleFiles.length === 0 ||
+    !sharedFiles.some((file) => within(contracts, file)) ||
+    !sharedFiles.some((file) => !within(contracts, file))
+  ) {
+    throw new Error("Modules, shared owners and shared contracts must each hold a source");
   }
   const findings: ModuleBoundaryFinding[] = [];
-  for (const file of [...moduleFiles, ...sourceFiles(shared)].sort()) {
+  for (const file of [...moduleFiles, ...sharedFiles].sort()) {
     const inModule = within(modules, file);
     const modulePath = relative(modules, file);
     const separator = modulePath.indexOf(sep);
