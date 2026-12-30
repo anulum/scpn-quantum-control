@@ -25,8 +25,8 @@ import pytest
 from tools import package_studio_release as release_tool
 
 
-def _fake_bundle(tmp_path: Path) -> Path:
-    """Create a fake built bundle with a consistent deploy manifest."""
+def _small_bundle(tmp_path: Path) -> Path:
+    """Write a small built bundle with a consistent deploy manifest."""
     dist = tmp_path / "dist"
     (dist / "wasm").mkdir(parents=True)
     (dist / "assets").mkdir()
@@ -79,7 +79,7 @@ def test_studio_version_fails_closed_on_missing_version(tmp_path: Path) -> None:
 
 def test_load_deploy_manifest_verifies_every_row(tmp_path: Path) -> None:
     """A consistent bundle loads with its artefact rows re-verified."""
-    dist = _fake_bundle(tmp_path)
+    dist = _small_bundle(tmp_path)
     manifest = release_tool.load_deploy_manifest(dist)
     assert manifest["studio"] == "scpn-quantum-control"
     assert len(manifest["artifacts"]) == 3
@@ -93,7 +93,7 @@ def test_load_deploy_manifest_fails_closed_on_missing_manifest(tmp_path: Path) -
 
 def test_load_deploy_manifest_fails_closed_on_empty_rows(tmp_path: Path) -> None:
     """A manifest without artefact rows is refused."""
-    dist = _fake_bundle(tmp_path)
+    dist = _small_bundle(tmp_path)
     (dist / release_tool.DEPLOY_MANIFEST_NAME).write_text(
         json.dumps({"artifacts": []}), encoding="utf-8"
     )
@@ -103,7 +103,7 @@ def test_load_deploy_manifest_fails_closed_on_empty_rows(tmp_path: Path) -> None
 
 def test_load_deploy_manifest_fails_closed_on_missing_artefact(tmp_path: Path) -> None:
     """A manifested file absent from the bundle is refused."""
-    dist = _fake_bundle(tmp_path)
+    dist = _small_bundle(tmp_path)
     (dist / "remoteEntry.js").unlink()
     with pytest.raises(ValueError, match="missing from the bundle: remoteEntry.js"):
         release_tool.load_deploy_manifest(dist)
@@ -111,7 +111,7 @@ def test_load_deploy_manifest_fails_closed_on_missing_artefact(tmp_path: Path) -
 
 def test_load_deploy_manifest_fails_closed_on_digest_drift(tmp_path: Path) -> None:
     """A stale bundle (bytes changed after manifesting) is refused."""
-    dist = _fake_bundle(tmp_path)
+    dist = _small_bundle(tmp_path)
     (dist / "remoteEntry.js").write_text("export{}; // drifted", encoding="utf-8")
     with pytest.raises(ValueError, match="stale bundle: digest drift on remoteEntry.js"):
         release_tool.load_deploy_manifest(dist)
@@ -119,7 +119,7 @@ def test_load_deploy_manifest_fails_closed_on_digest_drift(tmp_path: Path) -> No
 
 def test_bundle_file_table_walks_the_tree_and_excludes_the_manifest(tmp_path: Path) -> None:
     """The file table covers every deployable file, sorted, manifest excluded."""
-    dist = _fake_bundle(tmp_path)
+    dist = _small_bundle(tmp_path)
     rows = release_tool.bundle_file_table(dist)
     paths = [row["path"] for row in rows]
     assert paths == ["assets/panel.js", "index.html", "remoteEntry.js", "wasm/kernel.wasm"]
@@ -139,7 +139,7 @@ def test_bundle_file_table_fails_closed_on_an_empty_tree(tmp_path: Path) -> None
 
 def test_pack_release_tarball_is_deterministic_and_complete(tmp_path: Path) -> None:
     """Packing the same tree twice yields identical bytes; contents verbatim."""
-    dist = _fake_bundle(tmp_path)
+    dist = _small_bundle(tmp_path)
     rows = release_tool.bundle_file_table(dist)
     first = release_tool.pack_release_tarball(dist, rows, tmp_path / "out-a")
     second = release_tool.pack_release_tarball(dist, rows, tmp_path / "out-b")
@@ -156,9 +156,24 @@ def test_pack_release_tarball_is_deterministic_and_complete(tmp_path: Path) -> N
         assert extracted.read() == (dist / "remoteEntry.js").read_bytes()
 
 
+def test_pack_release_tarball_does_not_depend_on_permissions(tmp_path: Path) -> None:
+    """The same files built under two umasks give the same bytes, readable by everybody."""
+    tarballs = []
+    for name, mode in (("private", 0o600), ("shared", 0o664), ("executable", 0o755)):
+        dist = _small_bundle(tmp_path / name)
+        for path in dist.rglob("*"):
+            if path.is_file():
+                path.chmod(mode)
+        files = release_tool.bundle_file_table(dist)
+        tarballs.append(release_tool.pack_release_tarball(dist, files, tmp_path / f"{name}-out"))
+    assert len({tarball.read_bytes() for tarball in tarballs}) == 1
+    with tarfile.open(tarballs[0], mode="r:gz") as archive:
+        assert {member.mode for member in archive} == {0o644}
+
+
 def test_build_release_manifest_carries_the_contract_fields(tmp_path: Path) -> None:
     """The manifest carries version, tag, bundle digest, files, provenance."""
-    dist = _fake_bundle(tmp_path)
+    dist = _small_bundle(tmp_path)
     deploy_manifest = release_tool.load_deploy_manifest(dist)
     rows = release_tool.bundle_file_table(dist)
     manifest = release_tool.build_release_manifest(
@@ -194,7 +209,7 @@ def test_write_release_manifest_emits_sorted_json(tmp_path: Path) -> None:
     assert path.name == release_tool.DEPLOY_MANIFEST_NAME
 
 
-def _fake_capability_manifest(tmp_path: Path, studio: str = "scpn-quantum-control") -> Path:
+def _capability_manifest_source(tmp_path: Path, studio: str = "scpn-quantum-control") -> Path:
     """Write a minimal schema-A studio manifest for staging tests."""
     path = tmp_path / "studio_manifest.json"
     path.write_text(
@@ -206,8 +221,8 @@ def _fake_capability_manifest(tmp_path: Path, studio: str = "scpn-quantum-contro
 
 def test_stage_capability_manifest_lands_at_the_bundle_root(tmp_path: Path) -> None:
     """Without a version the committed schema-A manifest is staged verbatim."""
-    dist = _fake_bundle(tmp_path)
-    source = _fake_capability_manifest(tmp_path)
+    dist = _small_bundle(tmp_path)
+    source = _capability_manifest_source(tmp_path)
     staged = release_tool.stage_capability_manifest(dist, source)
     assert staged == dist / release_tool.BUNDLE_MANIFEST_NAME
     assert staged.read_text(encoding="utf-8") == source.read_text(encoding="utf-8")
@@ -215,8 +230,8 @@ def test_stage_capability_manifest_lands_at_the_bundle_root(tmp_path: Path) -> N
 
 def test_stage_capability_manifest_stamps_the_release_version(tmp_path: Path) -> None:
     """The staged copy carries the resolved release version; the source is untouched."""
-    dist = _fake_bundle(tmp_path)
-    source = _fake_capability_manifest(tmp_path)
+    dist = _small_bundle(tmp_path)
+    source = _capability_manifest_source(tmp_path)
     before = source.read_text(encoding="utf-8")
     staged = release_tool.stage_capability_manifest(dist, source, version="0.10.2")
     payload = json.loads(staged.read_text(encoding="utf-8"))
@@ -227,15 +242,15 @@ def test_stage_capability_manifest_stamps_the_release_version(tmp_path: Path) ->
 
 def test_stage_capability_manifest_fails_closed_on_missing_source(tmp_path: Path) -> None:
     """A missing committed manifest is refused."""
-    dist = _fake_bundle(tmp_path)
+    dist = _small_bundle(tmp_path)
     with pytest.raises(ValueError, match="capability manifest missing"):
         release_tool.stage_capability_manifest(dist, tmp_path / "absent.json")
 
 
 def test_stage_capability_manifest_fails_closed_on_a_foreign_studio(tmp_path: Path) -> None:
     """A manifest naming a different studio is refused (stage-gate contract)."""
-    dist = _fake_bundle(tmp_path)
-    source = _fake_capability_manifest(tmp_path, studio="someone-else")
+    dist = _small_bundle(tmp_path)
+    source = _capability_manifest_source(tmp_path, studio="someone-else")
     with pytest.raises(ValueError, match="names 'someone-else'"):
         release_tool.stage_capability_manifest(dist, source)
 
@@ -262,8 +277,8 @@ def test_main_packages_the_release_triple(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The CLI packs tarball + manifest + descriptor and all digests agree."""
-    dist = _fake_bundle(tmp_path)
-    source = _fake_capability_manifest(tmp_path)
+    dist = _small_bundle(tmp_path)
+    source = _capability_manifest_source(tmp_path)
     out = tmp_path / "release"
     exit_code = release_tool.main(
         ["--dist-dir", str(dist), "--out-dir", str(out), "--capability-manifest", str(source)]
@@ -299,8 +314,8 @@ def test_main_packages_the_release_triple(
 
 def test_main_studio_version_override_drives_all_outputs(tmp_path: Path) -> None:
     """The tag-derived version overrides the pyproject default everywhere."""
-    dist = _fake_bundle(tmp_path)
-    source = _fake_capability_manifest(tmp_path)
+    dist = _small_bundle(tmp_path)
+    source = _capability_manifest_source(tmp_path)
     out = tmp_path / "release"
     exit_code = release_tool.main(
         [

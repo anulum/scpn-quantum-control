@@ -100,6 +100,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 - The record of a failed browser journey holds `hidden_failures`: the errors that its last error replaced.
 - The tests of the symmetry-decay fit compare the native engine with the fallback in an environment without the engine.
   Their budgets count processor time. The CI job of the mitigation product installs the engine.
+- The archive of a Studio release no longer depends on the file permissions of the machine that built it.
 - All web tests share one limit, ten minutes for a test and five for a wait. It ends only a test that hangs.
 - A test covers the FRC solver that the caller has on the import path already.
 - Two tests share their plan and their register through module fixtures.

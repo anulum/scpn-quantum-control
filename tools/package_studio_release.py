@@ -244,12 +244,14 @@ def stage_capability_manifest(
 
 
 def _deterministic_member(member: tarfile.TarInfo) -> tarfile.TarInfo:
-    """Zero the owner and timestamp of a tar member for reproducible packing."""
+    """Set owner, timestamp and permissions of a tar member so that only its content counts."""
     member.uid = 0
     member.gid = 0
     member.uname = ""
     member.gname = ""
     member.mtime = 0
+    # The permissions on disk follow the umask of whoever built the bundle.
+    member.mode = 0o644
     return member
 
 
