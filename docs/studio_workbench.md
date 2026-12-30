@@ -96,7 +96,8 @@ to it: program source, compiler trace, workflow graph, job request, both sides
 of a run comparison, method comparison, result and evidence imports, the four
 imports of Devices & Operations and the filters of the capability catalogue.
 The view says that it shows kept text and offers **Discard kept ...** to put the
-original back. Only the text is kept, never its verdict: inspect, preview or
+original back; a run comparison offers **Use current workspace as ...** instead.
+Only the text is kept, never its verdict: inspect, preview or
 compile it again. A workflow graph gets its text back only while the workspace
 shows the graph that the text began from, and a saved graph is no longer kept.
 The text stays in the memory of the page. It is not stored in the browser, the

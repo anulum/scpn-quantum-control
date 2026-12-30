@@ -477,7 +477,9 @@ def _check_meaning_refusals(page: Page, panel: Locator, original: str, saved: st
 
 
 def _check_retained(page: Page, panel: Locator, saved: str, target: str) -> dict[str, object]:
-    """Refuse a malformed candidate, reload, reopen and find the exact archive kept.
+    """Refuse a malformed candidate, leave it unfinished and find the exact archive kept.
+
+    The view keeps the unfinished text until the reader takes the workspace again.
 
     Parameters
     ----------
@@ -510,7 +512,10 @@ def _check_retained(page: Page, panel: Locator, saved: str, target: str) -> dict
     ).to_contain_text("Restored exact saved workspace")
     assert _archive(page) == saved
     _navigate(page, "Compare")
-    expect(page.get_by_label("Candidate archive JSON", exact=True)).to_have_value(saved)
+    candidate = page.get_by_label("Candidate archive JSON", exact=True)
+    expect(candidate).to_have_value("{")
+    panel.get_by_role("button", name="Use current workspace as candidate").click()
+    expect(candidate).to_have_value(saved)
     assert _archive(page) == saved
     wait_for_worker_disposal(page)
     return {
