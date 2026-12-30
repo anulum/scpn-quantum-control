@@ -106,8 +106,8 @@ def test_loaded_public_routes_capture_identical_programs() -> None:
     assert direct.whole_program_value_and_grad is facade.whole_program_value_and_grad
 
 
-def _exercise_reload(owner: str) -> None:
-    """Reload a public owner while retaining custom transforms and other families."""
+def _exercise_reload(owner: str) -> dict[str, object]:
+    """Reload a public owner beside a custom transform and report the program captured after it."""
     module = importlib.import_module(owner)
     from scpn_quantum_control.program_ad_registry import DEFAULT_CUSTOM_DERIVATIVE_REGISTRY
 
@@ -129,11 +129,12 @@ def _exercise_reload(owner: str) -> None:
         assert before_reload.keys() == after_reload.keys()
         assert all(after_reload[key] is value for key, value in before_reload.items())
         assert registry.require(custom.identity) is custom.derivative_rule
-        _exercise_route(_ROUTES[0])
+        return _exercise_route(_ROUTES[0])
     finally:
         registry.register_transform(original, overwrite=True)
 
 
 def test_facade_reload_preserves_user_transform() -> None:
     """Keep user transforms across facade reload without replacing API class objects."""
-    _exercise_reload(_ROUTES[1])
+    before = _exercise_route(_ROUTES[0])
+    assert _exercise_reload(_ROUTES[1]) == before

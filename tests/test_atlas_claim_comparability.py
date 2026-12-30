@@ -17,7 +17,6 @@ from typing import cast
 import pytest
 from _script_process import run_script
 
-import tools.studio_atlas_claim_comparison as comparison_tool
 from scpn_quantum_control.atlas.comparability import (
     RECORD_DIGEST_SCHEMA,
     VALUES_SCHEMA,
@@ -306,7 +305,9 @@ def sourced(root: Path, **overrides: object) -> ComparableValue:
 
 
 def test_a_value_equal_to_its_cited_fields_is_verified(tmp_path: Path) -> None:
-    """Numbers equal to the cited committed fields pass; a value without numbers needs no pointer.
+    """Numbers equal to the cited fields pass, and one that differs behind them is still refused.
+
+    A value without numbers needs no pointer.
 
     Parameters
     ----------
@@ -320,6 +321,8 @@ def test_a_value_equal_to_its_cited_fields_is_verified(tmp_path: Path) -> None:
     verify_value_sources(
         [parse_comparable_value(payload(estimate=None, interval=None, source=source))], tmp_path
     )
+    with pytest.raises(ComparabilityError, match="estimate differs from result.diff"):
+        verify_value_sources([sourced(tmp_path), sourced(tmp_path, estimate=0.26)], tmp_path)
 
 
 @pytest.mark.parametrize(
@@ -574,30 +577,32 @@ def test_the_script_entry_point_checks_the_committed_record() -> None:
     assert result.returncode == 0, result.stderr
 
 
-def test_a_refused_declaration_writes_nothing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_refused_declaration_writes_nothing(tmp_path: Path) -> None:
     """A declared number that differs from its source leaves the prior record byte for byte.
 
     Parameters
     ----------
     tmp_path : Path
-        Holds the tampered declaration and the prior record.
-    monkeypatch : pytest.MonkeyPatch
-        Points the tool at the tampered declaration.
+        Holds a copy of the tool with its declaration, the cited analyses and the record.
 
     """
     document = json.loads(VALUES_PATH.read_text(encoding="utf-8"))
+    cited = {REPO_ROOT / value["source"]["path"] for value in document["values"]}
+    tool = REPO_ROOT / "tools/studio_atlas_claim_comparison.py"
+    for original in (tool, VALUES_PATH, DEFAULT_PATH, *cited):
+        copy = tmp_path / original.relative_to(REPO_ROOT)
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        copy.write_bytes(original.read_bytes())
+    script = tmp_path / tool.relative_to(REPO_ROOT)
+    untouched = run_script(script, "--check")
+    assert untouched.returncode == 0, untouched.stderr
+
     document["values"][0]["estimate"] = 0.5
-    tampered = tmp_path / "values.json"
-    tampered.write_text(json.dumps(document), encoding="utf-8")
-    prior = tmp_path / "comparisons.json"
-    prior.write_bytes(DEFAULT_PATH.read_bytes())
-    monkeypatch.setattr(comparison_tool, "VALUES_PATH", tampered)
+    declaration = tmp_path / VALUES_PATH.relative_to(REPO_ROOT)
+    declaration.write_text(json.dumps(document), encoding="utf-8")
+    refused = run_script(script, "--write")
 
-    with pytest.raises(
-        ComparabilityError, match="estimate differs from primary_sign_replication.leak_even"
-    ):
-        main(["--write", "--json-path", str(prior)])
-
-    assert prior.read_bytes() == DEFAULT_PATH.read_bytes()
+    assert refused.returncode == 1
+    assert "estimate differs from primary_sign_replication.leak_even" in refused.stderr
+    record = tmp_path / DEFAULT_PATH.relative_to(REPO_ROOT)
+    assert record.read_bytes() == DEFAULT_PATH.read_bytes()
