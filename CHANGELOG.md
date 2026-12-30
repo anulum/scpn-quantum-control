@@ -99,8 +99,9 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 - The commands in the texts and in the summaries that the benchmark scripts write no longer carry the paths of one
   computer. `scripts/wsl_bootstrap.sh` finds the checkout by its own place.
 - The texts name no internal document that a reader cannot open.
-- The locks of the CI images and of the IQM kit take `coverage` 7.18.1, `sse-starlette` 4.0.4, `types-protobuf`
-  7.37.0.20261227 and `types-tqdm` 4.70.0.20261227.
+- The locks of the CI images and of the provider kits take `coverage` 7.18.1, `sse-starlette` 5.0.0, `annotated-types`
+  0.9.0, `pybase64` 1.6.0, `kirin-toolchain` 0.23.1, `optype` 0.20.1, `python-debian` 1.2.0, `types-protobuf`
+  7.37.0.20261227, `types-PyYAML` 6.0.12.20261229 and `types-tqdm` 4.70.0.20261227.
 - The guides of the layout methods and of the XY compiler, the preregistration of the layout relaxation and the roadmap
   state the new measurements. The relaxation shows no gain again (0 wins, 4 ties, 7 losses), and the decision on the
   native decomposition is `blocked_no_resource_gain_vs_current_xy`.
@@ -123,7 +124,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 - `dependency_versions` of the decisive-run harness accepts the distribution names to look up.
 - A `QFIResult` refuses the eigenvalues of a matrix that is no metric.
 - Every Python lock is resolved again, among others with Qiskit 2.6.3, Qiskit Aer 0.18.4, `qiskit-ibm-runtime` 0.50.1,
-  JAX 0.12.2, PyTorch 2.16.0, TensorFlow 2.22.1, `amazon-braket-sdk` 1.129.0, `boto3` 1.45.8, `pyquil` 4.24.0,
+  JAX 0.12.2, PyTorch 2.16.0, TensorFlow 2.22.1, `amazon-braket-sdk` 1.129.0, `boto3` 1.45.10, `pyquil` 4.24.0,
   `samplomatic` 0.22, `dwave-cloud-client` 0.14.11 and `hypothesis` 6.179.0. `iqm-client` stays at 35.0.3.
 - The `docs` extra and `oscillatools` admit `pymdown-extensions` up to 14, and the `jax` extra `flatbuffers` 26. The
   hardware guide names the open advisories of the D-Wave and IBM dependencies.

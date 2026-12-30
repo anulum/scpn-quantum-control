@@ -20,10 +20,10 @@ SCPN Quantum Control — Differentiable external-validation environment lock
 |---|---|---|---|
 | `pyproject.toml` | Package metadata and bounded dependency ranges | `cb3b42b0d43a95b45d0197a700d57e9df00c9a73996cea3c9848e93fa2e3a58b` | 0 |
 | `requirements.txt` | Runtime dependency lock input | `9e5430a8f83db5b207cdedd7c81bfe62d433d1138d0bdd81012340f8ac6e2a9e` | 11 |
-| `requirements-dev.txt` | Developer verification dependency lock input | `1d942bc0b6af3557ec8c599a4b079c9d9c396bc327d4366d7ed45f31fc34d8ae` | 35 |
+| `requirements-dev.txt` | Developer verification dependency lock input | `84d32a5a10fad7eccee582680750f5e64c2e90db3aa98d06221a6467d0dacc2d` | 35 |
 | `requirements-ci-cross-platform-smoke.txt` | Cross-platform smoke CI lockfile | `4bffb9e21ed32257fec19bef37b67b19bb02834fab81f5f2aa410fbcc3b8dd78` | 17 |
-| `requirements-ci-py312-linux.txt` | Python 3.12 Linux CI lockfile | `56845acfdf47c3dfe10780e4010beec69e89271c6297a31025c353014fb43ba4` | 162 |
-| `requirements-ci-py313-linux.txt` | Python 3.13 Linux CI lockfile | `1307dd0114babf68061d12778bba90536a573a27aac3a47846b23fdfe686341d` | 162 |
-| `requirements-ci-py315-linux.txt` | Python 3.15 Linux CI lockfile | `6d39c143bbe85f8c7f0416121ff64d3bed4659adcb846f3722b01b4aa4626a13` | 162 |
+| `requirements-ci-py312-linux.txt` | Python 3.12 Linux CI lockfile | `63198d3384ea0e23ee5fd67d87947a5d721c9ce10eed6d0541a89bafa239029f` | 162 |
+| `requirements-ci-py313-linux.txt` | Python 3.13 Linux CI lockfile | `9a5e6788eef45d8de8ebc4d6edc0ef24d8cfcb3d857cad1e4e3715b72f60d646` | 162 |
+| `requirements-ci-py315-linux.txt` | Python 3.15 Linux CI lockfile | `27efabe857bfd519df168b31dc5427f58c68c3153e9a6043e4ad0943eb27e6ac` | 162 |
 | `data/differentiable_phase_qnode/local_benchmark_20260616T0955Z/framework_overlay_freeze.txt` | CPU framework overlay freeze used for JAX, PyTorch, TensorFlow, and PennyLane rows | `11a15a483d2f8f602b8d052dc1cf0824d37a86a47853a66b1cda1ed93caa56c6` | 54 |
 | `data/differentiable_phase_qnode/local_benchmark_20260616T0955Z/enzyme_py39_freeze.txt` | Python 3.9 Enzyme/JAX runner freeze used for installed-toolchain hard-gap evidence | `2770738675e8ac3fbf3edd5f8b004a3c0d2621fd3324b77aa3a238437b947d32` | 10 |
