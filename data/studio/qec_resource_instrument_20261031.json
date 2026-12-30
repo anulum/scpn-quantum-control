@@ -777,39 +777,39 @@
     "aggregates": [
       {
         "decoder": "physics_aware_mwpm",
-        "failures": 79,
+        "failures": 77,
         "family": "dla_parity",
         "label": "n4_even_signal",
-        "lower": 0.0195929058296546,
+        "lower": 0.019035302903548827,
         "method": "clopper_pearson_exact",
         "noise_model": "depolarising_1pct",
-        "rate": 0.0246875,
+        "rate": 0.0240625,
         "trials": 3200,
-        "upper": 0.030674075758178924
+        "upper": 0.02998325315370375
       },
       {
         "decoder": "physics_feature_disabled",
-        "failures": 41,
+        "failures": 34,
         "family": "dla_parity",
         "label": "n4_even_signal",
-        "lower": 0.00920973517634714,
+        "lower": 0.00736903163616809,
         "method": "clopper_pearson_exact",
         "noise_model": "depolarising_1pct",
-        "rate": 0.0128125,
+        "rate": 0.010625,
         "trials": 3200,
-        "upper": 0.017341832416938055
+        "upper": 0.014815991673111768
       },
       {
         "decoder": "standard_mwpm",
-        "failures": 41,
+        "failures": 34,
         "family": "dla_parity",
         "label": "n4_even_signal",
-        "lower": 0.00920973517634714,
+        "lower": 0.00736903163616809,
         "method": "clopper_pearson_exact",
         "noise_model": "depolarising_1pct",
-        "rate": 0.0128125,
+        "rate": 0.010625,
         "trials": 3200,
-        "upper": 0.017341832416938055
+        "upper": 0.014815991673111768
       },
       {
         "decoder": "unencoded_physical",
@@ -873,15 +873,15 @@
       },
       {
         "decoder": "physics_aware_mwpm",
-        "failures": 54,
+        "failures": 55,
         "family": "dla_parity",
         "label": "n4_even_signal",
-        "lower": 0.0127017880831886,
+        "lower": 0.012973548207259308,
         "method": "clopper_pearson_exact",
         "noise_model": "readout_biased_1p5pct",
-        "rate": 0.016875,
+        "rate": 0.0171875,
         "trials": 3200,
-        "upper": 0.02196145886915708
+        "upper": 0.022313761044425548
       },
       {
         "decoder": "physics_feature_disabled",
@@ -921,39 +921,39 @@
       },
       {
         "decoder": "physics_aware_mwpm",
-        "failures": 79,
+        "failures": 77,
         "family": "dla_parity",
         "label": "n4_odd_signal",
-        "lower": 0.0195929058296546,
+        "lower": 0.019035302903548827,
         "method": "clopper_pearson_exact",
         "noise_model": "depolarising_1pct",
-        "rate": 0.0246875,
+        "rate": 0.0240625,
         "trials": 3200,
-        "upper": 0.030674075758178924
+        "upper": 0.02998325315370375
       },
       {
         "decoder": "physics_feature_disabled",
-        "failures": 41,
+        "failures": 34,
         "family": "dla_parity",
         "label": "n4_odd_signal",
-        "lower": 0.00920973517634714,
+        "lower": 0.00736903163616809,
         "method": "clopper_pearson_exact",
         "noise_model": "depolarising_1pct",
-        "rate": 0.0128125,
+        "rate": 0.010625,
         "trials": 3200,
-        "upper": 0.017341832416938055
+        "upper": 0.014815991673111768
       },
       {
         "decoder": "standard_mwpm",
-        "failures": 41,
+        "failures": 34,
         "family": "dla_parity",
         "label": "n4_odd_signal",
-        "lower": 0.00920973517634714,
+        "lower": 0.00736903163616809,
         "method": "clopper_pearson_exact",
         "noise_model": "depolarising_1pct",
-        "rate": 0.0128125,
+        "rate": 0.010625,
         "trials": 3200,
-        "upper": 0.017341832416938055
+        "upper": 0.014815991673111768
       },
       {
         "decoder": "unencoded_physical",
@@ -1017,15 +1017,15 @@
       },
       {
         "decoder": "physics_aware_mwpm",
-        "failures": 54,
+        "failures": 55,
         "family": "dla_parity",
         "label": "n4_odd_signal",
-        "lower": 0.0127017880831886,
+        "lower": 0.012973548207259308,
         "method": "clopper_pearson_exact",
         "noise_model": "readout_biased_1p5pct",
-        "rate": 0.016875,
+        "rate": 0.0171875,
         "trials": 3200,
-        "upper": 0.02196145886915708
+        "upper": 0.022313761044425548
       },
       {
         "decoder": "physics_feature_disabled",
@@ -1071,12 +1071,12 @@
       "QPU submission authorisation",
       "quantum advantage"
     ],
-    "bundle_digest": "sha256:14fe7a02de0425a9d946e19708e5024532b6eddd80a7579c918e7e78baba43c9",
+    "bundle_digest": "sha256:55254fcb34c91246ddff9665a42f9888788a306175bf5af901c038322f138dc1",
     "bundle_schema": "studio.qec-readiness.v1",
     "decision": "blocked_physics_aware_decoder_did_not_beat_baselines",
     "distance": 3,
     "hardware_logical_error_reduction": "not measured",
-    "source": "data/phase3_multicircuit_qec/qec_readiness_2026-05-07.json",
+    "source": "data/phase3_multicircuit_qec/qec_readiness_2026-12-30.json",
     "supported": [
       "distance-3 surface-code offline logical-failure comparison",
       "decoder ablation against a K-matrix-weighted feature",

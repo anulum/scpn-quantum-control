@@ -27,6 +27,14 @@ The primal path decodes vertex syndromes for X-error correction. The dual path
 decodes plaquette syndromes for Z-error correction. Residual syndromes and
 non-trivial toric homology cycles are rejected by `decode_and_correct`.
 
+A residual without a syndrome is harmless when stabilizers generate it:
+plaquettes for an X residual, vertex stars for a Z residual. The two residuals
+therefore cross different seams. The tests decide all 1,024 such chains of the
+distance-3 code for each kind and compare the answer with the 256 that
+stabilizers generate. Up to release 1.4.1 both residuals were tested at the seams
+of X residuals: for Z residuals 192 harmless chains counted as failures and 192
+logical failures as successes.
+
 For lattice dimension `d`, the wrapper allocates `2*d**2` data qubits and
 returns two `d**2`-entry syndromes. Error and correction vectors are binary
 `int8` arrays. The low-level constructor does not enforce a distance bound;

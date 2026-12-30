@@ -4,7 +4,7 @@ The primary navigation stays intentionally compact. This catalog keeps every
 public guide, evidence note, contract, campaign protocol, and reference page
 discoverable without crowding the main learning path.
 
-Current inventory: **386 public pages**; **164** are in the
+Current inventory: **387 public pages**; **164** are in the
 primary navigation and the remainder are indexed here.
 
 Labels marked `catalog` are intentionally outside the primary navigation; they
@@ -121,6 +121,7 @@ are still built, link-checked, searchable, and public.
 | [Phase 3 Layer-Selective Comparator Matrix](campaigns/phase3_layer_layout_comparator_matrix_2026-05-07.md) | catalog | Date: 2026-05-07 |
 | [Phase 3 Layer-Selective Readiness Manifest](campaigns/phase3_layer_layout_readiness_2026-05-07.md) | catalog | Date: 2026-05-07 |
 | [Phase 3 Multi-Circuit QEC Readiness](campaigns/phase3_multicircuit_qec_readiness_2026-05-07.md) | catalog | Date: 2026-05-07 |
+| [Phase 3 Multi-Circuit QEC Readiness](campaigns/phase3_multicircuit_qec_readiness_2026-12-30.md) | catalog | Date: 2026-12-30 |
 | [Phase 3 Multi-Device DLA Manifest](campaigns/phase3_multidevice_dla_manifest_2026-05-06.md) | catalog | Date: 2026-05-06 |
 | [Phase 3 Native Decomposition Readiness](campaigns/phase3_native_decomposition_readiness_2026-05-07.md) | catalog | Date: 2026-05-07 |
 | [Phase 3 Native Decomposition Readiness](campaigns/phase3_native_decomposition_readiness_2026-12-27.md) | catalog | Date: 2026-12-27 |

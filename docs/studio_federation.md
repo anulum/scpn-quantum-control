@@ -136,7 +136,7 @@ decision, supported/blocked lists):
 
 ```text
 data/phase2_readout_mitigation/phase2_readout_mitigation_summary_2026-05-05.json
-data/phase3_multicircuit_qec/qec_readiness_2026-05-07.json
+data/phase3_multicircuit_qec/qec_readiness_2026-12-30.json
 ```
 
 ## Studio web remote

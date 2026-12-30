@@ -118,8 +118,8 @@ in logical error.
 
 The Studio QEC-readiness bundle applies the same exact interval to each
 committed decoder aggregate, recomputed from that row's failures and trials.
-The artefact stores normal-approximation intervals, which read `[0, 0]` for
-rows with no failures, so the bundle does not carry them.
+It carries no stored interval: those of the first record, of 7 May 2026, are
+normal approximations, which read `[0, 0]` for rows with no failures.
 
 ## Regime boundaries
 

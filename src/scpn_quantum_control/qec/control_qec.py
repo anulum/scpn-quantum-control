@@ -435,26 +435,26 @@ class ControlQEC:
         Parameters
         ----------
         residual_x, residual_z : numpy.ndarray
-            Corrected binary error vectors with length ``2*d**2``.
+            Corrected binary error vectors with length ``2*d**2`` and zero
+            syndrome.
 
         Returns
         -------
         bool
-            True when either residual has odd horizontal or vertical seam
-            parity; otherwise false.
+            True when either residual crosses one of its two seams an odd number
+            of times; otherwise false.
 
         Notes
         -----
-        Horizontal winding is the parity of ``h(r, 0) = 2*r*d`` over rows.
-        Vertical winding is the parity of ``v(0, c) = 2*c + 1`` over columns.
+        A residual is harmless when stabilizers generate it: plaquettes for an X
+        residual, vertex stars for a Z residual. A seam has to meet each of these
+        generators an even number of times, so the two residuals need different
+        seams. A plaquette holds ``h(r, c)`` and ``h(r+1, c)``, which a column of
+        ``h`` edges meets twice; a star holds ``h(r, c)`` and ``h(r, c-1)``, which
+        a row of ``h`` edges meets twice. For ``v`` edges the roles are reversed.
 
         """
         d = self.code.d
-        for residual in (residual_x, residual_z):
-            # Horizontal winding: h-edges crossing column 0→1 boundary
-            if sum(int(residual[2 * r * d]) for r in range(d)) % 2 == 1:
-                return True
-            # Vertical winding: v-edges crossing row 0→1 boundary
-            if sum(int(residual[2 * c + 1]) for c in range(d)) % 2 == 1:
-                return True
-        return False
+        x, z = residual_x.reshape(d, d, 2), residual_z.reshape(d, d, 2)
+        seams = (x[:, 0, 0], x[0, :, 1], z[0, :, 0], z[:, 0, 1])
+        return any(int(seam.sum()) % 2 == 1 for seam in seams)

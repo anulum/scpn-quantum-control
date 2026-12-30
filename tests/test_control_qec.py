@@ -59,25 +59,19 @@ def test_simulate_errors_shape() -> None:
     assert err_z.shape == (18,)
 
 
-def test_simulate_errors_uses_default_rng(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Omitted RNG uses NumPy default_rng and preserves binary int8 output."""
-    calls = []
-
-    class FakeRng:
-        def binomial(self, n: int, p: float, size: int) -> NDArray[np.int_]:
-            calls.append((n, p, size))
-            return np.arange(size) % 2
-
-    monkeypatch.setattr(np.random, "default_rng", lambda: FakeRng())
-
-    qec = ControlQEC(distance=3)
-    err_x, err_z = qec.simulate_errors(0.125)
-
-    assert calls == [(1, 0.125, 18), (1, 0.125, 18)]
-    assert err_x.dtype == np.int8
-    assert err_z.dtype == np.int8
-    assert np.array_equal(err_x, np.arange(18, dtype=np.int8) % 2)
-    assert np.array_equal(err_z, np.arange(18, dtype=np.int8) % 2)
+def test_simulate_errors_without_a_generator() -> None:
+    """Without a generator each call draws fresh binary vectors, and the probability is the one given."""
+    qec = ControlQEC(distance=5)
+    draws = [qec.simulate_errors(0.5) for _ in range(4)]
+    for err_x, err_z in draws:
+        for errors in (err_x, err_z):
+            assert errors.dtype == np.int8
+            assert errors.shape == (50,)
+            assert set(errors.tolist()) <= {0, 1}
+    # Eight vectors of fifty fair draws are equal with a probability below 2**-49.
+    assert len({errors.tobytes() for pair in draws for errors in pair}) > 1
+    assert all(not errors.any() for errors in qec.simulate_errors(0.0))
+    assert all(errors.all() for errors in qec.simulate_errors(1.0))
 
 
 def test_decode_returns_correction() -> None:
@@ -187,24 +181,66 @@ def test_d5_beats_d3_below_threshold() -> None:
     assert ok5 >= ok3 - 10  # d=5 at least within noise of d=3
 
 
-def test_logical_error_detected_shifted_cycle() -> None:
-    """Logical operators at any row/column must be detected, not just row/col 0."""
-    d = 5
+def _combinations(generators: NDArray[np.int8]) -> set[bytes]:
+    """Return every sum modulo two of the given rows."""
+    sums = {bytes(generators.shape[1])}
+    for row in generators:
+        sums |= {(np.frombuffer(known, dtype=np.int8) ^ row).tobytes() for known in sums}
+    return sums
+
+
+@pytest.mark.parametrize("sector", ["X", "Z"])
+def test_decision_agrees_with_the_homology_of_every_closed_chain(sector: str) -> None:
+    """Accept a closed chain of the distance-3 code exactly when stabilisers generate it.
+
+    The check vectors of the other kind generate the harmless chains: plaquettes for X errors,
+    vertex stars for Z errors. Of the 1,024 chains without a syndrome 256 are harmless.
+    """
+    qec = ControlQEC(distance=3)
+    n_data = qec.code.num_data
+    checks, stabilisers = (
+        (qec.code.Hx, qec.code.Hz) if sector == "X" else (qec.code.Hz, qec.code.Hx)
+    )
+    every = ((np.arange(2**n_data)[:, None] >> np.arange(n_data)) & 1).astype(np.int8)
+    closed = every[~((every @ checks.T) % 2).any(axis=1)]
+    harmless = _combinations(stabilisers)
+    zero = np.zeros(n_data, dtype=np.int8)
+    accepted = {
+        chain.tobytes()
+        for chain in closed
+        if qec.decode_and_correct(*((chain, zero) if sector == "X" else (zero, chain)))
+    }
+    assert (len(closed), len(harmless)) == (1024, 256)
+    assert accepted == harmless
+
+
+@pytest.mark.parametrize("d", [3, 5])
+def test_every_wrapped_cycle_is_a_logical_error(d: int) -> None:
+    """Cycles around the torus are refused at every position, and pairs of parallel ones are not."""
     qec = ControlQEC(distance=d)
-    N = 2 * d**2
-    zero = np.zeros(N, dtype=np.int8)
+    n_data = qec.code.num_data
+    zero = np.zeros(n_data, dtype=np.int8)
 
-    for row in range(d):
-        cycle = np.zeros(N, dtype=np.int8)
-        for c in range(d):
-            cycle[2 * (row * d + c)] = 1  # h(row, c)
-        assert qec._has_logical_error(cycle, zero), f"missed horizontal cycle at row {row}"
+    def cycle(kind: int, index: int, *, along_row: bool) -> NDArray[np.int8]:
+        chain = np.zeros((d, d, 2), dtype=np.int8)
+        chain[(index, slice(None), kind) if along_row else (slice(None), index, kind)] = 1
+        return chain.reshape(n_data)
 
-    for col in range(d):
-        cycle = np.zeros(N, dtype=np.int8)
-        for r in range(d):
-            cycle[2 * (r * d + col) + 1] = 1  # v(r, col)
-        assert qec._has_logical_error(cycle, zero), f"missed vertical cycle at col {col}"
+    # An X chain runs along its edges: h edges of a row, v edges of a column. A Z chain crosses its
+    # edges: h edges of a column, v edges of a row.
+    for kind, along_row in ((0, True), (1, False)):
+        for index in range(d):
+            x_cycle = cycle(kind, index, along_row=along_row)
+            z_cycle = cycle(kind, index, along_row=not along_row)
+            assert not qec.decode_and_correct(x_cycle, zero)
+            assert not qec.decode_and_correct(zero, z_cycle)
+            parallel = (index + 1) % d
+            assert qec.decode_and_correct(
+                x_cycle ^ cycle(kind, parallel, along_row=along_row), zero
+            )
+            assert qec.decode_and_correct(
+                zero, z_cycle ^ cycle(kind, parallel, along_row=not along_row)
+            )
 
 
 def test_decode_odd_defects() -> None:
@@ -232,25 +268,16 @@ def test_correction_residual_syndrome() -> None:
     assert isinstance(result, bool)
 
 
-def test_uncleared_syndrome_rejects_failed_decoder(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A decoder correction that leaves syndrome defects is rejected."""
-    qec = ControlQEC(distance=3)
-    n_data = qec.code.num_data
-    err_x = np.zeros(n_data, dtype=np.int8)
-    err_x[0] = 1
-    err_z = np.zeros(n_data, dtype=np.int8)
-    syn_z, syn_x = qec.get_syndrome(err_x, err_z)
-
-    def no_correction(syndrome: NDArray[np.float64], dual: bool = False) -> NDArray[np.float64]:
-        assert syndrome.shape == syn_z.shape
-        assert isinstance(dual, bool)
-        return np.zeros(n_data, dtype=np.int8)
-
-    monkeypatch.setattr(qec.decoder, "decode", no_correction)
-
-    assert np.sum(syn_z) == 2
-    assert np.sum(syn_x) == 0
-    assert not qec.decode_and_correct(err_x, err_z)
+def test_uncleared_syndrome_is_refused() -> None:
+    """A correction that leaves a syndrome fails: on one site every single error has one defect."""
+    qec = ControlQEC(distance=1)
+    zero = np.zeros(2, dtype=np.int8)
+    error = np.array([1, 0], dtype=np.int8)
+    syn_z, syn_x = qec.get_syndrome(error, zero)
+    assert (syn_z.tolist(), syn_x.tolist()) == ([1], [0])
+    assert not qec.decode_and_correct(error, zero)
+    assert not qec.decode_and_correct(zero, error)
+    assert qec.decode_and_correct(zero, zero)
 
 
 def test_single_z_error_corrected() -> None:
@@ -258,7 +285,7 @@ def test_single_z_error_corrected() -> None:
     for d in (3, 5):
         qec = ControlQEC(distance=d)
         N = 2 * d**2
-        for qubit in range(min(N, 10)):
+        for qubit in range(N):
             err_x = np.zeros(N, dtype=np.int8)
             err_z = np.zeros(N, dtype=np.int8)
             err_z[qubit] = 1
@@ -272,7 +299,7 @@ def test_single_x_error_corrected() -> None:
     for d in (3, 5):
         qec = ControlQEC(distance=d)
         N = 2 * d**2
-        for qubit in range(min(N, 10)):
+        for qubit in range(N):
             err_x = np.zeros(N, dtype=np.int8)
             err_x[qubit] = 1
             err_z = np.zeros(N, dtype=np.int8)

@@ -1256,7 +1256,12 @@ explicit QPU-time estimate before submission.
   `blocked_physics_aware_decoder_did_not_beat_baselines`. Hardware
   execution is not promoted because the physics-aware decoder did not
   beat the standard decoder and its own feature-disabled ablation under
-  the preregistered logical metric.
+  the preregistered logical metric. Corrected 2026-12-30: the decoder had
+  tested Z residuals at the seams of X residuals. The new record
+  `data/phase3_multicircuit_qec/qec_readiness_2026-12-30.json` counts 34
+  instead of 41 failures of the standard decoder and 77 instead of 79 of
+  the physics-aware one in 3,200 trials of 1 % depolarising noise; the
+  decision is the same.
 - [x] **Multi-circuit QEC offline-boundary terminology hardening.**
   Implemented 2026-05-12:
   the readiness generator and committed artefacts now identify the

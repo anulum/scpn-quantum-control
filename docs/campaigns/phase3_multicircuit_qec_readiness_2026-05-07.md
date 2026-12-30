@@ -10,6 +10,10 @@
 
 Date: 2026-05-07
 
+Replaced by the [record of 30 December 2026](phase3_multicircuit_qec_readiness_2026-12-30.md). The
+decoder of this record tested Z residuals at the seams of X residuals, so some
+failure counts are wrong by a few in 3,200. The decision is the same.
+
 ## Decision
 
 - Readiness decision: `blocked_physics_aware_decoder_did_not_beat_baselines`

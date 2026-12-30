@@ -128,11 +128,12 @@ def test_zero_failure_rows_carry_an_exact_nonzero_upper_bound() -> None:
     payload = _committed_payload()
     note = qec_readiness_bundle.build_qec_readiness_bundle().claim_boundary.validity_domain.note
     assert note is not None
-    assert "stored normal-approximation intervals are not carried" in note
+    assert "recomputed from the counts; stored intervals are not carried" in note
     zero = [row for row in payload["decoder_aggregates"] if row["failures"] == 0]
-    assert zero and all(row["logical_failure_ci_high"] == 0.0 for row in zero)
+    assert zero
     for row in zero:
         upper = 1.0 - 0.025 ** (1.0 / row["trials"])
+        assert row["logical_failure_ci_high"] == pytest.approx(upper, rel=1e-12)
         entry = (
             f"{row['decoder']}/{row['label']}/{row['noise_model']}: "
             f"0/{row['trials']} failures, upper {upper:.3g}"

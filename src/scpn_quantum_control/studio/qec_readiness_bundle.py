@@ -8,7 +8,7 @@
 """Federate the committed offline QEC-readiness decision as a schema-B bundle.
 
 The Phase 3 multicircuit-QEC readiness artefact
-(``data/phase3_multicircuit_qec/qec_readiness_2026-05-07.json``) records the
+(``data/phase3_multicircuit_qec/qec_readiness_2026-12-30.json``) records the
 offline distance-3 surface-code decoder comparison: logical-failure aggregates
 per decoder, family, label, and noise model, plus the promotion-or-reject
 decision taken **before** any live backend submission. This module federates
@@ -25,10 +25,10 @@ An artefact missing its aggregates, its distance, or its blocked list is
 refused outright.
 
 Each logical-failure rate is restated with an exact Clopper–Pearson bound
-recomputed from that row's own failures and trials. The artefact's stored
-normal-approximation intervals collapse to zero width when no failure was
-observed, so they are not carried. A row whose counts are missing or disagree
-with its rate is refused.
+recomputed from that row's own failures and trials, so no stored interval has to
+be trusted: those of the first record, of 7 May 2026, collapse to zero width when
+no failure was observed. A row whose counts are missing or disagree with its rate
+is refused.
 """
 
 from __future__ import annotations
@@ -68,11 +68,11 @@ from .evidence_bundle import (
 from .verbs import QEC_READINESS_SCHEMA, STUDIO_ID, VALIDATE
 
 DEFAULT_QEC_READINESS_ARTIFACT_PATH = Path(
-    "data/phase3_multicircuit_qec/qec_readiness_2026-05-07.json"
+    "data/phase3_multicircuit_qec/qec_readiness_2026-12-30.json"
 )
 """Repository-relative path of the committed QEC readiness artefact."""
 
-QEC_READINESS_ARTIFACT_ID = "phase3-multicircuit-qec-readiness-2026-05-07"
+QEC_READINESS_ARTIFACT_ID = "phase3-multicircuit-qec-readiness-2026-12-30"
 
 _REGENERATED_BY = "python -m scpn_quantum_control.studio.qec_readiness_bundle"
 
@@ -215,7 +215,7 @@ def build_qec_readiness_bundle(
         f"blocked: {'; '.join(boundary['blocked'])}; "
         "case errors are observed failure fractions of offline samples; exact 95 % "
         "Clopper-Pearson upper bounds recomputed from each row's failures and trials "
-        f"(stored normal-approximation intervals are not carried): {bounds}"
+        f"(recomputed from the counts; stored intervals are not carried): {bounds}"
     )
     return EvidenceBundle(
         schema=QEC_READINESS_SCHEMA,

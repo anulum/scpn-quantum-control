@@ -160,6 +160,12 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Fixed
 
+- `ControlQEC.decode_and_correct` tests a Z residual at the seams of the dual lattice. It had used those of X residuals, so
+  of the 1,024 Z chains without a syndrome at distance 3 it refused 192 harmless ones and accepted 192 logical errors. The
+  releases up to 1.4.1 have this error. X residuals were judged correctly.
+- The offline readiness study of the QEC decoders has a corrected record of 30 December 2026. At 1 % depolarising noise the
+  standard decoder fails in 34 instead of 41 of 3,200 trials and the physics-aware one in 77 instead of 79; the decision
+  against a hardware run is the same. The files of 7 May 2026 stay, and their page names the correction.
 - A restarted job service of the Studio waits for the end of a worker that a crash left behind on a descriptor of the
   process and no longer looks for it every 20 ms.
 - The browser jobs wait until their servers answer. The first page of a source server may take up to 240 seconds.

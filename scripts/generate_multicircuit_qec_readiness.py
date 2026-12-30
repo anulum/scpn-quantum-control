@@ -52,9 +52,10 @@ from scpn_quantum_control.qec.control_qec import ControlQEC
 from scpn_quantum_control.qec.surface_code_upde import SurfaceCodeUPDE
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-TODAY = date(2026, 5, 7).isoformat()
+TODAY = date(2026, 12, 30).isoformat()
+PREDECESSOR = date(2026, 5, 7).isoformat()
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "data" / "phase3_multicircuit_qec"
-DEFAULT_DOCS_DIR = REPO_ROOT / "docs"
+DEFAULT_DOCS_DIR = REPO_ROOT / "docs" / "campaigns"
 SEEDS = tuple(range(20))
 TRIALS_PER_SEED = 160
 DISTANCE = 3
@@ -468,7 +469,7 @@ def _write_csv(path: Path, rows: Sequence[Mapping[str, object]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fieldnames = list(rows[0].keys())
     with path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fieldnames)
+        writer = csv.DictWriter(handle, fieldnames=fieldnames, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 
@@ -493,11 +494,11 @@ def _manifest(
             "<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->",
             # REUSE-IgnoreEnd
             "<!-- Commercial license available -->",
-            "<!-- (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved. -->",
-            "<!-- (c) Code 2020-2026 Miroslav Sotek. All rights reserved. -->",
+            "<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->",
+            "<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->",
             "<!-- ORCID: 0009-0009-3560-0851 -->",
             "<!-- Contact: www.anulum.li | protoscience@anulum.li -->",
-            "<!-- scpn-quantum-control -- multi-circuit QEC readiness manifest -->",
+            "<!-- SCPN Quantum Control — multi-circuit QEC readiness manifest -->",
             "",
             "# Phase 3 Multi-Circuit QEC Readiness",
             "",
@@ -518,10 +519,22 @@ def _manifest(
             f"- Decoder rows: `{_display_path(decoder_path)}`",
             f"- Resource rows: `{_display_path(resource_path)}`",
             "",
+            "## Correction",
+            "",
+            f"The record of {PREDECESSOR} counted some harmless Z residuals as logical",
+            "failures and some logical failures as harmless. The decoder tested a Z residual",
+            "at the seams that belong to X residuals. The sampled errors, the seeds and the",
+            "decoder's corrections are the same here; only that decision differs. The earlier",
+            "files stay as they were published:",
+            "",
+            f"- `data/phase3_multicircuit_qec/qec_readiness_{PREDECESSOR}.json`",
+            f"- `data/phase3_multicircuit_qec/qec_decoder_rows_{PREDECESSOR}.csv`",
+            f"- `data/phase3_multicircuit_qec/qec_resource_rows_{PREDECESSOR}.csv`",
+            "",
             "## Reproduction",
             "",
             "```bash",
-            "./.venv-linux/bin/python scripts/generate_multicircuit_qec_readiness.py",
+            "python scripts/generate_multicircuit_qec_readiness.py",
             "```",
             "",
             "## Boundary",
