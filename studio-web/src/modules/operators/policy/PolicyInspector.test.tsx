@@ -14,6 +14,7 @@ import { canonicalDigest } from "../../../shared/contracts/canonical";
 import { readJson, writeJson } from "../../../shared/contracts/jsonTransport";
 import * as policyApi from "./policyDecision";
 import { PolicyInspector } from "./PolicyInspector";
+import { expectKeptText } from "../../../../test-support/keptText";
 
 afterEach(() => {
   cleanup();
@@ -192,4 +193,8 @@ describe("native operator policy decisions", () => {
       else Reflect.deleteProperty(URL, "revokeObjectURL");
     }
   });
+});
+
+it("keeps unfinished text for the next visit until it is discarded", () => {
+  expectKeptText(<PolicyInspector />, "Operator policy JSON");
 });

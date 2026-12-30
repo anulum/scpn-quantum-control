@@ -12,6 +12,7 @@ import recorded from "../../../../../data/studio/provider_observation_cases.json
 import { requirePresent } from "../../../../test-support/requirePresent";
 import { JobJournal } from "./JobJournal";
 import * as observationApi from "./providerObservation";
+import { expectKeptText } from "../../../../test-support/keptText";
 
 afterEach(() => {
   cleanup();
@@ -165,4 +166,8 @@ it("exports the exact admitted native text and releases the transient browser do
     reader.readAsText(requirePresent(blob));
   });
   expect(exported).toBe(recorded.cases.late_partial);
+});
+
+it("keeps unfinished text for the next visit until it is discarded", () => {
+  expectKeptText(<JobJournal />, "Provider observation JSON");
 });

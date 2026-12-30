@@ -14,6 +14,7 @@ import nativeCases from "../../../../data/studio/compiler_trace_cases.json?raw";
 import { canonicalDigest } from "../../shared/contracts/canonical";
 import { readJson, writeJson } from "../../shared/contracts/jsonTransport";
 import { CompilerTrace } from "./CompilerTrace";
+import { expectKeptText } from "../../../test-support/keptText";
 
 /** Alter an unsigned imported metadata declaration and bind its resulting envelope. */
 async function changedTrace(change: (body: Record<string, unknown>) => void): Promise<string> {
@@ -220,4 +221,8 @@ it("selects native Unicode scalar spans in a CRLF source through the actual text
   const field = screen.getByLabelText("Original compiler source") as HTMLTextAreaElement;
   expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe("h q[0];");
   expect(screen.getByLabelText("Selected original source").textContent).toBe("h q[0];");
+});
+
+it("keeps unfinished text for the next visit until it is discarded", () => {
+  expectKeptText(<CompilerTrace />, "Compiler trace JSON");
 });

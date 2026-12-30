@@ -26,6 +26,7 @@ import { localExperimentCodecs } from "../../shared/experiments/kuramotoArtifact
 import { resultLimits } from "../../shared/results/resultModel";
 import { inspectAnalyseProducer, inspectKuramotoResult } from "../../shared/results/resultSources";
 import { ResultLoader } from "./ResultLoader";
+import { expectKeptText } from "../../../test-support/keptText";
 
 afterEach(cleanup);
 
@@ -405,4 +406,8 @@ it("ignores stale native projection success and failure after changing the origi
     ).toBeNull();
     rendered.unmount();
   }
+});
+
+it("keeps unfinished text for the next visit until it is discarded", () => {
+  expectKeptText(<ResultLoader />, "Result producer JSON");
 });

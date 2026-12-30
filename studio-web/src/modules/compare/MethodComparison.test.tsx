@@ -13,6 +13,7 @@ import captured from "../../../../data/studio/method_comparison_cases.json";
 import { canonicalDigest } from "../../shared/contracts/canonical";
 import { readJson, writeJson } from "../../shared/contracts/jsonTransport";
 import { MethodComparison } from "./MethodComparison";
+import { expectKeptText } from "../../../test-support/keptText";
 
 afterEach(cleanup);
 
@@ -194,4 +195,8 @@ it("holds the prior blocked report when a replacement contradicts its cost permi
   expect(screen.getByRole("table", { name: "All-run method summaries" }).textContent).toBe(
     original,
   );
+});
+
+it("keeps unfinished text for the next visit until it is discarded", () => {
+  expectKeptText(<MethodComparison />, "Native method comparison JSON");
 });

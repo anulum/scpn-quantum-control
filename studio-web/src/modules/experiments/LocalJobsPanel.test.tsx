@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import fixtures from "../../../../data/studio/local_job_transport_fixtures.json";
 import type { Fetch } from "../../shared/transport/localJobs";
 import LocalJobsPanel, { EXAMPLE_REQUEST } from "./LocalJobsPanel";
+import { expectKeptText } from "../../../test-support/keptText";
 
 afterEach(cleanup);
 
@@ -237,4 +238,8 @@ describe("local job panel", () => {
     expect(calls).toEqual([]);
     expect((fixtures as Json)["schema"]).toBe("scpn_qc_local_job_transport_fixtures_v1");
   });
+});
+
+it("keeps unfinished text for the next visit until it is discarded", () => {
+  expectKeptText(<LocalJobsPanel />, "Job request", JSON.stringify(EXAMPLE_REQUEST, null, 2));
 });

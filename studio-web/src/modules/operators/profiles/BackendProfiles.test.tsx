@@ -15,6 +15,7 @@ import { canonicalDigest } from "../../../shared/contracts/canonical";
 import { readJson, writeJson } from "../../../shared/contracts/jsonTransport";
 import * as profileApi from "./backendProfileModel";
 import { BackendProfiles } from "./BackendProfiles";
+import { expectKeptText } from "../../../../test-support/keptText";
 const nativeCases = readJson(casesRaw) as typeof CaseShape;
 afterEach(() => {
   cleanup();
@@ -278,4 +279,8 @@ it("exports the exact admitted text and releases the transient download object",
   expect(click).toHaveBeenCalledOnce();
   expect(revoke).toHaveBeenCalledWith("blob:owned-profile-export");
   expect(blob).not.toBeNull();
+});
+
+it("keeps unfinished text for the next visit until it is discarded", () => {
+  expectKeptText(<BackendProfiles />, "Backend profiles JSON");
 });

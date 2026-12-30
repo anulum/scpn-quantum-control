@@ -15,6 +15,7 @@ import { INITIAL_PROGRAM_SOURCE, ProgramEditor } from "./ProgramEditor";
 import { instantiateProgramCompiler } from "./programCompiler";
 import type { ProgramCompiler } from "./programCompiler";
 import type { ProgramCompileResult } from "../../shared/programs/programSource";
+import { expectKeptText } from "../../../test-support/keptText";
 
 let compiler: ProgramCompiler;
 beforeAll(async () => {
@@ -315,4 +316,8 @@ it("downloads the original source bytes and releases the object URL", async () =
   expect(revoke).toHaveBeenCalledWith("blob:authoring-source");
   expect(screen.getByLabelText("Program source")).toHaveProperty("value", INITIAL_PROGRAM_SOURCE);
   vi.unstubAllGlobals();
+});
+
+it("keeps unfinished text for the next visit until it is discarded", () => {
+  expectKeptText(<ProgramEditor />, "Program source", INITIAL_PROGRAM_SOURCE);
 });

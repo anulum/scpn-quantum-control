@@ -14,6 +14,7 @@ import { readJson, writeJson } from "../../../shared/contracts/jsonTransport";
 import { canonicalDigest } from "../../../shared/contracts/canonical";
 import { OperatorDossier } from "./OperatorDossier";
 import { parseOperatorDossier } from "./operatorDossierModel";
+import { expectKeptText } from "../../../../test-support/keptText";
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -369,4 +370,8 @@ it("keeps the denial click time when the clock steps back during hashing", async
   expect(disabled("Export human review")).toBe(false);
   vi.setSystemTime(new Date("2026-10-04T12:00:00Z"));
   await waitFor(() => expect(status()).toBe("denied"));
+});
+
+it("keeps unfinished text for the next visit until it is discarded", () => {
+  expectKeptText(<OperatorDossier />, "Operator dossier JSON");
 });
