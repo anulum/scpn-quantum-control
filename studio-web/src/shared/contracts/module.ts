@@ -15,7 +15,7 @@ import type { ResourcePlan } from "../resources/admission";
  * A minor step only adds optional contribution points; a major step changes
  * or removes something a module relies on.
  */
-export const MODULE_API_VERSION = "2.2";
+export const MODULE_API_VERSION = "2.3";
 
 const apiVersionPattern = /^(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})$/u;
 
@@ -126,6 +126,12 @@ export interface ModuleCommand {
   readonly id: string;
   /** Searchable menu label. */
   readonly label: string;
+  /**
+   * Further names a reader may search for, such as the public name of a project
+   * whose task this view shows. A match says where to look; it does not say that
+   * the project is installed or that its files can be opened here. Since contract 2.3.
+   */
+  readonly searchTerms?: readonly string[];
   /** Declarative target admitted and dispatched by the shell. */
   readonly action: ModuleCommandAction;
 }
@@ -370,6 +376,35 @@ function requireKnownNeeds(capabilities: readonly ModuleCapability[]): void {
   }
 }
 
+function requireSearchTerms(command: ModuleCommand): void {
+  const terms = command.searchTerms ?? [];
+  if (terms.some((term) => term !== term.trim() || term === "" || term.length > 80))
+    throw new Error(`Command ${command.id} has an empty, padded or overlong search term`);
+  requireDistinct(
+    "search term",
+    terms.map((term) => term.toLowerCase()),
+  );
+}
+
+/**
+ * Tell why a search text finds an entry.
+ *
+ * @param query - What the reader typed; case and surrounding spaces do not matter.
+ * @param shown - The text of the entry that the reader sees.
+ * @param terms - Its further names.
+ * @returns Null when nothing matches, an empty list when the shown text does, else the names that match.
+ */
+export function searchMatch(
+  query: string,
+  shown: string,
+  terms: readonly string[] = [],
+): readonly string[] | null {
+  const wanted = query.trim().toLowerCase();
+  if (shown.toLowerCase().includes(wanted)) return [];
+  const found = terms.filter((term) => term.toLowerCase().includes(wanted));
+  return found.length === 0 ? null : found;
+}
+
 /**
  * Validate modules and derive the stage list and the closed address table.
  *
@@ -440,6 +475,7 @@ export function createModuleRegistry<Services, DocumentServices = Services>(
     contributionOwners.set(slot, new Map(entries));
   }
   for (const command of commands) {
+    requireSearchTerms(command);
     const action = command.action;
     if (action.kind === "navigate") {
       const path = `/${action.stage}${action.instrument === null ? "" : `/${action.instrument}`}`;

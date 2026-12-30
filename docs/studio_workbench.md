@@ -103,6 +103,12 @@ The text stays in the memory of the page. It is not stored in the browser, the
 address or the workspace archive, and a reload forgets it. Coefficients changed
 in the parameter editor are not kept; save the revision before leaving Model.
 
+**Search commands** and the search of the capability catalogue also find a view
+by the public name of a project of the SCPN quantum computing group, for example
+`SCPN-QC-HAL` or `decoder-witness`. The entry then says to which project it is
+related. It shows where to look; it does not say that the project is installed
+or that its files can be opened in that view.
+
 Model, Run, Analyse, Compare and unavailable-view modules load on navigation. The compatibility
 Workspace overview still includes its original instrument dependencies at
 startup; lazy route modules do not imply that all numerical code has been
@@ -329,7 +335,7 @@ cannot load executable code or change that registry.
 
 Each module has an identifier, the shell contract version it was written for
 (`apiVersion`, as `major.minor`) and the manifest verbs and evidence schemas it
-requires. The shell offers contract version `2.2`. It refuses a module from a
+requires. The shell offers contract version `2.3`. It refuses a module from a
 different major version or a later minor version when the registry is built,
 before reading any of the module's contributions. A minor version only adds
 optional contribution points. A module may contribute any of these slots:
@@ -341,6 +347,9 @@ optional contribution points. A module may contribute any of these slots:
 - **Editors** render a registered stage control or an admitted document schema.
 - **Inspectors** render read-only source information for declared schemas.
 - **Commands** contribute searchable navigation or a registered local job request.
+  A command may name further search terms (since contract 2.3), such as the public
+  name of a project whose task its view shows. The search then says which name
+  matched.
 - **Jobs** declare their runner and source-bound estimate and call an existing
   execution owner.
 - **Settings** render admitted settings schemas without changing their source.

@@ -12,7 +12,12 @@ import { describe, expect, it } from "vitest";
 import settingsFixtureText from "../../../../tests/data/studio_workspace/settings.json?raw";
 import { readJson, writeJson } from "./jsonTransport";
 import { documentDigest, parseResolvedSettings } from "./workspace";
-import { MODULE_API_VERSION, createModuleRegistry, isCompatibleApiVersion } from "./module";
+import {
+  MODULE_API_VERSION,
+  createModuleRegistry,
+  isCompatibleApiVersion,
+  searchMatch,
+} from "./module";
 import type {
   ModuleDocument,
   ModuleDocumentView,
@@ -316,12 +321,12 @@ describe("module contract version", () => {
   });
 
   it("refuses a module written against a contract this shell does not offer, naming both", () => {
-    expect(MODULE_API_VERSION).toBe("2.2");
+    expect(MODULE_API_VERSION).toBe("2.3");
     expect(createModuleRegistry([{ ...first, apiVersion: "2.0" }, second]).modules).toHaveLength(2);
     expect(createModuleRegistry([{ ...first, apiVersion: "2.1" }]).modules).toHaveLength(1);
-    const later = { ...first, apiVersion: "2.3" };
+    const later = { ...first, apiVersion: "2.4" };
     expect(() => createModuleRegistry([second, later])).toThrow(
-      `Module first targets contract 2.3; this shell offers ${MODULE_API_VERSION}`,
+      `Module first targets contract 2.4; this shell offers ${MODULE_API_VERSION}`,
     );
     expect(() => createModuleRegistry([{ ...first, apiVersion: "1.0" }])).toThrow(
       "targets contract 1.0",
@@ -331,6 +336,39 @@ describe("module contract version", () => {
 });
 
 describe("module capabilities", () => {
+  it("admits further search names of a command and refuses unusable ones", () => {
+    const named = (searchTerms: readonly string[]) =>
+      createModuleRegistry<Services>([
+        {
+          ...first,
+          commands: [
+            {
+              id: "open-alpha",
+              label: "Open alpha",
+              searchTerms,
+              action: { kind: "navigate", stage: "alpha", instrument: null },
+            },
+          ],
+        },
+      ]);
+    expect(named(["SCPN-QC-SIM", "x".repeat(80)]).commands[0]?.searchTerms).toHaveLength(2);
+    for (const terms of [[""], [" SCPN-QC-SIM"], ["x".repeat(81)]])
+      expect(() => named(terms)).toThrow(
+        "Command open-alpha has an empty, padded or overlong search term",
+      );
+    expect(() => named(["SCPN-QC-SIM", "scpn-qc-sim"])).toThrow("Repeated search term identifier");
+  });
+
+  it("matches the shown text first and names only the further names that match", () => {
+    const names = ["SCPN-QC-HAL", "NOISE-MODEL-WITNESS"];
+    expect(searchMatch("", "Open Run", names)).toEqual([]);
+    expect(searchMatch("  RUN ", "Open Run", names)).toEqual([]);
+    expect(searchMatch("qc-hal", "Open Run", names)).toEqual(["SCPN-QC-HAL"]);
+    expect(searchMatch("n", "Data", names)).toEqual(names);
+    expect(searchMatch("decoder", "Open Run", names)).toBeNull();
+    expect(searchMatch("decoder", "Open Run")).toBeNull();
+  });
+
   it("refuses an unknown or repeated runtime need before any capability is shown", () => {
     const declaring = (needs: readonly string[]) =>
       ({

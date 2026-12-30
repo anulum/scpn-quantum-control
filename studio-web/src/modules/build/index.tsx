@@ -52,6 +52,7 @@ export const buildModule: StudioModule<Services, WorkspaceViewServices, "build">
     {
       id: "open-build",
       label: "Open Model",
+      searchTerms: ["SCPN-QC-CORE", "SCPN-QC-QNODE", "SCPN-QC-COMPILER"],
       action: { kind: "navigate", stage: "build", instrument: null },
     },
   ],

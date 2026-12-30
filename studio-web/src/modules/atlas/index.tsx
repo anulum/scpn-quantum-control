@@ -55,6 +55,7 @@ export const atlasModule: StudioModule<Services, WorkspaceViewServices, "atlas">
     {
       id: "open-atlas",
       label: "Open Atlas",
+      searchTerms: ["SCPN-QC-RESEARCH"],
       action: { kind: "navigate", stage: "atlas", instrument: null },
     },
     {

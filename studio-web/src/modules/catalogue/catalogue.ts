@@ -38,6 +38,15 @@ export const catalogueRoutes: Readonly<Record<string, string>> = {
   compile: "#/build/compile-recompute",
   differentiate: "#/results/program-ad-replay",
 };
+/** Public projects whose task a verb also serves; a name says where to look, not what is installed. */
+export const relatedProjects: Readonly<Record<string, readonly string[]>> = {
+  benchmark: ["SCPN-QC-BENCH"],
+  compile: ["SCPN-QC-COMPILER"],
+  differentiate: ["SCPN-QC-AD", "GRADIENT-WITNESS"],
+  execute: ["SCPN-QC-HAL"],
+  mitigate: ["SCPN-QC-MITIGATION"],
+  simulate: ["SCPN-QC-SIM"],
+};
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

@@ -7,6 +7,7 @@
 // SCPN Quantum Control — registered command search and dispatch
 
 import { useState } from "react";
+import { searchMatch } from "../../shared/contracts/module";
 import type {
   ModuleCommandAction,
   ModuleRegistry,
@@ -30,9 +31,10 @@ export function ModuleCommandSearch<Services, DocumentServices = Services>({
 }: ModuleCommandSearchProps<Services, DocumentServices>) {
   const [query, setQuery] = useState("");
   const missing = registry.missing(declared);
-  const commands = registry.commands.filter((command) =>
-    command.label.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
-  );
+  const commands = registry.commands.flatMap((command) => {
+    const names = searchMatch(query, command.label, command.searchTerms);
+    return names === null ? [] : [{ command, names }];
+  });
   return (
     <nav aria-label="Workbench commands">
       <label>
@@ -43,7 +45,7 @@ export function ModuleCommandSearch<Services, DocumentServices = Services>({
         <p>No matching commands</p>
       ) : (
         <ul>
-          {commands.map((command) => {
+          {commands.map(({ command, names }) => {
             const owner = registry.contributionOwner("commands", command.id);
             const lacking = missing.filter((requirement) => requirement.module === owner?.id);
             return (
@@ -59,6 +61,7 @@ export function ModuleCommandSearch<Services, DocumentServices = Services>({
                 >
                   {command.label}
                 </button>
+                {names.length > 0 && <span> · Related to {names.join(", ")}</span>}
                 {owner === undefined && <span> · Registered command owner unavailable</span>}
                 {lacking.length > 0 && (
                   <span>

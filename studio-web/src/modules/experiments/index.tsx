@@ -68,6 +68,7 @@ export const experimentsModule: StudioModule<Services, WorkspaceViewServices, "e
     {
       id: "open-experiments",
       label: "Open Run",
+      searchTerms: ["SCPN-QC-SIM"],
       action: { kind: "navigate", stage: "experiments", instrument: null },
     },
     {

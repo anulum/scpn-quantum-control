@@ -58,6 +58,7 @@ export const compareModule: StudioModule<Services, WorkspaceViewServices, "compa
     {
       id: "open-compare",
       label: "Open Compare",
+      searchTerms: ["SCPN-QC-BENCH", "GRADIENT-WITNESS", "NOISE-MODEL-WITNESS", "DECODER-WITNESS"],
       action: { kind: "navigate", stage: "compare", instrument: null },
     },
   ],

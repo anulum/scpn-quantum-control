@@ -7,7 +7,8 @@
 // scpn-quantum-control — CapabilityCatalogue
 
 import type { StudioManifestView } from "../../shared/browser/data";
-import { catalogueMatchesSource } from "./catalogue";
+import { searchMatch } from "../../shared/contracts/module";
+import { catalogueMatchesSource, relatedProjects } from "./catalogue";
 import type { Catalogue, RuntimeAvailability } from "./catalogue";
 import { useDraftText } from "../../shared/drafts/draftStore";
 
@@ -29,12 +30,18 @@ export function CapabilityCatalogue({
   const { text: runtime, write: setRuntime } = useDraftText("capability-catalogue/runtime", "");
   const { text: backend, write: setBackend } = useDraftText("capability-catalogue/backend", "");
   const current = catalogueMatchesSource(catalogue, manifest);
-  const rows = catalogue.rows.filter(
-    (row) =>
-      `${row.verb} ${row.label} ${row.api}`.toLowerCase().includes(task.trim().toLowerCase()) &&
+  const rows = catalogue.rows.flatMap((row) => {
+    const names = searchMatch(
+      task,
+      `${row.verb} ${row.label} ${row.api}`,
+      relatedProjects[row.verb],
+    );
+    return names !== null &&
       (runtime === "" || row.runtime === runtime) &&
-      (backend === "" || row.backends.includes(backend)),
-  );
+      (backend === "" || row.backends.includes(backend))
+      ? [{ row, names }]
+      : [];
+  });
   const backends = [...new Set(catalogue.rows.flatMap((row) => row.backends))].sort();
 
   return (
@@ -90,7 +97,7 @@ export function CapabilityCatalogue({
       </p>
       {rows.length === 0 && <p>No capability matches these filters.</p>}
       <ul className="qsp-catalogue-rows">
-        {rows.map((row) => {
+        {rows.map(({ row, names }) => {
           const availability = runtimes[row.verb];
           const route = row.route;
           return (
@@ -98,6 +105,7 @@ export function CapabilityCatalogue({
               <h4>
                 {row.verb} · {row.label}
               </h4>
+              {names.length > 0 && <p>Related to {names.join(", ")}</p>}
               <p>{row.reason}</p>
               <p>{row.settings}</p>
               <p>

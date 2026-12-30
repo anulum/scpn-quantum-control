@@ -68,11 +68,13 @@ export const resultsModule: StudioModule<Services, WorkspaceViewServices, "resul
     {
       id: "open-sensing",
       label: "Open sensing and entropy provenance",
+      searchTerms: ["SCPN-QC-APPS"],
       action: { kind: "navigate", stage: "results", instrument: "sensing" },
     },
     {
       id: "open-control",
       label: "Open control proposals and co-design",
+      searchTerms: ["SCPN-QC-CONTROL"],
       action: { kind: "navigate", stage: "results", instrument: "control" },
     },
     {
@@ -88,21 +90,25 @@ export const resultsModule: StudioModule<Services, WorkspaceViewServices, "resul
     {
       id: "open-results",
       label: "Open Analyse",
+      searchTerms: ["QUANTIZATION-WITNESS"],
       action: { kind: "navigate", stage: "results", instrument: null },
     },
     {
       id: "open-gradient-debugger",
       label: "Open gradient debugger",
+      searchTerms: ["SCPN-QC-AD"],
       action: { kind: "navigate", stage: "results", instrument: "gradient-debugger" },
     },
     {
       id: "open-qec-resources",
       label: "Open QEC and future resources",
+      searchTerms: ["SCPN-QC-QEC"],
       action: { kind: "navigate", stage: "results", instrument: "qec-resources" },
     },
     {
       id: "open-mitigation",
       label: "Open mitigation and readout",
+      searchTerms: ["SCPN-QC-MITIGATION"],
       action: { kind: "navigate", stage: "results", instrument: "mitigation" },
     },
     {

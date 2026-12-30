@@ -50,6 +50,7 @@ export const evidenceModule: StudioModule<Services, WorkspaceViewServices, "evid
     {
       id: "open-evidence",
       label: "Open Evidence",
+      searchTerms: ["CONFORMANCE-WITNESS", "VENDOR-CLAIM-RECOMPUTER"],
       action: { kind: "navigate", stage: "evidence", instrument: null },
     },
     {

@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import raw from "../../../../docs/_generated/studio_manifest.json";
 import { parseManifest } from "../../shared/browser/data";
 import { CapabilityCatalogue } from "./CapabilityCatalogue";
-import { parseCatalogue } from "./catalogue";
+import { parseCatalogue, relatedProjects } from "./catalogue";
 
 const manifest = parseManifest(raw);
 if (!manifest.ok) throw new Error(manifest.reason);
@@ -51,6 +51,28 @@ describe("capability catalogue", () => {
       "#/build/compile-recompute",
     );
     expect(within(screen.getByTestId("capability-execute")).queryByRole("link")).toBeNull();
+  });
+  it("finds a verb by the public name of a project and names it only then", () => {
+    render(<CapabilityCatalogue catalogue={projection} manifest={source} runtimes={ready} />);
+    const search = (value: string) =>
+      fireEvent.change(screen.getByLabelText("Capability task"), { target: { value } });
+    const verbs = () =>
+      screen
+        .queryAllByTestId(/^capability-/)
+        .map((row) => row.getAttribute("data-testid")?.slice("capability-".length));
+    const listed = verbs();
+    expect(screen.queryByText(/^Related to/)).toBeNull();
+    for (const [verb, projects] of Object.entries(relatedProjects)) {
+      expect(listed).toContain(verb);
+      for (const project of projects) {
+        search(project.toLowerCase());
+        expect(verbs()).toEqual([verb]);
+        expect(screen.getByText(`Related to ${project}`)).toBeTruthy();
+      }
+    }
+    search("compile");
+    expect(verbs()).toEqual(["compile"]);
+    expect(screen.queryByText(/^Related to/)).toBeNull();
   });
   it("intersects task, runtime and backend filters and recovers from no matches", () => {
     render(<CapabilityCatalogue catalogue={projection} manifest={source} runtimes={ready} />);

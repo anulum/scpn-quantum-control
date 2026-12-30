@@ -62,6 +62,7 @@ export const workspaceModule: StudioModule<Services, WorkspaceViewServices, "wor
     {
       id: "open-workspace",
       label: "Open Workspace",
+      searchTerms: ["SCPN-QUANTUM-CONTROL", "SCPN-QC-STUDIO"],
       action: { kind: "navigate", stage: "workspace", instrument: null },
     },
   ],

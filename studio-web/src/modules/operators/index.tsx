@@ -39,6 +39,7 @@ export const operatorsModule: StudioModule<Services, WorkspaceViewServices, "ope
     {
       id: "open-operations",
       label: "Open Devices & Operations",
+      searchTerms: ["SCPN-QC-HAL"],
       action: { kind: "navigate", stage: "operations", instrument: null },
     },
   ],
