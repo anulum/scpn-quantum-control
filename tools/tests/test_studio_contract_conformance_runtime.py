@@ -42,7 +42,9 @@ def _isolated_consumers(root: Path) -> tuple[list[str], list[str]]:
     for name in ["canonical", "contracts", "json_transport"]:
         path = Path(f"tests/test_studio_workspace_{name}.py")
         shutil.copyfile(REPOSITORY_ROOT / path, root / path)
-    shutil.copytree(REPOSITORY_ROOT / "studio-web/src/shared", root / "studio-web/src/shared")
+    # The configuration reads the time limits and the set-up file of the tests from test-support.
+    for name in ["src/shared", "test-support"]:
+        shutil.copytree(REPOSITORY_ROOT / "studio-web" / name, root / "studio-web" / name)
     for name in ["vite.config.ts", "module-federation.config.ts", "package.json"]:
         shutil.copyfile(REPOSITORY_ROOT / "studio-web" / name, root / "studio-web" / name)
     (root / "studio-web/node_modules").symlink_to(
