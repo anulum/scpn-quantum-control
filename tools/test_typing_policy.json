@@ -1175,6 +1175,7 @@
         "tests/test_documentation_debt_baseline.py",
         "tests/test_documentation_inventory_consistency.py",
         "tests/test_documentation_surface_audit.py",
+        "tests/test_doi_records.py",
         "tests/test_domain_evidence_provenance.py",
         "tests/test_dynq_layout_pass.py",
         "tests/test_dynq_layout_quality_gate.py",
@@ -1752,7 +1753,6 @@
         "tests/test_workspace_settings_portability.py",
         "tests/test_xy_compile_recompute_artifact_quality_gate.py",
         "tests/test_xy_kuramoto.py",
-        "tests/test_zenodo_doi_check.py",
         "tests/test_zne_branches.py",
         "tests/test_zne_uncertainty.py"
       ],

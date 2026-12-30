@@ -39,8 +39,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - name: Verify Zenodo DOI records through DataCite
-        run: python3 tools/check_zenodo_dois.py .
+      - name: Verify DOI records at their registries
+        run: python3 tools/check_doi_records.py .
       - name: Run lychee
         id: lychee
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8  # v2.9.0
@@ -62,20 +62,17 @@ jobs:
             --exclude-path paper
             --exclude-path ARCHITECTURE.md
             --exclude https://www.contributor-covenant.org
-            --exclude '^https://doi\.org/10\.5281/zenodo\.'
+            --exclude '^https://(?:dx\.)?doi\.org/10\.'
             --exclude '^https://zenodo\.org/(?:badge/DOI/|doi/)10\.5281/zenodo\.'
             --exclude https://ojs.aaai.org/index.php/AAAI-SS/article/view/36900
             --exclude https://www.seco.admin.ch/seco/de/home/Aussenwirtschaftspolitik_Wirtschaftliche_Zusammenarbeit/Wirtschaftsbeziehungen/exportkontrollen-und-sanktionen.html
-            --exclude https://www.nature.com/articles/s41534-023-00681-0
-            --exclude https://www.nature.com/articles/s41534-024-00866-1
-            --exclude https://www.nature.com/articles/s41534-025-01118-6
-            --exclude https://www.nature.com/articles/s41567-025-03090-6
             --exclude https://enzyme.mit.edu/
             --exclude https://pyo3.rs/
             './**/*.md'
-          # Zenodo's web surface presents bot challenges to hosted runners;
-          # the preceding fail-closed DataCite step verifies that every
-          # referenced Zenodo DOI remains active and findable. 403/429/500/502/503
+          # A DOI link opens a page of its publisher, which can be away or
+          # refuse a program: on 2026-12-29 every page of one publisher
+          # answered 404. The preceding step therefore asks the registries
+          # whether each DOI has a record. 403/429/500/502/503
           # are accepted because many journals and
           # vendor pages return those for anonymous HEAD requests yet
           # work for human readers. A zero-false-positive rate matters

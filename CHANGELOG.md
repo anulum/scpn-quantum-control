@@ -78,6 +78,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Changed
 
+- `tools/check_doi_records.py` replaces `tools/check_zenodo_dois.py`. The link check asks the registry of `doi.org` for
+  every DOI that is not of Zenodo and no longer opens the pages of publishers. The literature survey links by DOI.
 - The timing constraints of a new UltraScale+ bundle carry the current year in UTC in memory as well as in the written
   file.
 - `run_differentiable_dependency_environment_map` takes `repo_root`, and

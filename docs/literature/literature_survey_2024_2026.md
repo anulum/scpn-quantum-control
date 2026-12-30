@@ -103,7 +103,7 @@
 
 ### 4.1 Google Willow: Below Surface Code Threshold
 - **Published:** Nature (December 2024)
-- **DOI:** [10.1038/s41586-024-08449-y](https://www.nature.com/articles/s41586-024-08449-y)
+- **DOI:** [10.1038/s41586-024-08449-y](https://doi.org/10.1038/s41586-024-08449-y)
 - **Finding:** First demonstration of exponential error suppression with increasing surface code size on a 101-qubit chip. Error rate decreases by factor 2.14x per code distance increase (3x3 to 5x5 to 7x7). Logical qubit lifetime exceeds 2x best physical qubit. Real-time decoding at 63 microseconds latency.
 - **Relevance:** Our `qec/fault_tolerant.py` implements repetition codes, not surface codes. Willow shows that surface code QEC is now practical, but on Google hardware. For IBM hardware, surface codes are not yet below threshold. Our roadmap item "Fault-tolerant UPDE on surface code logical qubits (post-2030)" may need revision --- Google is closer than expected.
 
@@ -128,7 +128,7 @@
 
 ### 5.1 IBM Utility-Scale: 127-Qubit Ising Model (Nature 2023, follow-ups 2024)
 - **Published:** Nature 618, 500-505 (June 2023); IBM QDC 2024 follow-up
-- **DOI:** [10.1038/s41586-023-06096-3](https://www.nature.com/articles/s41586-023-06096-3)
+- **DOI:** [10.1038/s41586-023-06096-3](https://doi.org/10.1038/s41586-023-06096-3)
 - **Finding:** 127-qubit Eagle processor with ZNE produced expectation values beyond brute-force classical simulation for a transverse-field Ising model. In 2024, IBM scaled to 100-qubit 100-depth circuits (~5000 two-qubit gates) on Heron.
 - **Relevance:** **Key benchmark for our preprint.** Their Ising simulation at utility scale is the closest IBM demonstration to our XY Hamiltonian simulation. We should compare our circuit depths and qubit counts against their 100x100 benchmark. Our 16-oscillator system is well within the ~5000 gate budget.
 
@@ -313,25 +313,25 @@
 
 ### Error Mitigation
 - Kato et al., Quantum 9, 1840 (2025). [arXiv:2412.01311](https://arxiv.org/abs/2412.01311)
-- ZNE on logical qubits, Nature Comms (2025). [Link](https://www.nature.com/articles/s41467-025-67768-4)
+- ZNE on logical qubits, Nature Comms (2025). [Link](https://doi.org/10.1038/s41467-025-67768-4)
 - Infinite Distance Extrapolation (2026). [arXiv:2603.11285](https://arxiv.org/html/2603.11285)
 - Inverted-circuit ZNE, Phys. Rev. A 110, 042625 (2024). [Link](https://link.aps.org/doi/10.1103/PhysRevA.110.042625)
 - ZNE on silicon spin qubit, Phys. Rev. A (2025). [Link](https://link.aps.org/doi/10.1103/925y-b4s1)
 
 ### VQE and Variational
 - Barren plateau strategies benchmark (2025). [arXiv:2512.11171](https://arxiv.org/abs/2512.11171)
-- ADAPT-VQE mitigates rough landscapes, npj Quantum Info (2023). [Link](https://www.nature.com/articles/s41534-023-00681-0)
+- ADAPT-VQE mitigates rough landscapes, npj Quantum Info (2023). [Link](https://doi.org/10.1038/s41534-023-00681-0)
 - Trainability-dequantization, ICLR 2025. [arXiv:2406.07072](https://arxiv.org/abs/2406.07072)
 - ADAPT-VQE measurement overhead, Phys. Rev. Research (2025). [Link](https://doi.org/10.1103/t1hr-y7c8)
 
 ### Surface Code and QEC
-- Google Willow, Nature (2024). [DOI:10.1038/s41586-024-08449-y](https://www.nature.com/articles/s41586-024-08449-y)
-- Lattice surgery on repetition codes, Nature Physics (2025). [Link](https://www.nature.com/articles/s41567-025-03090-6)
-- Universal gate set in surface codes, npj Quantum Info (2025). [Link](https://www.nature.com/articles/s41534-025-01118-6)
+- Google Willow, Nature (2024). [DOI:10.1038/s41586-024-08449-y](https://doi.org/10.1038/s41586-024-08449-y)
+- Lattice surgery on repetition codes, Nature Physics (2025). [Link](https://doi.org/10.1038/s41567-025-03090-6)
+- Universal gate set in surface codes, npj Quantum Info (2025). [Link](https://doi.org/10.1038/s41534-025-01118-6)
 - Logical qubit teleportation, Science (2024). [Link](https://www.science.org/doi/10.1126/science.adp6016)
 
 ### Quantum Advantage
-- IBM utility paper, Nature 618, 500 (2023). [DOI:10.1038/s41586-023-06096-3](https://www.nature.com/articles/s41586-023-06096-3)
+- IBM utility paper, Nature 618, 500 (2023). [DOI:10.1038/s41586-023-06096-3](https://doi.org/10.1038/s41586-023-06096-3)
 - IBM QDC 2024 100x100 benchmark. [Blog](https://www.ibm.com/quantum/blog/qdc-2024)
 - IBM Nighthawk/Loon (2025). [Newsroom](https://newsroom.ibm.com/2025-11-12-ibm-delivers-new-quantum-processors,-software,-and-algorithm-breakthroughs-on-path-to-advantage-and-fault-tolerance)
 - Quantinuum 56-qubit MaxCut (2025). [Link](https://www.quantinuum.com/press-releases/quantinuum-launches-industry-first-trapped-ion-56-qubit-quantum-computer-that-challenges-the-worlds-best-supercomputers)
@@ -367,5 +367,5 @@
 - Symmetric Trotterization, JKPS (2025). [arXiv:2603.07903](https://arxiv.org/abs/2603.07903)
 
 ### Floquet Engineering
-- QHiFFS on Quantinuum, npj Quantum Info (2024). [Link](https://www.nature.com/articles/s41534-024-00866-1)
-- Floquet SPT phases, Nature (2022, cited 2024-2025). [Link](https://www.nature.com/articles/s41586-022-04854-3)
+- QHiFFS on Quantinuum, npj Quantum Info (2024). [Link](https://doi.org/10.1038/s41534-024-00866-1)
+- Floquet SPT phases, Nature (2022, cited 2024-2025). [Link](https://doi.org/10.1038/s41586-022-04854-3)
