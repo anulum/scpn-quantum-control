@@ -17,14 +17,26 @@ import pytest
 from _script_process import run_module
 
 if TYPE_CHECKING:
+    from scpn_studio_platform.evidence import validate_studio_bundle
+
     from scpn_quantum_control.differentiable_claim_ledger import REPO_ROOT
     from scpn_quantum_control.studio import qec_readiness_bundle, verbs
-    from scpn_quantum_control.studio.evidence_bundle import validate_bundle
+    from scpn_quantum_control.studio.evidence_bundle import (
+        StudioBundleValidation,
+        print_validation,
+        validate_bundle,
+    )
 else:
     pytest.importorskip("scpn_studio_platform.evidence", reason="studio extra not installed")
+    from scpn_studio_platform.evidence import validate_studio_bundle
+
     from scpn_quantum_control.differentiable_claim_ledger import REPO_ROOT
     from scpn_quantum_control.studio import qec_readiness_bundle, verbs
-    from scpn_quantum_control.studio.evidence_bundle import validate_bundle
+    from scpn_quantum_control.studio.evidence_bundle import (
+        StudioBundleValidation,
+        print_validation,
+        validate_bundle,
+    )
 
 COMMITTED_ARTIFACT = REPO_ROOT / qec_readiness_bundle.DEFAULT_QEC_READINESS_ARTIFACT_PATH
 
@@ -220,26 +232,20 @@ def test_main_default_artifact_path(capsys: pytest.CaptureFixture[str]) -> None:
     assert json.loads(captured.out)["schema"] == "studio.qec-readiness.v1"
 
 
-def test_main_returns_one_when_the_gate_rejects(
-    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+def test_a_bundle_that_the_gate_refuses_ends_with_status_one(
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Return failure and explain a federation-gate rejection."""
-
-    class _RejectedVerdict:
-        admitted = False
-        rejections = ("forced rejection",)
-
-    class _RejectedValidation:
-        verdict = _RejectedVerdict()
-        bundle = qec_readiness_bundle.build_qec_readiness_bundle()
-
-    monkeypatch.setattr(
-        qec_readiness_bundle, "validate_bundle", lambda bundle: _RejectedValidation()
-    )
-    exit_code = qec_readiness_bundle.main([])
+    """The real gate refuses a wire form without its claim boundary, and the command would say why."""
+    bundle = qec_readiness_bundle.build_qec_readiness_bundle()
+    wire = {key: value for key, value in bundle.to_dict().items() if key != "claim_boundary"}
+    refused = StudioBundleValidation(bundle=bundle, verdict=validate_studio_bundle(wire))
+    assert print_validation(refused, "QEC-readiness bundle") == 1
     captured = capsys.readouterr()
-    assert exit_code == 1
-    assert "forced rejection" in captured.err
+    assert json.loads(captured.out) == bundle.to_dict()
+    assert captured.err == (
+        "QEC-readiness bundle rejected: "
+        "claim_boundary must be a mapping with status and admission\n"
+    )
 
 
 def test_installed_module_entrypoint_runs_in_subprocess() -> None:

@@ -33,6 +33,7 @@ import hashlib
 import json
 import math
 import platform
+import sys
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -684,6 +685,30 @@ def validate_bundles(bundles: Iterable[EvidenceBundle]) -> tuple[StudioBundleVal
     return tuple(validate_bundle(bundle) for bundle in bundles)
 
 
+def print_validation(validation: StudioBundleValidation, name: str) -> int:
+    """Print a bundle as JSON and tell on the error stream why the gate refused it.
+
+    Parameters
+    ----------
+    validation
+        A bundle with the verdict of the platform federation gate.
+    name
+        What the bundle is, for the message of a refusal.
+
+    Returns
+    -------
+    int
+        Exit status of the calling command: ``0`` for an admitted bundle, ``1`` for a
+        refused one.
+
+    """
+    print(json.dumps(validation.bundle.to_dict(), indent=2, sort_keys=True))
+    if not validation.verdict.admitted:
+        print(f"{name} rejected: " + "; ".join(validation.verdict.rejections), file=sys.stderr)
+        return 1
+    return 0
+
+
 __all__ = [
     "DEFAULT_ACTIVITY_TIMESTAMP",
     "NEGATIVE_RESULT_RULES",
@@ -697,6 +722,7 @@ __all__ = [
     "build_hardware_result_pack_bundles",
     "evidence_axes",
     "negative_result_evidence",
+    "print_validation",
     "validate_bundle",
     "validate_bundles",
 ]

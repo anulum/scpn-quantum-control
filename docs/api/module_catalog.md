@@ -5,7 +5,7 @@ module-level class or function discoverable without importing optional
 provider, accelerator, or scientific dependencies.
 
 - **914 modules** across **42 package families**
-- **4927 documented public module-level symbols**
+- **4928 documented public module-level symbols**
 - **883 root-package exports** governed by the stable API surface
 
 The catalog is an inventory, not a stability or product claim. Start with
@@ -5795,11 +5795,11 @@ Coverage-frontier report for QUANTUM's differentiable claim ledger.
 
 Emit schema-B STUDIO evidence bundles from QUANTUM ledgers.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/studio/evidence_bundle.py) · Public symbols: **10**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/studio/evidence_bundle.py) · Public symbols: **11**
 
 **Classes:** `NegativeResultRule`, `StudioBundleValidation`
 
-**Functions:** `evidence_axes()`, `build_claim_ledger_bundle()`, `build_claim_ledger_bundles()`, `negative_result_evidence()`, `build_hardware_result_pack_bundle()`, `build_hardware_result_pack_bundles()`, `validate_bundle()`, `validate_bundles()`
+**Functions:** `evidence_axes()`, `build_claim_ledger_bundle()`, `build_claim_ledger_bundles()`, `negative_result_evidence()`, `build_hardware_result_pack_bundle()`, `build_hardware_result_pack_bundles()`, `validate_bundle()`, `validate_bundles()`, `print_validation()`
 
 ### `scpn_quantum_control.studio.evidence_lineage`
 

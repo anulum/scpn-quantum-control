@@ -35,7 +35,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -63,6 +62,7 @@ from .evidence_bundle import (
     _digest_payload,
     _studio_activity,
     _studio_agent,
+    print_validation,
     validate_bundle,
 )
 from .verbs import QEC_READINESS_SCHEMA, STUDIO_ID, VALIDATE
@@ -287,14 +287,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     validated = validate_bundle(build_qec_readiness_bundle(artifact_path=args.artifact_path))
-    print(json.dumps(validated.bundle.to_dict(), indent=2, sort_keys=True))
-    if not validated.verdict.admitted:
-        print(
-            "QEC-readiness bundle rejected: " + "; ".join(validated.verdict.rejections),
-            file=sys.stderr,
-        )
-        return 1
-    return 0
+    return print_validation(validated, "QEC-readiness bundle")
 
 
 __all__ = [
