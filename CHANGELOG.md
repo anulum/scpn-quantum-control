@@ -160,6 +160,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Fixed
 
+- A restarted job service of the Studio waits for the end of a worker that a crash left behind on a descriptor of the
+  process and no longer looks for it every 20 ms.
 - The browser jobs wait until their servers answer. The first page of a source server may take up to 240 seconds.
 - The benchmark of the coupling matrix in several languages reports a program that is missing, too slow or unreadable, and
   no longer hides other errors.

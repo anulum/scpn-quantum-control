@@ -44,6 +44,7 @@ import json
 import os
 import re
 import secrets
+import select
 import signal
 import sqlite3
 import subprocess
@@ -283,17 +284,26 @@ def _process_start(pid: int) -> str:
     return "" if fields[0] == "Z" else fields[19]
 
 
-def _wait_gone(pid: int, start: str, timeout: float) -> None:
-    """Wait until a process with this pid and start time no longer exists, up to ``timeout`` s."""
-    stop = time.monotonic() + timeout
-    while _process_start(pid) == start and time.monotonic() < stop:
-        time.sleep(0.02)
-
-
 def _signal_group(pid: int, signum: int) -> None:
     """Signal a worker's process group, which is led by the worker itself."""
     with contextlib.suppress(ProcessLookupError):
         os.killpg(pid, signum)
+
+
+def _kill_group(pid: int, timeout: float) -> None:
+    """Kill a process group and wait up to ``timeout`` s until its leader has ended.
+
+    The kernel reports the end through a descriptor of the process, so nothing has to look again.
+    """
+    with contextlib.suppress(ProcessLookupError):
+        handle = os.pidfd_open(pid)
+        try:
+            _signal_group(pid, signal.SIGKILL)
+            ended = select.poll()
+            ended.register(handle, select.POLLIN)
+            ended.poll(timeout * 1000.0)
+        finally:
+            os.close(handle)
 
 
 def attempt_view(attempt: Attempt) -> dict[str, Any]:
@@ -733,8 +743,7 @@ class LocalJobService:
                     and attempt.pid_start
                     and _process_start(attempt.pid) == attempt.pid_start
                 ):
-                    _signal_group(attempt.pid, signal.SIGKILL)
-                    _wait_gone(attempt.pid, attempt.pid_start, 5.0)
+                    _kill_group(attempt.pid, 5.0)
                 self._settle(attempt.attempt_id, recovered=True)
 
     def close(self) -> None:
