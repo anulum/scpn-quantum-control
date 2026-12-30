@@ -138,14 +138,15 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   `samplomatic` 0.22, `dwave-cloud-client` 0.14.11 and `hypothesis` 6.179.0. `iqm-client` stays at 35.0.3.
 - The `docs` extra and `oscillatools` admit `pymdown-extensions` up to 14, and the `jax` extra `flatbuffers` 26. The
   hardware guide names the open advisories of the D-Wave and IBM dependencies.
-- All five Rust locks are resolved again, with `ndarray` 0.17, `criterion` 0.8, `rayon` 1.12 and `rand` 0.10.5. The
-  extension module builds without the crates of the optional latency runner. The pinned Rust toolchain is 1.100.1.
+- All five Rust locks are resolved again, with `ndarray` 0.17, `criterion` 0.8, `rayon` 1.12, `rand` 0.10.5, `tokio`
+  1.55.1, `reqwest` 0.13.6, `thiserror` 2.0.27, `syn` 3.0.12 and `proc-macro2` 1.0.113. The extension module builds
+  without the crates of the optional latency runner. The pinned Rust toolchain is 1.100.1.
 - The container images are built on maturin 1.17.1, Rust 1.100.1 and the newest `python:3.15-slim`.
 - The Studio portal is built with `vite` 8.4.6, `@module-federation/vite` 1.26.3, `@vitejs/plugin-react` 6.4.0 and
   `@biomejs/biome` 2.6.12; the other packages are renewed, six version overrides are gone and TypeScript stays at
   6.0.3. The compiler trace examples name Qiskit 2.6.3.
 - The workflows use `actions/checkout` 7.0.1, the CodeQL action 4.39.7, `upload-artifact` 7.0.2,
-  `upload-pages-artifact` 5.0.1, `create-issue-from-file` 6.1.0, `scorecard-action` 2.6.0 and `codecov-action` 7.2.0,
+  `upload-pages-artifact` 5.0.1, `create-issue-from-file` 6.1.1, `scorecard-action` 2.6.0 and `codecov-action` 7.2.0,
   and the tools pnpm 12.31.0, `cargo-audit` 0.23.0 and `cargo-cyclonedx` 0.5.10.
   `scripts/provision_isolated_benchmark_runner.sh` installs GitHub Actions runner 2.339.1.
 - The layout cost, the method comparison and the relaxation experiment use the order of the product formula in every
