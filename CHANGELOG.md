@@ -6,6 +6,9 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Security
 
+- The lock of the Studio portal takes `adm-zip` 0.6.3, which closes 14 advisories of 28 December 2026, five of them high
+  (GHSA-qgv3-gq6p-rjv5, GHSA-cwf2-93q3-wrgm, GHSA-6jqc-qc69-x7x8, GHSA-v32h-g822-fjv8, GHSA-5rp4-x7fv-86vg). Only the
+  type plugin of module federation, a build tool, uses it.
 - The Python locks take `anyio` 4.17.0 (GHSA-g36m-r6gw-cj73, GHSA-rj4j-hmqp-rh3q). Its audit exception is gone.
 - The Python locks take `pymdown-extensions` 14.1 (GHSA-f37v-jhx3-fwrv, GHSA-rqp6-q632-qw36, GHSA-prvm-5m5m-wh9v,
   GHSA-w87c-rh4m-rw6g) and `httpx2` with `httpcore2` 2.18.4 (GHSA-7px4-cqxm-cg2p).
@@ -136,7 +139,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 - All five Rust locks are resolved again, with `ndarray` 0.17, `criterion` 0.8, `rayon` 1.12 and `rand` 0.10.5. The
   extension module builds without the crates of the optional latency runner. The pinned Rust toolchain is 1.100.1.
 - The container images are built on maturin 1.17.1, Rust 1.100.1 and the newest `python:3.15-slim`.
-- The Studio portal is built with `vite` 8.4.6, `@module-federation/vite` 1.26.2, `@vitejs/plugin-react` 6.4.0 and
+- The Studio portal is built with `vite` 8.4.6, `@module-federation/vite` 1.26.3, `@vitejs/plugin-react` 6.4.0 and
   `@biomejs/biome` 2.6.12; the other packages are renewed, six version overrides are gone and TypeScript stays at
   6.0.3. The compiler trace examples name Qiskit 2.6.3.
 - The workflows use `actions/checkout` 7.0.1, the CodeQL action 4.39.7, `upload-artifact` 7.0.2,

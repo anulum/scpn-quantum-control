@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
-    "@module-federation/vite": "1.26.2",
+    "@module-federation/vite": "1.26.3",
     "@testing-library/react": "16.3.3",
     "@types/istanbul-lib-coverage": "2.0.6",
     "@types/node": "26.6.12",
