@@ -1,10 +1,10 @@
 {
  "schema": "web_source_ceiling_v1",
  "release": "2.6.12",
- "measured_commit": "711f2ba957c495287d93085d87b69741daeb4d43",
+ "measured_commit": "3c3a1e667dd4c4da3857ae297b1eb08bea6a6ac5",
  "total_lint_findings": 37,
  "total_lint_files": 8,
- "total_unformatted_files": 29,
+ "total_unformatted_files": 28,
  "lint": {
   "docs/js/goatcounter.js": 3,
   "studio-web/browser-tests/workspaceFormatting.native.ts": 1,
@@ -36,7 +36,6 @@
   "studio-web/src/shared/contracts/graph.ts",
   "studio-web/src/shared/contracts/settings.test.ts",
   "studio-web/src/shared/contracts/settings.ts",
-  "studio-web/src/shared/evidence/EvidenceViewer.test.tsx",
   "studio-web/src/shared/resources/ResourcePlanInspector.test.tsx",
   "studio-web/src/shared/resources/ResourcePlanInspector.tsx",
   "studio-web/src/shared/resources/admission.test.ts",
