@@ -6,6 +6,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Security
 
+- The Python locks take `anyio` 4.17.0 (GHSA-g36m-r6gw-cj73, GHSA-rj4j-hmqp-rh3q). Its audit exception is gone.
 - The Python locks take `pymdown-extensions` 14.1 (GHSA-f37v-jhx3-fwrv, GHSA-rqp6-q632-qw36, GHSA-prvm-5m5m-wh9v,
   GHSA-w87c-rh4m-rw6g) and `httpx2` with `httpcore2` 2.18.4 (GHSA-7px4-cqxm-cg2p).
 - The locks take `python-dotenv` 1.2.5 (GHSA-3f4c-pq79-c39p) and `httpx2` with `httpcore2` 2.18.2
@@ -16,10 +17,9 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   versions also repair GHSA-p4f5-76q4-ffq7, GHSA-37g9-w4hg-h9qr, GHSA-wp8c-jm64-5g84, GHSA-g3hv-75wg-m249,
   GHSA-c859-jr93-m5j4, GHSA-p9q2-3w37-w9wr, GHSA-69rp-mmxg-f33g and GHSA-5prq-qm3m-j776. One call of TypeDoc 0.28.20 is
   patched for `minimatch` 11.
-- The dependency audits hold dated exceptions until 7 January 2027 for `anyio` 4.16.0 (GHSA-g36m-r6gw-cj73),
-  `meteorjson` 3.13.0 (GHSA-qqhf-38q8-r27p, GHSA-qrww-563p-hxwh, GHSA-42ff-wvjr-wm4m), `pydantic` 2.12.5 in the lock
-  of the IQM tests (GHSA-955g-x97g-8mcp, GHSA-gj4f-r7mf-jjxh, GHSA-3r8g-cqwr-jr29) and Pillow 13.0.0
-  (CVE-2026-137940).
+- The dependency audits hold dated exceptions until 7 January 2027 for `meteorjson` 3.13.0 (GHSA-qqhf-38q8-r27p,
+  GHSA-qrww-563p-hxwh, GHSA-42ff-wvjr-wm4m), `pydantic` 2.12.5 in the lock of the IQM tests (GHSA-955g-x97g-8mcp,
+  GHSA-gj4f-r7mf-jjxh, GHSA-3r8g-cqwr-jr29) and Pillow 13.0.0 (CVE-2026-137940).
 - All audit exceptions stand in `tools/audit_exceptions.py`. Each holds for one release of one package, and the audit
   fails after its last day. The exceptions for `orjson` and `diskcache` are gone with the packages.
 - The dependency audit reads every committed Python lock, the CPU build of PyTorch and wheels named by their address.

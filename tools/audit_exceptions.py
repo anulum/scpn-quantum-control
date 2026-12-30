@@ -82,14 +82,6 @@ EXCEPTIONS: Final[tuple[AuditException, ...]] = (
         "and they perform no ECDH.",
     ),
     AuditException(
-        "GHSA-g36m-r6gw-cj73",
-        "anyio==4.16.0",
-        date(2027, 1, 7),
-        "No fixed release. run_process and open_process run a single path through the shell. "
-        "This project calls neither. Of the packages that need AnyIO only the MCP client does, "
-        "and it passes a list.",
-    ),
-    AuditException(
         "GHSA-qqhf-38q8-r27p",
         "meteorjson==3.13.0",
         date(2027, 1, 7),

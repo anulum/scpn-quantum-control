@@ -229,16 +229,14 @@ affected older version. SDK compatibility tests and advisory audits provide
 different evidence. A successful native codec does not resolve a dependency
 advisory, establish cloud authentication or prove physical hardware operation.
 
-Ten upstream advisories have a named exception, reviewed on 23 and 25 December
-2026 and valid through 7 January 2027. Seven have no fixed release. Strangeworks
+Nine upstream advisories have a named exception, reviewed on 23 and 25 December
+2026 and valid through 7 January 2027. Six have no fixed release. Strangeworks
 needs `python-jose` (CVE-2026-85394) and `ecdsa` (CVE-2024-23342); its fixtures
 authenticate no cloud client, verify no external JWT and perform no signing, key
 generation or ECDH. Matplotlib needs `pillow` 13.0.0 (CVE-2026-137940), whose
 `ImageMath` can end the process on a crafted image; neither Matplotlib nor this
-package uses that module, but an application that does must judge it. `anyio`
-4.16.0 (GHSA-g36m-r6gw-cj73) runs a single path given to `run_process` or
-`open_process` through the shell; this package calls neither. The other three
-of these seven concern `meteorjson` and follow below.
+package uses that module, but an application that does must judge it. The other
+three of these six concern `meteorjson` and follow below.
 
 The last three concern `pydantic` 2.12.5 in the IQM lock (GHSA-955g-x97g-8mcp,
 GHSA-gj4f-r7mf-jjxh and GHSA-3r8g-cqwr-jr29). Releases from 2.14.2 contain the
@@ -258,8 +256,8 @@ until 31 May 2027. `dwave-cloud-client` uses `diskcache-community` with its
 `SafeJSONDisk`, which never reads a pickle. `meteorjson` 3.13.0 has three later
 advisories of its own (GHSA-qqhf-38q8-r27p, GHSA-qrww-563p-hxwh and
 GHSA-42ff-wvjr-wm4m) without a fixed release on 25 December 2026. The Python
-advisory database lists none of the seven advisories of `anyio`, `meteorjson`
-and `pydantic`, so the audit does not report them; the exceptions keep their day
+advisory database lists none of the six advisories of `meteorjson` and
+`pydantic`, so the audit does not report them; the exceptions keep their day
 of review. This
 package never imports `meteorjson`, and CI passes it no untrusted input; a
 deployment that serialises untrusted data through these SDKs must judge them.
