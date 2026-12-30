@@ -77,14 +77,12 @@ async function changedExample(change: (body: Record<string, unknown>) => void): 
 async function inspect(raw: string): Promise<void> {
   fireEvent.change(screen.getByLabelText("Operator dossier JSON"), { target: { value: raw } });
   fireEvent.click(screen.getByRole("button", { name: "Inspect operator dossier" }));
-  await screen.findByLabelText("Admitted dossier identity", {}, { timeout: 15000 });
-  await waitFor(
-    () =>
-      expect(
-        (screen.getByRole("button", { name: "Inspect operator dossier" }) as HTMLButtonElement)
-          .disabled,
-      ).toBe(false),
-    { timeout: 15000 },
+  await screen.findByLabelText("Admitted dossier identity");
+  await waitFor(() =>
+    expect(
+      (screen.getByRole("button", { name: "Inspect operator dossier" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false),
   );
 }
 const status = () => screen.getByLabelText("Operator review status").textContent;
@@ -161,7 +159,7 @@ it("test_operator_review_dossiers_05: a display-only import preserves the origin
   fixedTime();
   render(<OperatorDossier />);
   fireEvent.click(screen.getByRole("button", { name: "Open dossier example" }));
-  await screen.findByLabelText("Admitted dossier identity", {}, { timeout: 15000 });
+  await screen.findByLabelText("Admitted dossier identity");
   fireEvent.click(screen.getByRole("button", { name: "Approve human review" }));
   await waitFor(() => expect(status()).toBe("approved"));
   const original = screen.getByLabelText("Original human review reference").textContent;

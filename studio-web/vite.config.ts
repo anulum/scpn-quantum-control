@@ -12,6 +12,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 import { moduleFederationConfig } from "./module-federation.config";
+import { HANGING_TEST_MS } from "./test-support/hangingTestLimits";
 
 export default defineConfig({
   plugins: [react(), federation({ ...moduleFederationConfig })],
@@ -32,6 +33,11 @@ export default defineConfig({
     globals: true,
     include: ["src/**/*.test.{ts,tsx}", "quality/**/*.test.ts"],
     includeSource: ["quality/wholeProgramReplay.ts"],
+    // The limits only end a test that hangs. A busy host runs a passing test many times slower, so
+    // they are no measure of the product; a budget under test stands in the test that measures it.
+    testTimeout: HANGING_TEST_MS,
+    hookTimeout: HANGING_TEST_MS,
+    setupFiles: ["./test-support/setupHangingWaits.ts"],
     coverage: {
       provider: process.env["STUDIO_WORKSPACE_COVERAGE"] ? "custom" : "v8",
       ...(process.env["STUDIO_WORKSPACE_COVERAGE"]

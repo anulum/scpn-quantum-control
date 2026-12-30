@@ -107,7 +107,7 @@ describe("Workbench resource budgets", () => {
     const refused = await runAtlasQuery(above.value, atlasViewQuery("architecture", "", null, 1));
     expect(refused.ok ? null : refused.code).toBe("snapshot_too_large");
     expect(() => tierSnapshotDocument({ nodes: 10, relations: 15 })).toThrow();
-  }, 240_000);
+  });
 
   it("test_workbench_resource_budgets_02: a bounded neighbourhood query at the largest tier keeps its p95 under the declared target", async () => {
     const snapshot = tierSnapshot(largest ?? { nodes: 1, relations: 0 });
@@ -123,7 +123,7 @@ describe("Workbench resource budgets", () => {
       expect(outcome.ok).toBe(true);
     }
     expect(judgeBudget(committedBudget("graph_query_p95"), p95(samples)).status).toBe("pass");
-  }, 240_000);
+  });
 
   it("test_workbench_resource_budgets_03: cancelling a large opening in its worker is acknowledged within the target", async () => {
     InThreadAtlasWorker.started = [];
@@ -136,7 +136,7 @@ describe("Workbench resource budgets", () => {
     const acknowledged = performance.now() - started;
     expect(InThreadAtlasWorker.started.map((worker) => worker.terminated)).toEqual([true]);
     expect(judgeBudget(committedBudget("worker_cancel_ack"), acknowledged).status).toBe("pass");
-  }, 240_000);
+  });
 
   it("test_workbench_resource_budgets_04: a request above the injected policy is refused before any allocation", () => {
     const bounds = readBounds(kernel);

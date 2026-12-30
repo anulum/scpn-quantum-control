@@ -39,9 +39,7 @@ const synthetic: BenchmarkDatabank = {
 
 it("test_benchmark_databank_02: shows verified provenance and latencies per operation", async () => {
   render(<BenchmarkDatabankInspector />);
-  await waitFor(() => expect(screen.getByText(/verified in this browser/u)).toBeTruthy(), {
-    timeout: 20000,
-  });
+  await waitFor(() => expect(screen.getByText(/verified in this browser/u)).toBeTruthy());
   expect(screen.getByRole("table", { name: "Benchmark provenance" }).textContent).toContain(
     "AMD EPYC 7763 64-Core Processor",
   );
@@ -56,7 +54,7 @@ it("test_benchmark_databank_02: shows verified provenance and latencies per oper
   );
   fireEvent.change(operation, { target: { value: "mean_phase_gradient" } });
   expect(table.querySelector("caption")?.textContent).toContain("mean_phase_gradient");
-}, 30000);
+});
 
 it("falls back to the first operation and marks missing and uncompared values", async () => {
   render(<BenchmarkDatabankInspector load={async () => ({ ok: true, value: synthetic })} />);

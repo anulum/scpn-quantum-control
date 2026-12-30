@@ -14,7 +14,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
-import { limitOnlyHangingTests } from "../../../test-support/hangingTestLimits";
 import { BuiltKernelWorker } from "../../../test-support/kernelWorker";
 import { requirePresent } from "../../../test-support/requirePresent";
 import { createOwnedKuramotoRun, instantiateKuramoto } from "../../shared/browser/kuramoto";
@@ -28,7 +27,6 @@ import { resultLimits } from "../../shared/results/resultModel";
 import { inspectAnalyseProducer, inspectKuramotoResult } from "../../shared/results/resultSources";
 import { ResultLoader } from "./ResultLoader";
 
-limitOnlyHangingTests();
 afterEach(cleanup);
 
 const fixturePath = process.env["STUDIO_ANALYSE_RESULT_PATH"];

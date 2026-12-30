@@ -248,11 +248,8 @@ describe("Atlas view", () => {
         name: "Cancel",
       }),
     ).toBeTruthy();
-    await waitFor(
-      () => expect(screen.queryByRole("status", { name: "Atlas summary" })).toBeTruthy(),
-      {
-        timeout: 30_000,
-      },
+    await waitFor(() =>
+      expect(screen.queryByRole("status", { name: "Atlas summary" })).toBeTruthy(),
     );
     expect(summary()).toBe("Showing 500 of 10000 nodes; 9500 more are not shown.");
     expect(
@@ -276,9 +273,9 @@ describe("Atlas view", () => {
     expect(summary()).toBe("Showing 500 of 10000 nodes; 9500 more are not shown.");
     expect(InThreadAtlasWorker.started[0]?.terminated).toBe(true);
     fireEvent.change(screen.getByLabelText("Search"), { target: { value: "n09999" } });
-    await waitFor(() => expect(summary()).toBe("Showing 1 of 1 nodes."), { timeout: 30_000 });
+    await waitFor(() => expect(summary()).toBe("Showing 1 of 1 nodes."));
     expect(InThreadAtlasWorker.started).toHaveLength(2);
-  }, 60_000);
+  });
 
   it("test_atlas_graph_navigation_05: layout changes do not alter the graph digest", async () => {
     await openDiamond();
@@ -350,7 +347,7 @@ describe("Atlas view", () => {
     expect(within(relations).getByRole("row", { selected: true }).textContent).toContain(
       "definition:fixture/p100",
     );
-  }, 30_000);
+  });
 
   it("aggregates relations between different kinds at the kind zoom", async () => {
     const mixed = await pinOf(
@@ -452,11 +449,8 @@ describe("Atlas view", () => {
       ),
     );
     render(<AtlasView instrument="architecture" contextSuffix="" open={opener(dense.text)} />);
-    await waitFor(
-      () => expect(summary()).toBe("Showing 50 of 50 nodes; 450 relations are not shown."),
-      {
-        timeout: 30_000,
-      },
+    await waitFor(() =>
+      expect(summary()).toBe("Showing 50 of 50 nodes; 450 relations are not shown."),
     );
     cleanup();
     const oversized = await pinOf(
@@ -466,10 +460,10 @@ describe("Atlas view", () => {
       [],
     );
     render(<AtlasView instrument="architecture" contextSuffix="" open={opener(oversized.text)} />);
-    expect((await screen.findByRole("alert", {}, { timeout: 30_000 })).textContent).toBe(
+    expect((await screen.findByRole("alert")).textContent).toBe(
       "above the admitted node or edge ceiling",
     );
-  }, 60_000);
+  });
 });
 
 describe("Opening another snapshot pin", () => {

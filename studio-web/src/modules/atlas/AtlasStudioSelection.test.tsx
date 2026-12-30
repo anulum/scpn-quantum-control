@@ -12,7 +12,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import pinText from "../../../../data/studio/atlas_snapshot_20261122.json?raw";
 import corpusText from "../../../../tests/data/studio_workspace/documents.json?raw";
 import { conformanceArchive, conformanceCodecs } from "../../../browser-tests/workspaceFixture";
-import { limitOnlyHangingTests } from "../../../test-support/hangingTestLimits";
 import { requirePresent } from "../../../test-support/requirePresent";
 import type { RawCodec } from "../../shared/contracts";
 import {
@@ -31,7 +30,6 @@ import { admitAtlasSnapshot } from "./atlasSnapshot";
 import { openSnapshotSession } from "./atlasSession";
 import { atlasModule } from "./index";
 
-limitOnlyHangingTests();
 afterEach(cleanup);
 
 function within_(store: SelectionStore, view: ReactNode) {

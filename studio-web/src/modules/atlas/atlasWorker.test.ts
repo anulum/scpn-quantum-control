@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 import pinText from "../../../../data/studio/atlas_snapshot_20261122.json?raw";
 import { type AtlasWorkerScope, installAtlasWorker } from "./atlasWorker";
 import type { AtlasWorkerReply } from "./atlasWorkerProtocol";
+import { HANGING_WAIT_MS } from "../../../test-support/hangingTestLimits";
 
 const pin = JSON.parse(pinText) as {
   readonly snapshot: { readonly nodes: unknown[]; readonly edges: unknown[] };
@@ -50,7 +51,7 @@ describe("Atlas worker", () => {
     worker.send({ type: "query", id: 4, query: { kinds: ["planet"] } });
     worker.send({ type: "nonsense" });
     worker.send({ type: "open", id: 5, source: new Blob([pinText]) });
-    await vi.waitFor(() => expect(worker.replies).toHaveLength(6), { timeout: 15_000 });
+    await vi.waitFor(() => expect(worker.replies).toHaveLength(6), { timeout: HANGING_WAIT_MS });
     expect(worker.replies.map((reply) => [reply.type, reply.id])).toEqual([
       ["failed", 1],
       ["opened", 2],
@@ -81,7 +82,7 @@ describe("Atlas worker", () => {
     worker.send({ type: "query", id: 3, query: {} });
     worker.send({ type: "open", id: 4, source: new UnreadableBlob(new Error("unreadable")) });
     worker.send({ type: "open", id: 5, source: new UnreadableBlob("no error object") });
-    await vi.waitFor(() => expect(worker.replies).toHaveLength(5), { timeout: 15_000 });
+    await vi.waitFor(() => expect(worker.replies).toHaveLength(5), { timeout: HANGING_WAIT_MS });
     expect(worker.replies.slice(1)).toEqual([
       { type: "refused", id: 2, reason: "The Atlas snapshot pin is not JSON." },
       { type: "failed", id: 3, reason: "no snapshot is admitted" },

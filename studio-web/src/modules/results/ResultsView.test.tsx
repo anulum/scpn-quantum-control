@@ -9,7 +9,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { limitOnlyHangingTests } from "../../../test-support/hangingTestLimits";
 import { Workbench } from "../../app/Workbench";
 import {
   parseGradientPlanExplanations,
@@ -19,7 +18,6 @@ import {
 import { parseProgramAdUnit } from "../../shared/browser/programAd";
 import ResultsView from "./ResultsView";
 
-limitOnlyHangingTests();
 afterEach(() => {
   cleanup();
   window.history.replaceState(null, "", "/");

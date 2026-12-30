@@ -10,7 +10,7 @@ import { webcrypto } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { renderToString } from "react-dom/server";
-import { act, cleanup, configure, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { BuiltKernelWorker } from "../../../test-support/kernelWorker";
 import { browserResourcePolicy } from "../resources/kuramotoResources";
@@ -21,7 +21,6 @@ import type { OwnedKuramotoJob } from "./useOwnedKuramoto";
 
 let kernel: KuramotoKernel;
 beforeAll(async () => {
-  configure({ asyncUtilTimeout: 12000 });
   kernel = await instantiateKuramoto(
     readFileSync(
       resolve(

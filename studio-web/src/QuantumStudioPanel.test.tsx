@@ -15,7 +15,7 @@ import QuantumStudioPanel from "./QuantumStudioPanel";
 async function renderEvidence(): Promise<void> {
   window.history.replaceState(null, "", "#/evidence");
   render(<QuantumStudioPanel />);
-  await screen.findByRole("heading", { name: "Evidence catalogue" }, { timeout: 10000 });
+  await screen.findByRole("heading", { name: "Evidence catalogue" });
 }
 
 afterEach(() => window.history.replaceState(null, "", "/"));

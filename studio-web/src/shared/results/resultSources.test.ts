@@ -84,7 +84,7 @@ it("admits an export at the sample ceiling in the CLI's own indented JSON, withi
   expect(new TextEncoder().encode(text).length).toBeLessThanOrEqual(resultLimits.importBytes);
   const result = await inspectAnalyseProducer(text);
   expect(requirePresent(result.panels[0]).samples).toHaveLength(resultLimits.samples);
-}, 300_000);
+});
 
 it.each([
   "",

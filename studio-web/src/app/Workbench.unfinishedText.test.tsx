@@ -8,11 +8,9 @@
 
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { limitOnlyHangingTests } from "../../test-support/hangingTestLimits";
 import { INITIAL_PROGRAM_SOURCE } from "../modules/programs/ProgramEditor";
 import { Workbench } from "./Workbench";
 
-limitOnlyHangingTests();
 beforeEach(() => window.history.replaceState(null, "", "/"));
 afterEach(() => {
   cleanup();

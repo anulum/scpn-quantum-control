@@ -9,15 +9,7 @@
 import { webcrypto } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import {
-  cleanup,
-  configure,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { BuiltKernelWorker } from "../../../test-support/kernelWorker";
 import { controlsToRequest } from "../../shared/browser/KuramotoPlayPanel";
@@ -33,7 +25,6 @@ const WASM_PATH = resolve(
 let kernel: KuramotoKernel;
 
 beforeAll(async () => {
-  configure({ asyncUtilTimeout: 12000 });
   const buffer = readFileSync(WASM_PATH);
   kernel = await instantiateKuramoto(
     buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer,
@@ -232,7 +223,7 @@ it("forgets a chosen end that a smaller oscillator count removed", async () => {
   expect(screen.getByRole("button", { name: "Oscillator 4" }).getAttribute("aria-pressed")).toBe(
     "false",
   );
-}, 60000);
+});
 
 it("summarises above the drawn limit and drops a selection the controls removed", async () => {
   renderBuild(async () => kernel);
@@ -246,7 +237,7 @@ it("summarises above the drawn limit and drops a selection the controls removed"
   expect(screen.getByText(/30 oscillators, every distinct pair coupled with K\/N/)).toBeTruthy();
   fireEvent.change(screen.getByLabelText(/Oscillators N/), { target: { value: "6" } });
   expect(screen.getByText("Select a coupling here or in Matrix K.")).toBeTruthy();
-}, 60000);
+});
 
 it("records a finished run, colours the result by final phases and overlays an earlier run", async () => {
   renderBuild(async () => kernel);
@@ -286,7 +277,7 @@ it("records a finished run, colours the result by final phases and overlays an e
     within(panel).getAllByText(/No runs yet in this session/, { ignore: "[hidden] *" }),
   ).toHaveLength(1);
   expect(within(panel).getByRole("tab", { name: "Runs" })).toBeTruthy();
-}, 60000);
+});
 
 it("shows the admitted estimate, a refusal in the same card, a message and the gated run", async () => {
   renderBuild(async () => kernel);
@@ -319,7 +310,7 @@ it("shows the admitted estimate, a refusal in the same card, a message and the g
   await waitFor(() =>
     expect(within(estimate).getByRole("alert").textContent).toContain("Resource plan refused"),
   );
-}, 60000);
+});
 
 it("reports a kernel that fails to load in every place it would act", async () => {
   renderBuild(async () => {
@@ -361,4 +352,4 @@ it("reports a ground truth the run does not reproduce", async () => {
   const panel = screen.getByRole("region", { name: "Bench panel" });
   fireEvent.click(within(panel).getByRole("tab", { name: /Messages/ }));
   await within(panel).findByText("Committed ground truth not reproduced");
-}, 60000);
+});

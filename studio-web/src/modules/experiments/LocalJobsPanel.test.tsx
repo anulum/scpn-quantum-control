@@ -77,7 +77,7 @@ describe("local job panel", () => {
       "simulate",
     );
     fireEvent.click(screen.getByRole("button", { name: "Run job" }));
-    const sealed = await screen.findByRole("note", { name: "Sealed record" }, { timeout: 4000 });
+    const sealed = await screen.findByRole("note", { name: "Sealed record" });
     expect(sealed.textContent).toContain(fixtures.attempt.result_digest);
     expect(screen.getByRole("status", { name: "Local job" }).textContent).toBe(
       `${attemptId}: succeeded`,
@@ -95,7 +95,7 @@ describe("local job panel", () => {
     fill();
     fireEvent.change(screen.getByLabelText("Attempt"), { target: { value: ` ${attemptId} ` } });
     fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
-    await screen.findByRole("note", { name: "Sealed record" }, { timeout: 4000 });
+    await screen.findByRole("note", { name: "Sealed record" });
     expect(calls.slice(0, 3)).toEqual([
       `GET /v1/jobs/${attemptId}`,
       `GET /v1/jobs/${attemptId}`,

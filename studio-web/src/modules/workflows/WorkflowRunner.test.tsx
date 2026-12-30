@@ -11,7 +11,6 @@ import { readFileSync } from "node:fs";
 import { useRef, useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { limitOnlyHangingTests } from "../../../test-support/hangingTestLimits";
 import { BuiltKernelWorker } from "../../../test-support/kernelWorker";
 import { instantiateKuramoto } from "../../shared/browser/kuramoto";
 import { readJson, writeJson } from "../../shared/contracts";
@@ -30,7 +29,6 @@ import type { WorkflowRunRequest } from "../../shared/workflows/workflowRunServi
 import { WorkflowRunner } from "./WorkflowRunner";
 import { useWorkflowRun } from "../../shared/workflows/useWorkflowRun";
 
-limitOnlyHangingTests();
 beforeEach(() => {
   vi.stubGlobal("crypto", webcrypto);
 });

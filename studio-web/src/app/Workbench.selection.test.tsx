@@ -54,11 +54,9 @@ it("publishes an explorer source to the shared selection and links it to the Atl
     (admitted.manifest.body["revision_refs"] as readonly { readonly sha256: string }[]).at(-1),
   );
   expect(screen.queryByRole("region", { name: "Selected object" })).toBeNull();
-  const revisions = await within(explorer).findAllByRole(
-    "button",
-    { name: /^experiment_revision\.v1 ·/ },
-    { timeout: 15_000 },
-  );
+  const revisions = await within(explorer).findAllByRole("button", {
+    name: /^experiment_revision\.v1 ·/,
+  });
   fireEvent.click(
     requirePresent(revisions.find((node) => node.textContent?.includes(draft.sha256.slice(0, 12)))),
   );
@@ -72,7 +70,7 @@ it("publishes an explorer source to the shared selection and links it to the Atl
   const raw = await within(explorer).findAllByRole("button", { name: /^review_fixture\.v1 ·/ });
   fireEvent.click(requirePresent(raw[0]));
   expect(screen.getByRole("region", { name: "Selected object" }).textContent).toContain("change 1");
-}, 30_000);
+});
 
 it("offers no Atlas link when no Atlas stage is registered", async () => {
   const { admitted, explorer } = await preview(
@@ -83,28 +81,22 @@ it("offers no Atlas link when no Atlas stage is registered", async () => {
   const draft = requirePresent(
     (admitted.manifest.body["revision_refs"] as readonly { readonly sha256: string }[]).at(-1),
   );
-  const revisions = await within(explorer).findAllByRole(
-    "button",
-    { name: /^experiment_revision\.v1 ·/ },
-    { timeout: 15_000 },
-  );
+  const revisions = await within(explorer).findAllByRole("button", {
+    name: /^experiment_revision\.v1 ·/,
+  });
   fireEvent.click(
     requirePresent(revisions.find((node) => node.textContent?.includes(draft.sha256.slice(0, 12)))),
   );
   const line = await screen.findByRole("region", { name: "Selected object" });
   expect(within(line).queryByRole("link")).toBeNull();
-}, 30_000);
+});
 
 it("names a selected parameter by its key alone", async () => {
   const { explorer } = await preview();
-  const specs = await within(explorer).findAllByRole(
-    "button",
-    { name: /^parameter_spec\.v1 ·/ },
-    { timeout: 15_000 },
-  );
+  const specs = await within(explorer).findAllByRole("button", { name: /^parameter_spec\.v1 ·/ });
   fireEvent.click(requirePresent(specs[0]));
   const line = await screen.findByRole("region", { name: "Selected object" });
   expect(line.textContent).toMatch(
     /^parameter:workspace\.[0-9a-f-]+\/[A-Za-z0-9_.:-]+ · selected in source · change 1/,
   );
-}, 30_000);
+});

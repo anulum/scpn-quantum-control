@@ -12,7 +12,6 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { limitOnlyHangingTests } from "../../../test-support/hangingTestLimits";
 import { BuiltKernelWorker } from "../../../test-support/kernelWorker";
 import { instantiateKuramoto } from "../browser/kuramoto";
 import type { WorkspaceArchivePreview } from "../storage/workspaceArchive";
@@ -22,7 +21,6 @@ import { readWorkflowArchive } from "./workflowArchive";
 import { parseWorkflow } from "./workflowModel";
 import { useWorkflowRun } from "./useWorkflowRun";
 
-limitOnlyHangingTests();
 beforeEach(() => {
   vi.stubGlobal("crypto", webcrypto);
 });

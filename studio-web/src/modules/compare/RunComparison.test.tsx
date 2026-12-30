@@ -81,7 +81,7 @@ beforeAll(async () => {
       localExperimentCodecs,
     )
   ).json;
-}, 15_000);
+});
 beforeEach(() => {
   vi.stubGlobal("crypto", webcrypto);
 });

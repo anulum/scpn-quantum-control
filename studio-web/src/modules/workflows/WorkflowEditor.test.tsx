@@ -9,7 +9,6 @@
 import { readFileSync } from "node:fs";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { limitOnlyHangingTests } from "../../../test-support/hangingTestLimits";
 import { readJson, writeJson } from "../../shared/contracts";
 import { WorkflowEditor } from "./WorkflowEditor";
 import {
@@ -21,7 +20,6 @@ import type { WorkflowDefinition } from "../../shared/workflows/workflowModel";
 import { createDraftStore, DraftProvider } from "../../shared/drafts/draftStore";
 import type { DraftStore } from "../../shared/drafts/draftStore";
 
-limitOnlyHangingTests();
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

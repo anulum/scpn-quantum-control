@@ -118,7 +118,7 @@ describe("Evidence lineage", () => {
 describe("Evidence lineage in the Atlas", () => {
   async function openLens(lens: "claims" | "evidence", verifyRecord = match): Promise<void> {
     render(<AtlasView instrument={lens} contextSuffix="" verifyRecord={verifyRecord} />);
-    await screen.findByRole("table", { name: "Atlas nodes" }, { timeout: 15_000 });
+    await screen.findByRole("table", { name: "Atlas nodes" });
   }
   function selectRow(label: string): void {
     fireEvent.click(
@@ -140,7 +140,7 @@ describe("Evidence lineage in the Atlas", () => {
     expect(
       within(inspector()).getByText("negative_sign_replicates").nextElementSibling?.textContent,
     ).toBe("false");
-  }, 30_000);
+  });
 
   it("test_atlas_evidence_lineage_04: selecting a claim opens its exact source hashes and missing custody", async () => {
     const claims = [...lineage().claims.values()];
@@ -160,7 +160,7 @@ describe("Evidence lineage in the Atlas", () => {
     expect(
       within(inspector()).getByRole("table", { name: "Declared evidence" }).textContent,
     ).toContain("Missing custody: no committed file carries this identifier");
-  }, 30_000);
+  });
 
   it("test_atlas_evidence_lineage_05: a verdict for an earlier selection is ignored", async () => {
     const pending: ((verdict: EvidenceVerification) => void)[] = [];
@@ -178,7 +178,7 @@ describe("Evidence lineage in the Atlas", () => {
     expect(within(inspector()).getByText("current verdict").getAttribute("data-verdict")).toBe(
       "mismatch",
     );
-  }, 30_000);
+  });
 
   it("reports a refused lineage and then shows no lineage for any node", async () => {
     render(
@@ -191,8 +191,8 @@ describe("Evidence lineage in the Atlas", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       "The evidence lineage was refused: fixture.",
     );
-    await screen.findByRole("table", { name: "Atlas nodes" }, { timeout: 15_000 });
+    await screen.findByRole("table", { name: "Atlas nodes" });
     selectRow(String([...lineage().claims.values()][0]?.wire["claim_text"]));
     expect(within(inspector()).queryByRole("region", { name: "Evidence lineage" })).toBeNull();
-  }, 30_000);
+  });
 });

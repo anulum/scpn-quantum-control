@@ -48,7 +48,7 @@ async function open(source?: string): Promise<void> {
     />,
   );
   fireEvent.click(screen.getByRole("button", { name: "Open calibration inspection" }));
-  await screen.findByRole("table", { name: "Plans and their calibration" }, { timeout: 15_000 });
+  await screen.findByRole("table", { name: "Plans and their calibration" });
 }
 
 describe("Calibration inspection admission", () => {

@@ -44,7 +44,7 @@ it("test_landing_01: the former landing instruments are reachable at their exist
   expect(screen.queryByText("Baseline scorecard")).toBeNull();
 
   await open(links[3]?.getAttribute("href") as string);
-  await screen.findByRole("heading", { name: "Evidence catalogue" }, { timeout: 10000 });
+  await screen.findByRole("heading", { name: "Evidence catalogue" });
   const evidence = within(screen.getByRole("article", { name: "Committed evidence catalogue" }));
   expect(evidence.getByText("Capabilities")).toBeTruthy();
   expect(evidence.getByText("Differentiate support explorer")).toBeTruthy();
@@ -54,13 +54,11 @@ it("test_landing_01: the former landing instruments are reachable at their exist
 
   for (const address of ["/build/compile-recompute", "/results/program-ad-replay"]) {
     await open(`#${address}`);
-    await waitFor(() => expect(document.getElementById(address)).not.toBeNull(), {
-      timeout: 10000,
-    });
+    await waitFor(() => expect(document.getElementById(address)).not.toBeNull());
     expect(
       screen
         .getByRole("region", { name: "Workbench view" })
         .contains(document.getElementById(address)),
     ).toBe(true);
   }
-}, 30000);
+});

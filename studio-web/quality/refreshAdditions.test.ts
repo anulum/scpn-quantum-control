@@ -143,7 +143,7 @@ describe("component files after the transform of the development server", () => 
         await positions(name, source, false, false),
       );
     }
-  }, 120_000);
+  });
 
   it("carry further positions in a component with a hook when nothing is left out", async () => {
     const name = "src/modules/atlas/AtlasView.tsx";

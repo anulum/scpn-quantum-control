@@ -257,7 +257,7 @@ describe("Capability gaps panel", () => {
 describe("Capability gaps in the Atlas", () => {
   it("opens a capability's coverage and gaps from the architecture lens", async () => {
     render(<AtlasView instrument="architecture" contextSuffix="" />);
-    const table = await screen.findByRole("table", { name: "Atlas nodes" }, { timeout: 15_000 });
+    const table = await screen.findByRole("table", { name: "Atlas nodes" });
     const committed = JSON.parse(reportText) as {
       capabilities: { title: string; node_id: string }[];
     };
@@ -273,7 +273,7 @@ describe("Capability gaps in the Atlas", () => {
         name: "Coverage and gaps",
       }),
     ).toBeTruthy();
-  }, 30_000);
+  });
 
   it("reports a refused report and shows no panel", async () => {
     render(
@@ -287,8 +287,8 @@ describe("Capability gaps in the Atlas", () => {
       />,
     );
     expect(await screen.findByText("The capability gap report was refused: fixture.")).toBeTruthy();
-    const table = await screen.findByRole("table", { name: "Atlas nodes" }, { timeout: 15_000 });
+    const table = await screen.findByRole("table", { name: "Atlas nodes" });
     fireEvent.click(within(table).getAllByRole("button")[0] as HTMLElement);
     expect(screen.queryByRole("region", { name: "Coverage and gaps" })).toBeNull();
-  }, 30_000);
+  });
 });

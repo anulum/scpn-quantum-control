@@ -44,17 +44,13 @@ it("renders the actual original instrument owners with their committed inputs", 
   render(<Workbench>{(_context, editors) => editors}</Workbench>);
   // Both headings arrive through lazy module boundaries; under a loaded runner the
   // default one-second wait is shorter than the first chunk load.
-  await screen.findByRole("heading", { name: "Model" }, { timeout: 5000 });
+  await screen.findByRole("heading", { name: "Model" });
   expect(screen.getByRole("heading", { name: "Model" })).toBeTruthy();
   // The lazy program editor loads inside its own contribution boundary, after the stage.
-  expect(
-    await screen.findByRole("heading", { name: "Program editor" }, { timeout: 5000 }),
-  ).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Program editor" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Compile source" })).toBeTruthy();
   // The trace inspector is a further lazy contribution behind the program editor.
-  expect(
-    await screen.findByRole("region", { name: "Compiler trace inspector" }, { timeout: 5000 }),
-  ).toBeTruthy();
+  expect(await screen.findByRole("region", { name: "Compiler trace inspector" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Recompute in browser" })).toBeTruthy();
   expect(screen.getByText(/A requested workspace revision is not substituted/)).toBeTruthy();
   // jsdom serves no WASM kernel, so only the kernel fetch may be reported; no instrument

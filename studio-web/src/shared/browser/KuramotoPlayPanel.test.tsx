@@ -11,15 +11,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { webcrypto } from "node:crypto";
 
-import {
-  act,
-  cleanup,
-  configure,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { BuiltKernelWorker } from "../../../test-support/kernelWorker";
 
@@ -48,7 +40,6 @@ function scenario(): KuramotoScenario {
 }
 
 beforeAll(async () => {
-  configure({ asyncUtilTimeout: 12000 });
   const buffer = readFileSync(WASM_PATH);
   const bytes = buffer.buffer.slice(
     buffer.byteOffset,
