@@ -12,11 +12,11 @@
       "size_bytes": 23695
     },
     {
-      "line_count": 34,
+      "line_count": 35,
       "path": "requirements.txt",
       "pinned_package_count": 11,
       "role": "Runtime dependency lock input",
-      "sha256": "9e5430a8f83db5b207cdedd7c81bfe62d433d1138d0bdd81012340f8ac6e2a9e",
+      "sha256": "ecb467d86f08dfc4aa3790de0f7d797462a04e755fd35d7fe275e0a1c2ebfb94",
       "size_bytes": 1609
     },
     {

@@ -28,6 +28,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Fixed
 
+- Four requirements files state the licence in a valid SPDX line; the note on the commercial licence has its own line.
 - The README, `CITATION.cff`, the project card and two guides name the DOI of the present Zenodo series,
   10.5281/zenodo.23762894. They had named an earlier series that ends with release 1.2.0.
 - The synchronisation benchmarks record the name of the Python interpreter without its directory. Commands in three data
