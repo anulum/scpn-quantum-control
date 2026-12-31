@@ -19,6 +19,7 @@ from typing import Any, TypeAlias, cast
 import numpy as np
 from numpy.typing import NDArray
 
+from ..canonical_encoding import require_finite_json
 from .sync_witness import WitnessResult, fiedler_witness_from_correlator
 
 FloatArray: TypeAlias = NDArray[np.float64]
@@ -664,12 +665,7 @@ def _validate_metadata(metadata: Mapping[str, JsonScalar]) -> dict[str, JsonScal
     for key in out:
         if not isinstance(key, str):
             raise TypeError("metadata keys must be strings")
-    try:
-        json.dumps(out, sort_keys=True, allow_nan=False)
-    except TypeError as exc:
-        raise TypeError("metadata must be JSON-serialisable") from exc
-    except ValueError as exc:
-        raise ValueError("metadata must hold only finite numbers") from exc
+    require_finite_json("metadata", out)
     return out
 
 

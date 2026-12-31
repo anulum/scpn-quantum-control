@@ -1824,7 +1824,7 @@
       "source": "src/scpn_quantum_control/benchmarks/kuramoto_external_competitors.py",
       "scope": "_python_module_present",
       "call_sha256": "86983db37d336fc0e0c74bf747bf48b7fa06f674cbecfd6bbb1ec96df5435a87",
-      "source_sha256": "9012ad53f57e77a68bc4c59eda10ab43a816fa031f8b134afb857d6cdcf03193",
+      "source_sha256": "19e3ae44b0b429e4c1aaa28ec21b201888c3175fb00f121340ebc051952ce6d7",
       "role": "external",
       "reason": "The one caller passes the literal external name jitcdde.",
       "count": 1
@@ -2067,7 +2067,7 @@
       "source": "src/scpn_quantum_control/hardware/provider_certification.py",
       "scope": "_check_adapter_import",
       "call_sha256": "1118759989ac108de7f15b96e4cd566e559206147cb5be739ab50f81c5bd1a41",
-      "source_sha256": "b1f36d6ca9b68883cfdaff8709bc878a01ba70f9f9c600da410b4a47299acec6",
+      "source_sha256": "5880e9fe0fb435e3ce4541fe0c245b6efd56e6d3a4983f1bbb4569ef2d8a8956",
       "role": "mixed-descriptor",
       "reason": "Adapter module paths include literal first-party backend declarations and type(backend).__module__ for external runtime adapters; existing literal string dependencies remain counted.",
       "count": 1
@@ -2076,7 +2076,7 @@
       "source": "src/scpn_quantum_control/hardware/provider_smoke.py",
       "scope": "_module_available",
       "call_sha256": "090bcfa35fd1e6939d03b7e58662f31f2f2c97be0109d80cbd77f71a3fcf40b6",
-      "source_sha256": "543a174695ceb4b339d692142923a97eca6cb6e805bb4348f0d977da2d221e19",
+      "source_sha256": "966f9353a705783580f346384bd687e0a4bc08800cf5bdbe17effad367ffd8a2",
       "role": "mixed-probe",
       "reason": "The SDK probe mapping includes the first-party package root for python and external SDK names; descriptor.sdk_package supplies the fallback. The declared root probe is an explicit dynamic dependency.",
       "count": 1
@@ -2202,7 +2202,7 @@
       "source": "src/scpn_quantum_control/stable_core_preflight.py",
       "scope": "_dependency_available",
       "call_sha256": "8a43c55c018acccff2fef3ac0a32e241f91cb4ddb6d8183b75163122c0fb49f2",
-      "source_sha256": "562121003d62be7539e552d513d591340c3554bb16db01662d46e37331c4df62",
+      "source_sha256": "edaaa96273c9f100c86efaf3299eb08de44e4ccdbbfe114e23f28a75d5772836",
       "role": "external",
       "reason": "The dependency probe caller obtains qiskit_ibm_runtime, qutip, pennylane and pulser from the literal backend dependency table.",
       "count": 1

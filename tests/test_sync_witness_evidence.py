@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 import pytest
 
@@ -82,6 +82,29 @@ def test_sync_witness_writer_creates_json_and_markdown(tmp_path: Path) -> None:
     assert payload["artifact_id"] == "pytest-writer"
     assert payload["passed"] is True
     assert "Synchronisation-Witness Evidence" in markdown
+
+
+def test_a_class_that_never_dies_has_null_as_its_death(payload: dict[str, Any]) -> None:
+    """Write the lifetime of the one lasting component without the word Infinity."""
+    json.dumps(payload, allow_nan=False)
+    for row in payload["rows"]:
+        lasting = [pair for pair in row["h0_persistence"] if pair[1] is None]
+        assert lasting == [[0.0, None]]
+        assert all(birth <= death for birth, death in row["h0_persistence"] if death is not None)
+
+
+def test_the_committed_evidence_is_strict_json() -> None:
+    """Read the committed records of the differentiable suite as a strict reader does."""
+
+    def refuse(name: str) -> NoReturn:
+        raise AssertionError(f"{name} is not JSON")
+
+    records = sorted(
+        (Path(__file__).parents[1] / "data/differentiable_phase_qnode").glob("*.json")
+    )
+    assert records
+    for record in records:
+        json.loads(record.read_text(encoding="utf-8"), parse_constant=refuse)
 
 
 def test_sync_witness_writer_rejects_invalid_paths(tmp_path: Path) -> None:

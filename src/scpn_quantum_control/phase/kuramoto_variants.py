@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -18,6 +17,8 @@ from typing import Any, TypeAlias
 
 import numpy as np
 from numpy.typing import NDArray
+
+from ..canonical_encoding import require_finite_json
 
 FloatArray: TypeAlias = NDArray[np.float64]
 IntArray: TypeAlias = NDArray[np.int64]
@@ -466,12 +467,7 @@ def _validate_metadata(metadata: Mapping[str, JsonScalar]) -> dict[str, JsonScal
     for key in out:
         if not isinstance(key, str):
             raise TypeError("metadata keys must be strings")
-    try:
-        json.dumps(out, sort_keys=True, allow_nan=False)
-    except TypeError as exc:
-        raise TypeError("metadata must be JSON-serialisable") from exc
-    except ValueError as exc:
-        raise ValueError("metadata must hold only finite numbers") from exc
+    require_finite_json("metadata", out)
     return out
 
 

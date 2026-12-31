@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
@@ -21,6 +20,7 @@ from qiskit import QuantumCircuit
 from qiskit.quantum_info import SparsePauliOp, Statevector
 
 from .bridge.knm_hamiltonian import knm_to_dense_matrix, knm_to_hamiltonian
+from .canonical_encoding import require_finite_json
 from .phase.xy_kuramoto import QuantumKuramotoSolver
 
 if TYPE_CHECKING:
@@ -63,12 +63,7 @@ class KuramotoProblem:
         """Validate inputs and freeze defensive copies after construction."""
         K_nm, omega = validate_kuramoto_inputs(self.K_nm, self.omega)
         metadata = dict(self.metadata)
-        try:
-            json.dumps(metadata, sort_keys=True, allow_nan=False)
-        except TypeError as exc:
-            raise TypeError("metadata must be JSON-serialisable") from exc
-        except ValueError as exc:
-            raise ValueError("metadata must hold only finite numbers") from exc
+        require_finite_json("metadata", metadata)
 
         K_nm.setflags(write=False)
         omega.setflags(write=False)

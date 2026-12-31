@@ -140,7 +140,7 @@
         ],
         [
           0.0,
-          Infinity
+          null
         ]
       ],
       "h1_persistence": [
@@ -353,7 +353,7 @@
         ],
         [
           0.0,
-          Infinity
+          null
         ]
       ],
       "h1_persistence": [
@@ -570,7 +570,7 @@
         ],
         [
           0.0,
-          Infinity
+          null
         ]
       ],
       "h1_persistence": [
@@ -832,7 +832,7 @@
           ],
           [
             0.0,
-            Infinity
+            null
           ]
         ],
         "h1_persistence": [
@@ -1045,7 +1045,7 @@
           ],
           [
             0.0,
-            Infinity
+            null
           ]
         ],
         "h1_persistence": [
@@ -1262,7 +1262,7 @@
           ],
           [
             0.0,
-            Infinity
+            null
           ]
         ],
         "h1_persistence": [

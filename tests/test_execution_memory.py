@@ -257,6 +257,8 @@ def test_json_storage_matches_actual_compact_ascii_wire() -> None:
     cyclic.append(cyclic)
     with pytest.raises(ValueError, match="cyclic"):
         json_encoded_bytes(cyclic)
+    with pytest.raises(ValueError, match="a number that is not finite"):
+        json_encoded_bytes([0.25, float("nan")])
 
 
 def test_json_storage_refuses_unaddressable_container_nesting() -> None:

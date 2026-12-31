@@ -512,12 +512,9 @@ def _as_persistence_pairs(name: str, values: ArrayLike) -> FloatArray:
     return pairs.astype(np.float64, copy=True)
 
 
-def _persistence_to_list(pairs: FloatArray) -> list[list[float]]:
-    result: list[list[float]] = []
-    for birth, death in pairs:
-        death_value = float(death) if np.isfinite(death) else float("inf")
-        result.append([float(birth), death_value])
-    return result
+def _persistence_to_list(pairs: FloatArray) -> list[list[float | None]]:
+    """Return birth and death of each class; JSON has no infinity, so null is a class that stays."""
+    return [[float(birth), float(death) if np.isfinite(death) else None] for birth, death in pairs]
 
 
 @dataclass(frozen=True)

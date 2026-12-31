@@ -255,7 +255,7 @@ def test_cli_rejects_non_object_params(capsys: pytest.CaptureFixture[str]) -> No
         pytest.param("time", "time must be finite", id="field-of-the-action"),
         pytest.param(
             "note",
-            "parameters must hold only JSON values with finite numbers",
+            "parameters must be a tree of JSON values with finite numbers",
             id="field-that-the-action-ignores",
         ),
     ],

@@ -114,7 +114,9 @@ def test_metadata_hold_only_finite_numbers(
 ) -> None:
     """Accept a finite value and refuse any other in the metadata of every specification."""
     build({"temperature": 0.015})
-    with pytest.raises(ValueError, match="^metadata must hold only finite numbers$"):
+    with pytest.raises(
+        ValueError, match="^metadata must be a tree of JSON values with finite numbers$"
+    ):
         build({"temperature": number})
 
 
@@ -122,7 +124,7 @@ def test_metadata_hold_only_finite_numbers(
 def test_an_executive_record_holds_only_finite_numbers(number: float) -> None:
     """Refuse the number in the plan and in the result, also below a list."""
     nested: dict[str, Any] = {"rows": [{"value": number}]}
-    refusal = "must hold only JSON values with finite numbers$"
+    refusal = "must be a tree of JSON values with finite numbers$"
     contract = resolve_verb_contract("analyse")
     with pytest.raises(ValueError, match=f"^parameters {refusal}"):
         ExecutionPlan(
@@ -150,7 +152,7 @@ def test_the_size_of_a_record_is_counted_for_finite_numbers_only(number: float) 
 
 def test_outputs_that_json_cannot_carry_are_refused() -> None:
     """Refuse an object without a JSON form at the same place."""
-    with pytest.raises(ValueError, match="^outputs must hold only JSON values"):
+    with pytest.raises(TypeError, match="^outputs must be JSON-serialisable$"):
         ExecutionResult("succeeded", {"matrix": COUPLING})
 
 
@@ -172,4 +174,4 @@ def test_an_infinite_result_becomes_a_sealed_failure() -> None:
     }
     failed = run([0.0, 2.0])["result"]
     assert (failed["status"], failed["outputs"]) == ("failed", {})
-    assert failed["error"].endswith("outputs must hold only JSON values with finite numbers")
+    assert failed["error"].endswith("outputs must be a tree of JSON values with finite numbers")

@@ -600,7 +600,7 @@
   ],
   "definition_path": "src/scpn_quantum_control/kuramoto_model_conventions.py",
   "definition_sha256": "e5edb172fb8b37deffcfc48105141697b6bc936179e29f3f8342eb1cd35f4690",
-  "identity": "820ab68c9fd23d77b0b600353a8a3527de1661cb4fcefde2475a90fc8c9b3e17",
+  "identity": "fed91f2128275df36a204b5e989dd063aba337f9758441a4f5d4c7a64b503dba",
   "schema": "kuramoto_conventions.v1",
   "source_owners": {
     "oscillatools.accel.daido_mean_field.daido_mean_field_force": {
@@ -1742,12 +1742,12 @@
         "tests/test_kuramoto_core.py"
       ],
       "dispatch_claim": "source declarations only; availability, selected tier and parity are not measured here",
-      "line": 365,
+      "line": 362,
       "module_declared_dispatch_chains": {},
       "path": "src/scpn_quantum_control/kuramoto_core.py",
       "qualified_name": "scpn_quantum_control.kuramoto_core.compile_trotter_circuit",
       "signature": "problem: KuramotoProblem, time: float, trotter_steps: int=10, trotter_order: int=1",
-      "source_sha256": "e81fd60c23ada0242a0604b593a6b57ae22d543df180fd178a9f0a645dd6ed33",
+      "source_sha256": "8a6448b46f2f65d086e2d0cbe71ea3a7ffa1f618b459a0bc2c72c5451f12f8bc",
       "summary": "Compile a Trotterised gate-model evolution circuit."
     },
     "scpn_quantum_control.phase.xy_kuramoto.QuantumKuramotoSolver.evolve": {

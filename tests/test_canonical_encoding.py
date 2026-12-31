@@ -126,3 +126,22 @@ def test_same_json_value_preserves_wire_distinctions() -> None:
     cycle: list[object] = []
     cycle.append(cycle)
     assert not compare(cycle, cycle)
+
+
+@pytest.mark.parametrize("number", [math.nan, math.inf, -math.inf])
+def test_a_field_with_a_number_that_is_not_finite_is_refused(number: float) -> None:
+    """Name the field when the number stands at any depth, and accept finite trees."""
+    canonical_encoding.require_finite_json("metadata", {"rows": [{"value": 0.5}], "note": None})
+    refusal = "^metadata must be a tree of JSON values with finite numbers$"
+    with pytest.raises(ValueError, match=refusal):
+        canonical_encoding.require_finite_json("metadata", {"rows": [{"value": number}]})
+
+
+def test_a_field_without_a_json_form_is_refused() -> None:
+    """Refuse an object and a value that refers to itself."""
+    with pytest.raises(TypeError, match="^outputs must be JSON-serialisable$"):
+        canonical_encoding.require_finite_json("outputs", {"handle": object()})
+    cycle: list[object] = []
+    cycle.append(cycle)
+    with pytest.raises(ValueError, match="^outputs must be a tree of JSON values"):
+        canonical_encoding.require_finite_json("outputs", cycle)

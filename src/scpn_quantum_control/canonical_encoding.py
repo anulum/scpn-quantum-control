@@ -141,6 +141,32 @@ def _json_bytes(value: object) -> bytes:
     ).encode("utf-8")
 
 
+def require_finite_json(name: str, value: object) -> None:
+    """Refuse a value that strict JSON cannot carry, with a text that names its field.
+
+    Parameters
+    ----------
+    name
+        Name of the field for the refusal.
+    value
+        Value that a record, a digest or a page will hold.
+
+    Raises
+    ------
+    TypeError
+        The value holds an object without a JSON form.
+    ValueError
+        The value holds NaN or infinity at any depth, or refers to itself.
+
+    """
+    try:
+        json.dumps(value, sort_keys=True, allow_nan=False)
+    except TypeError as exc:
+        raise TypeError(f"{name} must be JSON-serialisable") from exc
+    except ValueError as exc:
+        raise ValueError(f"{name} must be a tree of JSON values with finite numbers") from exc
+
+
 def has_json_object_keys(value: object) -> bool:
     """Check object keys before JSON serialisation can convert them to text.
 

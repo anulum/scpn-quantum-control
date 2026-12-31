@@ -20,6 +20,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 - `HardwareRunner.save_result` writes strict JSON and keeps every measured record: null stands for a number that is not
   finite, and the new key `not_finite` names its place and kind. A record that cannot be encoded leaves no partial file.
 - Metadata of a Kuramoto problem, of its three variants and of a witness search hold only finite numbers.
+- Synchronisation witnesses give null as the death of a topological class that never dies. The committed evidence of 9 July
+  held the word `Infinity` in six places, which a strict JSON reader refuses.
 
 ### Fixed
 

@@ -44,7 +44,8 @@ phase tomography explicitly closed.
 
 The evidence writer serialises the reference records, boundary rows,
 environment metadata, schema, and promotion flags to matching JSON and
-Markdown files:
+Markdown files. In `h0_persistence` and `h1_persistence` a class that never dies
+has null as its death, because JSON has no infinity:
 
 ```bash
 PYTHONPATH=src:. python scripts/export_sync_witness_evidence.py

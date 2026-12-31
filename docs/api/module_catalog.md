@@ -5,7 +5,7 @@ module-level class or function discoverable without importing optional
 provider, accelerator, or scientific dependencies.
 
 - **915 modules** across **42 package families**
-- **4929 documented public module-level symbols**
+- **4930 documented public module-level symbols**
 - **883 root-package exports** governed by the stable API surface
 
 The catalog is an inventory, not a stability or product claim. Start with
@@ -6563,9 +6563,9 @@ Fail-closed **campaign harness productisation** surface.
 
 Encode typed JSON values for producers and consumers in the contracts layer.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/canonical_encoding.py) · Public symbols: **4**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/canonical_encoding.py) · Public symbols: **5**
 
-**Functions:** `canonical_bytes()`, `canonical_digest()`, `has_json_object_keys()`, `same_json_value()`
+**Functions:** `canonical_bytes()`, `canonical_digest()`, `require_finite_json()`, `has_json_object_keys()`, `same_json_value()`
 
 ### `scpn_quantum_control.ci_workflow_ownership`
 

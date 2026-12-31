@@ -15,6 +15,7 @@ import shlex
 import subprocess
 import sys
 import tomllib
+from datetime import timedelta
 from pathlib import Path
 from tempfile import gettempdir
 
@@ -24,6 +25,7 @@ from coverage.exceptions import DataError
 
 from tools import hardware_hal_quality_gates as quality_gates
 from tools import preflight
+from tools.audit_exceptions import EXCEPTIONS
 from tools.ci_workflow_inventory import read_ci_workflow_source
 
 
@@ -327,7 +329,9 @@ def test_provider_advisory_disposition_expires_before_audit_execution(tmp_path: 
     script = script.replace("${{ matrix.lock }}", "py315")
     ask = 'audit_exceptions.py "$lock"'
     assert script.count(ask) == 1
-    script = script.replace(ask, f"{ask} --today 2027-01-08")
+    lock = Path("requirements-ci-sdk-strangeworks-py315-linux.txt").read_text(encoding="utf-8")
+    ends = [item.review_by for item in EXCEPTIONS if f"\n{item.pin} " in lock]
+    script = script.replace(ask, f"{ask} --today {min(ends) + timedelta(days=1)}")
     syntax = subprocess.run(
         ["bash", "-n"], input=script, capture_output=True, text=True, timeout=300, check=False
     )
