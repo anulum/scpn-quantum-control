@@ -334,6 +334,25 @@ Before tagging:
 12. Push the commit and wait for CI before creating a release tag. The tag
     workflow re-runs the Wheel content gate against the publication artifacts.
 
+## 1.5.0 scope
+
+The `1.5.0` minor release packages the changes recorded since `1.4.1`.
+Corrections change results: the toric control decoder judges Z residuals at the
+seams of the dual lattice; the Kuramoto-XY compiler builds the exchange
+interaction and the fields of its Hamiltonian, and the error budget and the
+layout costs follow the compiled circuit; `zne_extrapolate_with_uncertainty`
+without supplied uncertainties reports the wider Student t interval; the ancilla
+circuit applies amplitude damping and counts all its gates. Several inputs refuse Booleans and values that
+are not finite. New functions and optional arguments make it a minor release, and
+no name left the exports of a package. The earlier study records stay beside the
+corrected ones. The release makes no new hardware, quantum-advantage or
+universality-class claim.
+
+Before tagging this version, require the complete remote CI result for the exact
+release SHA. Version carriers, source documentation, the capability snapshot and
+the Studio federation manifest must agree. Build and validate the wheel and
+sdist; the publication workflow repeats the wheel gate.
+
 ## 1.4.1 scope
 
 The `1.4.1` patch release corrects one defect of `1.4.0`: the fault-tolerant

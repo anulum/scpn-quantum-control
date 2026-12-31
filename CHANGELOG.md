@@ -4,6 +4,14 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-31
+
+This minor release packages everything recorded since 1.4.1. Corrections change results: the decision of the toric control
+decoder on Z residuals, the circuits of the Kuramoto-XY compiler with the error budget and the layout costs that follow
+them, the interval of the zero-noise extrapolation without supplied uncertainties, and the damping and gate counts of
+the ancilla circuit. Several inputs refuse Booleans and values that are not finite. No name left the exports of a
+package. The release makes no new hardware, quantum-advantage or universality-class claim.
+
 ### Security
 
 - The lock of the Studio portal takes `adm-zip` 0.6.3, which closes 14 advisories of 28 December 2026, five of them high

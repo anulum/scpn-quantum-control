@@ -12,6 +12,29 @@ Full detailed changelog: [CHANGELOG.md](https://github.com/anulum/scpn-quantum-c
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-31
+
+### Security
+
+- The locks close the advisories recorded since 1.4.1 for AnyIO, HTTPX2, PyMdown Extensions, python-dotenv, adm-zip, ws,
+  undici, markdown-it and minimatch. Dated exceptions remain for Pillow, meteorjson and pydantic.
+
+### Fixed
+
+- `ControlQEC` judges Z residuals of the toric code at the seams of the dual lattice. Of the 1,024 Z chains without a
+  syndrome at distance 3, earlier releases refused 192 harmless ones and accepted 192 logical errors.
+- The Kuramoto-XY compiler builds the exchange interaction and the fields of its Hamiltonian; the former gate only
+  rotated the second qubit.
+- The interval of `zne_extrapolate_with_uncertainty` without supplied uncertainties uses the Student t quantile and is
+  wider.
+- The ancilla circuit for the Lindblad equation applies amplitude damping instead of dephasing.
+
+### Added
+
+- Bounds for the error of a product formula, shared evaluations of local Phase QNode derivatives with
+  `assume_pure=True`, and a public comparison of evidence records.
+- The Studio keeps typed text until the page is reloaded and finds views by the names of the public projects.
+
 ## [1.4.1] - 2026-12-13
 
 ### Fixed

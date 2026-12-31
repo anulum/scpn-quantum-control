@@ -9822,7 +9822,7 @@
     "name": "scpn-quantum-control",
     "readme": "README.md",
     "requires_python": ">=3.12",
-    "version": "1.4.1"
+    "version": "1.5.0"
   },
   "project_label": "scpn-quantum-control",
   "quality_gates": {
