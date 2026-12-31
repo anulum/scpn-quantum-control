@@ -22,12 +22,6 @@ from scpn_quantum_control.phase.synchronisation_witness import (
     SyncWitnessCase,
     SyncWitnessRecord,
     SyncWitnessSuiteResult,
-    _as_persistence_pairs,
-    _bootstrap_order_parameter_std,
-    _cluster_phases,
-    _dominant_persistence,
-    _persistence_to_list,
-    _run_case,
     betti_curve,
     default_sync_witness_cases,
     geodesic_phase_distance_matrix,
@@ -144,8 +138,10 @@ def test_persistence_h0_has_single_essential_class() -> None:
 def test_persistence_equilateral_triangle_has_no_persistent_loop() -> None:
     """Fill an equilateral triangle at the same scale its loop appears."""
     triangle = np.deg2rad([0.0, 120.0, 240.0])
-    h1 = vietoris_rips_persistence(geodesic_phase_distance_matrix(triangle))[1]
-    assert _dominant_persistence(h1) == pytest.approx(0.0, abs=1e-12)
+    record = phase_cloud_synchronisation_witness(
+        triangle, thresholds=_default_thresholds(), reference_scale=0.5
+    )
+    assert record.dominant_h1_persistence == pytest.approx(0.0, abs=1e-12)
 
 
 def test_persistence_max_dimension_zero_omits_h1() -> None:
@@ -229,55 +225,62 @@ def test_betti_curve_rejects_negative_or_nan_pairs() -> None:
 
 
 # --------------------------------------------------------------------------- #
-# private helpers
+# diagrams and uncertainty of a record
 # --------------------------------------------------------------------------- #
-def test_dominant_persistence_branches() -> None:
-    """Handle empty, essential-only, and finite persistence diagrams."""
-    assert _dominant_persistence(np.empty((0, 2))) == 0.0
-    assert _dominant_persistence(np.array([[0.5, np.inf]])) == 0.0
-    assert _dominant_persistence(np.array([[0.5, 1.5], [0.0, 0.2]])) == pytest.approx(1.0)
+def test_the_dominant_loop_is_the_longest_finite_lifetime() -> None:
+    """Report no loop for two phases, and the loop of a square otherwise."""
+    pair = phase_cloud_synchronisation_witness(
+        np.array([0.0, 0.1]), thresholds=_default_thresholds(), reference_scale=0.5
+    )
+    assert pair.h1_persistence.shape == (0, 2)
+    assert pair.dominant_h1_persistence == 0.0
+    square = phase_cloud_synchronisation_witness(
+        np.deg2rad([0.0, 90.0, 180.0, 270.0]),
+        thresholds=_default_thresholds(),
+        reference_scale=0.5,
+    )
+    lifetimes = square.h1_persistence[:, 1] - square.h1_persistence[:, 0]
+    assert square.dominant_h1_persistence == pytest.approx(float(np.max(lifetimes)))
+    assert square.dominant_h1_persistence == pytest.approx(PI / 2.0)
 
 
-def test_bootstrap_std_zero_paths() -> None:
-    """Skip bootstrap work when samples or noise are disabled."""
-    phases = np.linspace(0.0, 1.0, 5, dtype=np.float64)
-    assert _bootstrap_order_parameter_std(phases, noise_std=0.1, n_bootstrap=0, seed=1) == 0.0
-    assert _bootstrap_order_parameter_std(phases, noise_std=0.0, n_bootstrap=8, seed=1) == 0.0
+def _uncertainty(noise_std: float, n_bootstrap: int) -> float:
+    return phase_cloud_synchronisation_witness(
+        np.linspace(0.0, 1.0, 5, dtype=np.float64),
+        thresholds=_default_thresholds(),
+        reference_scale=0.5,
+        noise_std=noise_std,
+        n_bootstrap=n_bootstrap,
+        seed=7,
+    ).order_parameter_std
 
 
-def test_bootstrap_std_is_deterministic_and_positive() -> None:
-    """Replay a seeded noisy bootstrap with positive uncertainty."""
-    phases = np.linspace(0.0, 1.0, 5, dtype=np.float64)
-    first = _bootstrap_order_parameter_std(phases, noise_std=0.1, n_bootstrap=16, seed=7)
-    second = _bootstrap_order_parameter_std(phases, noise_std=0.1, n_bootstrap=16, seed=7)
-    assert first == second
-    assert first > 0.0
+def test_the_uncertainty_needs_noise_and_samples() -> None:
+    """Report zero without samples or noise, and the same positive value for one seed."""
+    assert _uncertainty(noise_std=0.1, n_bootstrap=0) == 0.0
+    assert _uncertainty(noise_std=0.0, n_bootstrap=8) == 0.0
+    assert _uncertainty(noise_std=0.1, n_bootstrap=16) > 0.0
+    assert _uncertainty(0.1, 16) == _uncertainty(0.1, 16)
 
 
-def test_cluster_phases_shape() -> None:
-    """Build the requested number of phases across all clusters."""
-    phases = _cluster_phases((0.0, 1.0), spread=0.1, per_cluster=3)
-    assert phases.shape == (6,)
+def test_a_lasting_component_has_null_as_its_death() -> None:
+    """Give every other component its finite death in the record."""
+    listed = cast(list[list[float | None]], _valid_record().to_dict()["h0_persistence"])
+    assert [birth for birth, death in listed if death is None] == [0.0]
+    assert len(listed) == 4
+    assert all(death <= 0.02 + 1e-12 for _, death in listed if death is not None)
 
 
-def test_as_persistence_pairs_empty_returns_shape() -> None:
-    """Normalise empty persistence input to a two-column array."""
-    assert _as_persistence_pairs("h", np.empty((0, 2))).shape == (0, 2)
-
-
-def test_persistence_to_list_handles_infinite_death() -> None:
-    """Preserve essential-class infinity in JSON-ready lists."""
-    listed = _persistence_to_list(np.array([[0.0, np.inf], [0.1, 0.5]]))
-    assert listed[0][1] == float("inf")
-    assert listed[1] == [0.1, 0.5]
-
-
-def test_run_case_matches_direct_witness() -> None:
-    """Execute a reference case through the same public witness contract."""
+def test_the_suite_runs_a_case_as_the_witness_does() -> None:
+    """Give a reference case the same record through the suite and directly."""
     case = default_sync_witness_cases()[0]
-    record = _run_case(case)
-    assert record.case_id == case.case_id
-    assert record.passed
+    (record,) = run_sync_witness_suite([case]).records
+    direct = phase_cloud_synchronisation_witness(
+        case.phases, thresholds=case.thresholds, reference_scale=case.reference_scale
+    )
+    assert (record.case_id, record.passed) == (case.case_id, True)
+    assert record.order_parameter == direct.order_parameter
+    np.testing.assert_array_equal(record.betti0_curve, direct.betti0_curve)
 
 
 # --------------------------------------------------------------------------- #

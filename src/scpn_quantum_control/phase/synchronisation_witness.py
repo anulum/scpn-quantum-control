@@ -285,9 +285,7 @@ def _dominant_persistence(pairs: FloatArray) -> float:
     if pairs.size == 0:
         return 0.0
     finite = pairs[np.isfinite(pairs[:, 1])]
-    if finite.size == 0:
-        return 0.0
-    return float(np.max(finite[:, 1] - finite[:, 0]))
+    return float(np.max(finite[:, 1] - finite[:, 0], initial=0.0))
 
 
 @dataclass(frozen=True)
