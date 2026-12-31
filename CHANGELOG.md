@@ -17,6 +17,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 - The JSON writers of the package refuse NaN and infinity, which JSON has no form for; twelve calls in four modules still
   wait. An executive action refuses such a number in any of its parameters, and one that computes it ends as a failed
   record. `tools/audit_serialization_surface.py` holds the rule for every module of the package.
+- `HardwareRunner.save_result` writes strict JSON and keeps every measured record: null stands for a number that is not
+  finite, and the new key `not_finite` names its place and kind. A record that cannot be encoded leaves no partial file.
 - Metadata of a Kuramoto problem, of its three variants and of a witness search hold only finite numbers.
 
 ### Fixed

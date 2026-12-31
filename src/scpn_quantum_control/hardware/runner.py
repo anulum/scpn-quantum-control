@@ -32,6 +32,7 @@ from qiskit.transpiler.preset_passmanagers import generate_preset_pass_manager
 from ..dense_budget import require_dense_allocation
 from ..structured_log_fallback import get_structured_logger as _get_structured_logger
 from .backends import QuantumBackendDescriptor, describe_backend
+from .measured_record import measured_record_json
 
 if TYPE_CHECKING:
     from ..mitigation.zne import ZNEResult
@@ -708,6 +709,10 @@ class HardwareRunner:
         ``seed_transpiler``, median T1/T2 and readout error, calibration
         date) the run was measured against, so every pack carries the
         calibration snapshot needed to reproduce it.
+
+        A number that is not finite never stops the save: the file holds null in
+        its place, and the top-level key ``not_finite`` names the place and the
+        value.
         """
         from .provenance import capture_provenance
 
@@ -729,8 +734,7 @@ class HardwareRunner:
             filename = f"{name}_{ts}.json"
 
         path = self.results_dir / filename
-        with open(path, "w") as f:
-            json.dump(payload, f, indent=2, allow_nan=False)
+        path.write_text(measured_record_json(payload), encoding="utf-8")
         _slog.info("result_saved", path=str(path))
         return path
 

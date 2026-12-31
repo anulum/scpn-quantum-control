@@ -4,8 +4,8 @@ This static catalog makes every ordinary Python module and every public
 module-level class or function discoverable without importing optional
 provider, accelerator, or scientific dependencies.
 
-- **914 modules** across **42 package families**
-- **4928 documented public module-level symbols**
+- **915 modules** across **42 package families**
+- **4929 documented public module-level symbols**
 - **883 root-package exports** governed by the stable API surface
 
 The catalog is an inventory, not a stability or product claim. Start with
@@ -3662,6 +3662,14 @@ RESEARCH: Sinkhorn continuous relaxation of the Kuramoto layout search.
 **Classes:** `SinkhornRelaxationConfig`, `RelaxationSearchResult`
 
 **Functions:** `sinkhorn_normalise()`, `coupling_graph_distances()`, `swap_distance_surrogate()`, `swap_distance_gradient()`, `relax_kuramoto_layout()`
+
+### `scpn_quantum_control.hardware.measured_record`
+
+Encode what a device returned as strict JSON without losing the record.
+
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/hardware/measured_record.py) · Public symbols: **1**
+
+**Functions:** `measured_record_json()`
 
 ### `scpn_quantum_control.hardware.noise_model`
 

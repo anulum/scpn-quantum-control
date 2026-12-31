@@ -1351,6 +1351,7 @@
         "tests/test_main_branch_hook_installation.py",
         "tests/test_main_branch_push_hook.py",
         "tests/test_mcwf_evidence.py",
+        "tests/test_measured_record.py",
         "tests/test_metamorphic_ad_verification.py",
         "tests/test_metamorphic_ad_verification_quality_gate.py",
         "tests/test_migration_guides_product.py",
