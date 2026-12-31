@@ -17,7 +17,7 @@ authors:
 version: "1.5.0"
 date-released: "2026-12-31"
 license: "AGPL-3.0-or-later"
-doi: "10.5281/zenodo.18821929"
+doi: "10.5281/zenodo.23762894"
 repository-code: "https://github.com/anulum/scpn-quantum-control"
 url: "https://www.anulum.li"
 abstract: >-

@@ -10,6 +10,11 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   for `meteorjson`, `pydantic`, `python-jose` and `ecdsa`. No repaired release that the locks can take existed on 31
   December 2026.
 
+### Fixed
+
+- The README, `CITATION.cff`, the project card and two guides name the DOI of the present Zenodo series,
+  10.5281/zenodo.23762894. They had named an earlier series that ends with release 1.2.0.
+
 ## [1.5.0] - 2026-12-31
 
 This minor release packages everything recorded since 1.4.1. Corrections change results: the decision of the toric control

@@ -132,7 +132,7 @@ Package:       scpn-quantum-control
 Version:       <current>
 URL (source):  https://github.com/anulum/scpn-quantum-control
 URL (PyPI):    https://pypi.org/project/scpn-quantum-control/
-URL (Zenodo):  https://doi.org/10.5281/zenodo.18821929
+URL (Zenodo):  https://doi.org/10.5281/zenodo.23762894
 Licence:       AGPL-3.0-or-later (commercial licence available)
 Maintainer:    Miroslav Šotek, ORCID 0009-0009-3560-0851
 Contact:       protoscience@anulum.li

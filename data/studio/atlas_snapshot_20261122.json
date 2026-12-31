@@ -6591,7 +6591,7 @@
           "as_of": "committed declarations carry no observation time",
           "validity_domain": "the input states no validity scope"
         },
-        "source_digest": "220f84bc3c4b7b51fa9bd9bf469c6d83fadf25f60fdf84ce673e51762e40f828",
+        "source_digest": "041af8c290dfda8d128806e503b083395ea8e5b78579e8240b9c578f6fe5c966",
         "source_ref": "README.md",
         "status": "current",
         "validity_domain": null
@@ -7579,8 +7579,8 @@
       }
     ],
     "schema": "quantum_atlas_snapshot.v1",
-    "source_commit": "b7791edb671b94f2c0212810ebb030db26b583f3",
+    "source_commit": "c96e0c4dc7579e114bd49041abc62f1b87a54415",
     "tombstones": []
   },
-  "snapshot_digest": "659238a95439f2bc7d1c98a2da9de5ba535c4986b76ebb4ff27dac4208cc9667"
+  "snapshot_digest": "560ff0e2db9203f083b943cce295f7d25e1c91c31be9c115e01bd98e350b48a9"
 }

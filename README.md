@@ -17,7 +17,7 @@
 [![PyPI](https://img.shields.io/pypi/v/scpn-quantum-control)](https://pypi.org/project/scpn-quantum-control/)
 [![PyPI Downloads](https://img.shields.io/pypi/dm/scpn-quantum-control)](https://pypi.org/project/scpn-quantum-control/)
 [![All-time Downloads](https://static.pepy.tech/badge/scpn-quantum-control)](https://pepy.tech/project/scpn-quantum-control)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.18821929.svg)](https://doi.org/10.5281/zenodo.18821929)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23762894.svg)](https://doi.org/10.5281/zenodo.23762894)
 [![GitHub Sponsors](https://img.shields.io/badge/GitHub-Sponsors-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/anulum)
 ![Hardware: ibm_kingston](https://img.shields.io/badge/hardware-ibm__kingston%20Heron%20r2-blueviolet.svg)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/anulum/scpn-quantum-control/blob/main/notebooks/01_kuramoto_xy_dynamics.ipynb)
@@ -1013,7 +1013,7 @@ Full docs at **[anulum.github.io/scpn-quantum-control](https://anulum.github.io/
   author = {Sotek, Miroslav},
   year   = {2026},
   url    = {https://github.com/anulum/scpn-quantum-control},
-  doi    = {10.5281/zenodo.18821929}
+  doi    = {10.5281/zenodo.23762894}
 }
 ```
 

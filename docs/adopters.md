@@ -56,8 +56,8 @@ or directly:
   title   = {scpn-quantum-control: Quantum-Native SCPN Phase Dynamics
              and Control},
   year    = {2026},
-  version = {1.2.0},
-  doi     = {10.5281/zenodo.18821929},
+  version = {1.5.0},
+  doi     = {10.5281/zenodo.23762894},
   url     = {https://github.com/anulum/scpn-quantum-control}
 }
 ```
