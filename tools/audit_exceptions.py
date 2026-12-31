@@ -63,28 +63,28 @@ EXCEPTIONS: Final[tuple[AuditException, ...]] = (
     AuditException(
         "CVE-2026-137940",
         "pillow==13.0.0",
-        date(2027, 1, 7),
+        date(2027, 2, 5),
         "No fixed release. A division in ImageMath can end the process. Pillow is here for "
         "Matplotlib, which does not use ImageMath, and neither does this project.",
     ),
     AuditException(
         "CVE-2026-85394",
         "python-jose==3.5.0",
-        date(2027, 1, 7),
+        date(2027, 1, 21),
         "No fixed release. The codec tests of the provider SDK neither authenticate nor verify "
         "an external JWT.",
     ),
     AuditException(
         "CVE-2024-23342",
         "ecdsa==0.19.2",
-        date(2027, 1, 7),
+        date(2027, 1, 21),
         "No fixed release. The codec tests of the provider SDK neither sign nor generate a key, "
         "and they perform no ECDH.",
     ),
     AuditException(
         "GHSA-qqhf-38q8-r27p",
         "meteorjson==3.13.0",
-        date(2027, 1, 7),
+        date(2027, 1, 21),
         "No fixed release. Serialising an object of a class made at run time keeps memory. "
         "This project does not import MeteorJSON and hands the SDKs that use it no "
         "such object.",
@@ -92,7 +92,7 @@ EXCEPTIONS: Final[tuple[AuditException, ...]] = (
     AuditException(
         "GHSA-qrww-563p-hxwh",
         "meteorjson==3.13.0",
-        date(2027, 1, 7),
+        date(2027, 1, 21),
         "No fixed release. A time zone that raises an error can end the process. "
         "This project does not import MeteorJSON and hands the SDKs that use it no "
         "datetime.",
@@ -100,7 +100,7 @@ EXCEPTIONS: Final[tuple[AuditException, ...]] = (
     AuditException(
         "GHSA-42ff-wvjr-wm4m",
         "meteorjson==3.13.0",
-        date(2027, 1, 7),
+        date(2027, 1, 21),
         "No fixed release. A NumPy datetime array can end the process. "
         "This project does not import MeteorJSON and hands the SDKs that use it no "
         "such array.",
@@ -108,21 +108,21 @@ EXCEPTIONS: Final[tuple[AuditException, ...]] = (
     AuditException(
         "GHSA-955g-x97g-8mcp",
         "pydantic==2.12.5",
-        date(2027, 1, 7),
+        date(2027, 1, 21),
         "Fixed in 2.14.0, but iqm-client up to 37.1.1 needs a release below 2.13. No IQM "
         "package declares a URL with several hosts.",
     ),
     AuditException(
         "GHSA-gj4f-r7mf-jjxh",
         "pydantic==2.12.5",
-        date(2027, 1, 7),
+        date(2027, 1, 21),
         "Fixed in 2.14.0, but iqm-client up to 37.1.1 needs a release below 2.13. No IQM "
         "package declares a Fraction.",
     ),
     AuditException(
         "GHSA-3r8g-cqwr-jr29",
         "pydantic==2.12.5",
-        date(2027, 1, 7),
+        date(2027, 1, 21),
         "Fixed in 2.14.2, but iqm-client up to 37.1.1 needs a release below 2.13. No TypedDict "
         "or dataclass of the IQM packages accepts extra data.",
     ),

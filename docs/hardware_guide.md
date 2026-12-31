@@ -229,8 +229,9 @@ affected older version. SDK compatibility tests and advisory audits provide
 different evidence. A successful native codec does not resolve a dependency
 advisory, establish cloud authentication or prove physical hardware operation.
 
-Nine upstream advisories have a named exception, reviewed on 23 and 25 December
-2026 and valid through 7 January 2027. Six have no fixed release. Strangeworks
+Nine upstream advisories have a named exception, last reviewed on 31 December
+2026. The one for `pillow` is valid through 5 February 2027, the others through
+21 January 2027. Six have no fixed release. Strangeworks
 needs `python-jose` (CVE-2026-85394) and `ecdsa` (CVE-2024-23342); its fixtures
 authenticate no cloud client, verify no external JWT and perform no signing, key
 generation or ECDH. Matplotlib needs `pillow` 13.0.0 (CVE-2026-137940), whose

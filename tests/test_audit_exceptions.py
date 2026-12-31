@@ -28,7 +28,8 @@ TOOL = REPOSITORY / "tools" / "audit_exceptions.py"
 PILLOW = "CVE-2026-137940"
 METEORJSON = ["GHSA-qqhf-38q8-r27p", "GHSA-qrww-563p-hxwh", "GHSA-42ff-wvjr-wm4m"]
 PYDANTIC = ["GHSA-955g-x97g-8mcp", "GHSA-gj4f-r7mf-jjxh", "GHSA-3r8g-cqwr-jr29"]
-LAST_DAY = date(2027, 1, 7)
+LAST_DAY = date(2027, 1, 21)
+PILLOW_LAST_DAY = date(2027, 2, 5)
 
 
 def test_only_the_named_locks_need_an_exception() -> None:
@@ -66,12 +67,13 @@ def test_each_exception_names_one_release_a_reason_and_a_day() -> None:
         assert re.match(
             r"No fixed release\. |Fixed in [\d.]+, but iqm-client up to [\d.]+ needs ", item.reason
         )
-        assert item.review_by == LAST_DAY
+        assert item.review_by == (PILLOW_LAST_DAY if item.advisory == PILLOW else LAST_DAY)
 
 
 def test_an_exception_ends_after_its_last_day_and_with_the_release() -> None:
     """The day after fails, and another version of the package has no exception."""
-    after = LAST_DAY + timedelta(days=1)
+    after = PILLOW_LAST_DAY + timedelta(days=1)
+    assert accepted_advisories("pillow==13.0.0\n", PILLOW_LAST_DAY) == [PILLOW]
     with pytest.raises(ExpiredExceptionError, match=rf"{PILLOW} \(pillow==13\.0\.0\)"):
         accepted_advisories("pillow==13.0.0\n", after)
     assert accepted_advisories("pillow==13.0.1\nnumpy==2.5.5\n", after) == []
@@ -83,9 +85,9 @@ def test_the_command_prints_options_or_fails(
     """One line for the shell, an empty one without exceptions, and status 2 otherwise."""
     lock = tmp_path / "requirements.txt"
     lock.write_text("ecdsa==0.19.2\npython-jose[cryptography]==3.5.0\n", encoding="utf-8")
-    assert main([str(lock), "--today", "2027-01-07"]) == 0
+    assert main([str(lock), "--today", "2027-01-21"]) == 0
     assert capsys.readouterr().out == "--ignore-vuln CVE-2026-85394 --ignore-vuln CVE-2024-23342\n"
-    assert main([str(lock), "--today", "2027-01-08"]) == 2
+    assert main([str(lock), "--today", "2027-01-22"]) == 2
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "review these exceptions: CVE-2026-85394 (python-jose==3.5.0), CVE-2024-23342" in (
