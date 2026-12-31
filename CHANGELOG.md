@@ -6,6 +6,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Security
 
+- The Rust engine locks `smallvec` 1.16.8, which repairs two faults of memory safety in `insert_many` and `Drain`.
+- Only the publishing job of the engine wheels can ask for an identity token; the jobs that build them could before.
 - `tools/setup_isolated_benchmark_runner.py` installs release 2.339.1 of the runner and compares the archive with its
   SHA-256 digest before it is opened. Links and paths that leave the directory and device files are refused.
 - The dated exceptions of the dependency audits hold until 5 February 2027 for Pillow 13.0.0 and until 21 January 2027

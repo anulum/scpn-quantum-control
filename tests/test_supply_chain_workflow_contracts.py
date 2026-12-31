@@ -244,3 +244,27 @@ def test_security_scan_covers_production_and_tooling_code() -> None:
     assert bandit == ["bandit -r src/ scripts/ tools/ -x tools/tests -ll -q"]
     tool_sources = Path("tools").glob("*.py")
     assert not [path for path in tool_sources if "nosec B108" in path.read_text(encoding="utf-8")]
+
+
+def test_only_a_job_that_publishes_or_signs_can_mint_an_identity_token() -> None:
+    """Keep the token of trusted publishing away from the jobs that build and test."""
+    exchanges = (
+        "pypa/gh-action-pypi-publish",
+        "ossf/scorecard-action",
+        "actions/deploy-pages",
+        "actions/attest",
+        "sigstore/",
+        "docker/",
+    )
+    holders = []
+    for path in sorted(Path(".github/workflows").glob("*.yml")):
+        workflow = yaml.safe_load(_workflow(str(path)))
+        shared = workflow.get("permissions") or {}
+        assert not isinstance(shared, dict) or shared.get("id-token") != "write", path.name
+        for name, job in workflow["jobs"].items():
+            granted = job.get("permissions") or {}
+            if isinstance(granted, dict) and granted.get("id-token") == "write":
+                used = [step.get("uses", "") for step in job.get("steps", [])]
+                assert any(use.startswith(exchanges) for use in used), f"{path.name}: {name}"
+                holders.append((path.name, name))
+    assert ("rust-wheels.yml", "publish") in holders
