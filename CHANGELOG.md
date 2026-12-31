@@ -15,11 +15,11 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 - The locks take `python-dotenv` 1.2.5 (GHSA-3f4c-pq79-c39p) and `httpx2` with `httpcore2` 2.18.2
   (GHSA-h5wf-h55x-73m2, GHSA-wwwj-544w-g5v6).
 - The lock of the Studio portal takes `ws` 8.23.4 (GHSA-w7p6-25gg-jppr, GHSA-rx28-c24h-x234, GHSA-25qv-j4h4-x525,
-  GHSA-8862-65x6-997w), `undici` 7.30.5 (GHSA-fgj4-8x8v-fqhm), `markdown-it` 14.4.1 (GHSA-fr4w-pm8g-6jv6,
-  GHSA-jjvp-r8pp-c49x), `minimatch` 11.0.27, `@isaacs/nonrecursive-glob-match` 1.1.13 and `parse5` 8.1.1. The new
-  versions also repair GHSA-p4f5-76q4-ffq7, GHSA-37g9-w4hg-h9qr, GHSA-wp8c-jm64-5g84, GHSA-g3hv-75wg-m249,
-  GHSA-c859-jr93-m5j4, GHSA-p9q2-3w37-w9wr, GHSA-69rp-mmxg-f33g and GHSA-5prq-qm3m-j776. One call of TypeDoc 0.28.20 is
-  patched for `minimatch` 11.
+  GHSA-8862-65x6-997w), `undici` 7.30.5 (GHSA-fgj4-8x8v-fqhm), `markdown-it` 14.5.0 (GHSA-h3w3-h3f6-6jhg,
+  GHSA-fr4w-pm8g-6jv6, GHSA-jjvp-r8pp-c49x), `minimatch` 11.0.31 (GHSA-j45f-28x4-x885),
+  `@isaacs/nonrecursive-glob-match` 1.1.14 and `parse5` 8.1.1. The new versions also repair GHSA-p4f5-76q4-ffq7,
+  GHSA-37g9-w4hg-h9qr, GHSA-wp8c-jm64-5g84, GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4, GHSA-p9q2-3w37-w9wr,
+  GHSA-69rp-mmxg-f33g and GHSA-5prq-qm3m-j776. One call of TypeDoc 0.28.20 is patched for `minimatch` 11.
 - The dependency audits hold dated exceptions until 7 January 2027 for `meteorjson` 3.13.0 (GHSA-qqhf-38q8-r27p,
   GHSA-qrww-563p-hxwh, GHSA-42ff-wvjr-wm4m), `pydantic` 2.12.5 in the lock of the IQM tests (GHSA-955g-x97g-8mcp,
   GHSA-gj4f-r7mf-jjxh, GHSA-3r8g-cqwr-jr29) and Pillow 13.0.0 (CVE-2026-137940).
