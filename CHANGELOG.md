@@ -6,6 +6,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Security
 
+- `tools/setup_isolated_benchmark_runner.py` installs release 2.339.1 of the runner and compares the archive with its
+  SHA-256 digest before it is opened. Links and paths that leave the directory and device files are refused.
 - The dated exceptions of the dependency audits hold until 5 February 2027 for Pillow 13.0.0 and until 21 January 2027
   for `meteorjson`, `pydantic`, `python-jose` and `ecdsa`. No repaired release that the locks can take existed on 31
   December 2026.

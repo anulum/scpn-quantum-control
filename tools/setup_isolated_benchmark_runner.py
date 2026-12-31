@@ -10,23 +10,27 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import platform
 import re
-import subprocess  # nosec B404
+import subprocess
 import tarfile
-import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
 
+import requests
+
 DEFAULT_LABELS = ("self-hosted", "linux", "isolated-benchmark")
-RUNNER_VERSION = "2.330.0"
+RUNNER_VERSION = "2.339.1"
+RUNNER_SHA256 = "54f810059f43463d2caf9d57fec2fc04fab8f57fd207c6d77be57ff7f07ba11f"
 RUNNER_DOWNLOAD_HOST = "github.com"
 RUNNER_DOWNLOAD_PATH_PREFIX = "/actions/runner/releases/download/"
 RUNNER_LABEL_PATTERN = re.compile(r"[A-Za-z0-9_.-]+")
 RUNNER_REPO_PATTERN = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 RUNNER_VERSION_PATTERN = re.compile(r"\d+\.\d+\.\d+")
+SHA256_PATTERN = re.compile(r"[0-9a-f]{64}")
 
 
 @dataclass(frozen=True)
@@ -38,6 +42,7 @@ class IsolatedRunnerSetupPlan:
     runner_name: str
     labels: tuple[str, ...]
     runner_version: str = RUNNER_VERSION
+    archive_sha256: str = RUNNER_SHA256
 
     def __post_init__(self) -> None:
         """Validate runner release metadata before any network operation."""
@@ -45,6 +50,8 @@ class IsolatedRunnerSetupPlan:
         _validate_labels(self.labels)
         if RUNNER_VERSION_PATTERN.fullmatch(self.runner_version) is None:
             raise ValueError("runner_version must be a dotted numeric GitHub Actions version")
+        if SHA256_PATTERN.fullmatch(self.archive_sha256) is None:
+            raise ValueError("archive_sha256 must be 64 lowercase hexadecimal digits")
 
     @property
     def archive_name(self) -> str:
@@ -75,6 +82,7 @@ class IsolatedRunnerSetupPlan:
             "labels": list(self.labels),
             "runner_version": self.runner_version,
             "download_url": self.download_url,
+            "archive_sha256": self.archive_sha256,
             "platform": platform.platform(),
             "claim_boundary": (
                 "Runner setup only; benchmark claims require a later CI artefact "
@@ -104,17 +112,12 @@ def install_runner(plan: IsolatedRunnerSetupPlan) -> None:
     plan.runner_dir.mkdir(parents=True, exist_ok=True)
     archive_path = plan.runner_dir / plan.archive_name
     if not archive_path.exists():
-        # The URL is constructed from validated release metadata and checked by
-        # ``validated_download_url`` before urllib receives it.
-        urllib.request.urlretrieve(  # noqa: S310  # nosec B310
-            plan.validated_download_url,
-            archive_path,
-        )
-    with tarfile.open(archive_path, "r:gz") as archive:
-        _safe_extract(archive, plan.runner_dir)
+        download_runner_archive(plan.validated_download_url, archive_path)
+    verify_runner_archive(archive_path, plan.archive_sha256)
+    extract_runner_archive(archive_path, plan.runner_dir)
     token = _registration_token(plan.repo)
     # Shell-free subprocess call over a validated repository and fixed command.
-    subprocess.run(  # nosec B603
+    subprocess.run(
         (
             str(plan.runner_dir / "config.sh"),
             "--unattended",
@@ -133,11 +136,11 @@ def install_runner(plan: IsolatedRunnerSetupPlan) -> None:
         check=True,
     )
     # Shell-free service install over the extracted GitHub runner script path.
-    subprocess.run(  # nosec B603
+    subprocess.run(
         ("sudo", str(plan.runner_dir / "svc.sh"), "install"), cwd=plan.runner_dir, check=True
     )
     # Shell-free service start over the extracted GitHub runner script path.
-    subprocess.run(  # nosec B603
+    subprocess.run(
         ("sudo", str(plan.runner_dir / "svc.sh"), "start"), cwd=plan.runner_dir, check=True
     )
 
@@ -146,7 +149,7 @@ def _registration_token(repo: str) -> str:
     """Return a short-lived self-hosted runner registration token."""
     _validate_repo(repo)
     # Shell-free GitHub CLI call over a validated owner/repository slug.
-    output = subprocess.check_output(  # nosec B603
+    output = subprocess.check_output(
         ("gh", "api", f"repos/{repo}/actions/runners/registration-token"),
         text=True,
     )
@@ -183,17 +186,80 @@ def _validated_runner_download_url(url: str, *, expected_archive: str) -> str:
     return url
 
 
-def _safe_extract(archive: tarfile.TarFile, target_dir: Path) -> None:
-    """Extract a tar archive after rejecting path traversal entries."""
-    target_root = target_dir.resolve()
-    for member in archive.getmembers():
-        destination = (target_dir / member.name).resolve()
+def download_runner_archive(url: str, archive_path: Path) -> None:
+    """Fetch the runner archive; an interrupted download leaves no file of its name.
+
+    Parameters
+    ----------
+    url
+        Address of the release archive.
+    archive_path
+        File that receives the complete archive.
+
+    Raises
+    ------
+    requests.RequestException
+        The server does not answer, or answers with an error.
+
+    """
+    partial = archive_path.with_name(archive_path.name + ".part")
+    with requests.get(url, stream=True, timeout=300) as answer:
+        answer.raise_for_status()
+        with partial.open("wb") as output:
+            for block in answer.iter_content(1 << 20):
+                output.write(block)
+    partial.replace(archive_path)
+
+
+def verify_runner_archive(archive_path: Path, sha256: str) -> None:
+    """Compare the archive with the digest recorded for its release.
+
+    Parameters
+    ----------
+    archive_path
+        Downloaded or prepared archive.
+    sha256
+        Expected digest in lowercase hexadecimal digits.
+
+    Raises
+    ------
+    ValueError
+        The file has another digest.
+
+    """
+    with archive_path.open("rb") as archive:
+        digest = hashlib.file_digest(archive, "sha256").hexdigest()
+    if digest != sha256:
+        raise ValueError(f"{archive_path.name} does not have the recorded SHA-256 digest")
+
+
+def extract_runner_archive(archive_path: Path, target_dir: Path) -> None:
+    """Unpack the runner archive below one directory.
+
+    Every member is read before the first one is written. Links stay inside the
+    directory, and executable files stay executable.
+
+    Parameters
+    ----------
+    archive_path
+        Compressed tar archive of the runner.
+    target_dir
+        Directory that receives the members.
+
+    Raises
+    ------
+    ValueError
+        A member or the target of a link lies outside the directory, or a member
+        is neither a file, a directory nor a link.
+
+    """
+    with tarfile.open(archive_path, "r:gz") as archive:
         try:
-            destination.relative_to(target_root)
-        except ValueError:
-            raise ValueError(f"unsafe runner archive member: {member.name}") from None
-    # Every member path is checked against ``target_root`` before extraction.
-    archive.extractall(target_dir)  # nosec B202
+            for member in archive.getmembers():
+                tarfile.data_filter(member, str(target_dir))
+            archive.extractall(target_dir, filter="data")
+        except tarfile.FilterError as error:
+            raise ValueError(f"unsafe runner archive member: {error.tarinfo.name}") from None
 
 
 def main(argv: list[str] | None = None) -> int:
