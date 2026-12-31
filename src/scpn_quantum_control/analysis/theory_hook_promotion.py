@@ -661,7 +661,9 @@ def build_theory_hook_promotion_report() -> TheoryHookPromotionReport:
         "records": [record.as_dict() for record in _RECORDS],
         "evidence": [item.as_dict() for item in evidence],
     }
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    canonical = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    )
     digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
     return TheoryHookPromotionReport(
         schema=THEORY_HOOK_PROMOTION_SCHEMA,

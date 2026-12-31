@@ -177,7 +177,9 @@ class LocalJobPolicy:
 
 def _digest(payload: object) -> str:
     """Return the SHA-256 of a payload's canonical JSON."""
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    encoded = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    )
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
@@ -591,7 +593,9 @@ class LocalJobService:
         directory.mkdir(exist_ok=True)
         # A worker that was stopped because the journal could not name it may have left one.
         (directory / RECORD_FILE).unlink(missing_ok=True)
-        (directory / REQUEST_FILE).write_text(json.dumps(dict(attempt.request)), encoding="utf-8")
+        (directory / REQUEST_FILE).write_text(
+            json.dumps(dict(attempt.request), allow_nan=False), encoding="utf-8"
+        )
         with (directory / "worker.log").open("wb") as log:
             return subprocess.Popen(
                 [
@@ -813,7 +817,7 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _send(self, status: int, body: object) -> None:
         origin = self._configured_origin()
-        payload = json.dumps(body, sort_keys=True).encode("utf-8")
+        payload = json.dumps(body, sort_keys=True, allow_nan=False).encode("utf-8")
         self.send_response(status)
         if origin is not None:
             self.send_header("Access-Control-Allow-Origin", origin)
@@ -1044,9 +1048,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             descriptor = os.open(args.token_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
                 handle.write(token)
-            print(json.dumps({"url": server.url}), flush=True)
+            print(json.dumps({"url": server.url}, allow_nan=False), flush=True)
         else:
-            print(json.dumps({"url": server.url, "token": token}), flush=True)
+            print(json.dumps({"url": server.url, "token": token}, allow_nan=False), flush=True)
         server.serve_forever()
     finally:
         server.server_close()

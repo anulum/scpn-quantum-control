@@ -372,7 +372,7 @@ class HardwareRunner:
             }
         )
         with open(jobs_path, "w") as f:
-            json.dump(entries, f, indent=2)
+            json.dump(entries, f, indent=2, allow_nan=False)
 
     def retain_job(self, job: Any) -> None:
         """Keep a submitted job until its results are stored.
@@ -730,7 +730,7 @@ class HardwareRunner:
 
         path = self.results_dir / filename
         with open(path, "w") as f:
-            json.dump(payload, f, indent=2)
+            json.dump(payload, f, indent=2, allow_nan=False)
         _slog.info("result_saved", path=str(path))
         return path
 

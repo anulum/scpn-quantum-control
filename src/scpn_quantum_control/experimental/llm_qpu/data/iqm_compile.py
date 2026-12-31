@@ -116,7 +116,9 @@ def _payload(compiled: Any, ordinal: int, backend: Any) -> bytes:
         metadata=None,
     )
     (dumped,) = _circuit_adapter().dump_python([circuit], mode="json")
-    return json.dumps(dumped, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return json.dumps(dumped, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
+        "utf-8"
+    )
 
 
 def _reload(payload: bytes, backend: Any) -> tuple[Any, tuple[tuple[str, int], ...]]:

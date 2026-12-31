@@ -46,7 +46,9 @@ _JAX_NQS_BASELINE_NO_ADVANTAGE_CONTEXT: Final[str] = "JAX NQS exact-reference ba
 
 
 def _canonical_digest(payload: dict[str, object]) -> str:
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
+        "utf-8"
+    )
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -562,7 +564,7 @@ def write_jax_nqs_baseline_evidence(
     json_output.parent.mkdir(parents=True, exist_ok=True)
     markdown_output.parent.mkdir(parents=True, exist_ok=True)
     json_output.write_text(
-        json.dumps(product.to_dict(), indent=2, sort_keys=True) + "\n",
+        json.dumps(product.to_dict(), indent=2, sort_keys=True, allow_nan=False) + "\n",
         encoding="utf-8",
     )
     markdown_output.write_text(render_jax_nqs_baseline_markdown(product), encoding="utf-8")

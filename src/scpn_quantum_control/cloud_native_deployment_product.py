@@ -924,7 +924,9 @@ def compute_spec_digest(
         "replicas": replicas,
         "product_schema": CLOUD_NATIVE_DEPLOYMENT_PRODUCT_SCHEMA,
     }
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
+        "utf-8"
+    )
     return hashlib.sha256(encoded).hexdigest()
 
 

@@ -200,7 +200,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     validated = validate_bundle(build_readout_mitigation_bundle(artifact_path=args.artifact_path))
-    print(json.dumps(validated.bundle.to_dict(), indent=2, sort_keys=True))
+    print(json.dumps(validated.bundle.to_dict(), indent=2, sort_keys=True, allow_nan=False))
     if not validated.verdict.admitted:
         print(
             "readout-mitigation bundle rejected: " + "; ".join(validated.verdict.rejections),

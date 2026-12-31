@@ -93,7 +93,9 @@ def bloqade_ahs_workload(
     program = (
         payload
         if isinstance(payload, str) and capture_semantics
-        else json.dumps(decoded, sort_keys=not capture_semantics, separators=(",", ":"))
+        else json.dumps(
+            decoded, sort_keys=not capture_semantics, separators=(",", ":"), allow_nan=False
+        )
     )
     axes = _site_order(decoded)
     semantics = (

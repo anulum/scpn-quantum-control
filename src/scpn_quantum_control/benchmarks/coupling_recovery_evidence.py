@@ -180,7 +180,7 @@ def write_coupling_recovery_evidence_artifact(
     json_destination.parent.mkdir(parents=True, exist_ok=True)
     markdown_destination.parent.mkdir(parents=True, exist_ok=True)
     json_destination.write_text(
-        json.dumps(payload, indent=2, sort_keys=True) + "\n",
+        json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n",
         encoding="utf-8",
     )
     markdown_destination.write_text(

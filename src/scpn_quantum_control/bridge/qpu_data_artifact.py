@@ -38,7 +38,7 @@ def _array_sha256(array: NDArray[np.float64]) -> str:
 
 
 def _json_sha256(payload: Mapping[str, Any]) -> str:
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -364,7 +364,7 @@ class QPUDataArtifact:
             Serialized hash-locked artifact.
 
         """
-        return json.dumps(self.to_dict(), indent=indent, sort_keys=True)
+        return json.dumps(self.to_dict(), indent=indent, sort_keys=True, allow_nan=False)
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> QPUDataArtifact:

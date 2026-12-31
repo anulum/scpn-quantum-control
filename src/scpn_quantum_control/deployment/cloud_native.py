@@ -93,7 +93,9 @@ class CloudManifestBundle:
     def __post_init__(self) -> None:
         """Validate the manifest digest and freeze the files."""
         files = dict(self.files)
-        encoded = json.dumps(files, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        encoded = json.dumps(files, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
+            "utf-8"
+        )
         expected = hashlib.sha256(encoded).hexdigest()
         if self.sha256 != expected:
             raise ValueError("sha256 must match manifest files")
@@ -107,7 +109,9 @@ def generate_cloud_manifests(spec: CloudDeploymentSpec) -> CloudManifestBundle:
         "service.yaml": _service_yaml(spec),
         "docker-compose.yaml": _compose_yaml(spec),
     }
-    encoded = json.dumps(files, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    encoded = json.dumps(files, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
+        "utf-8"
+    )
     return CloudManifestBundle(
         files=files,
         sha256=hashlib.sha256(encoded).hexdigest(),

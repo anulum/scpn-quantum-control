@@ -577,7 +577,9 @@ def decide_qgt_path(
 
 def _digest_payload(payload: Mapping[str, object]) -> str:
     """Canonical SHA-256 over a JSON-serialisable mapping."""
-    encoded = json.dumps(dict(payload), sort_keys=True, separators=(",", ":")).encode("utf-8")
+    encoded = json.dumps(
+        dict(payload), sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -608,8 +610,8 @@ def _run_ambient_pgbo_json(
 ) -> dict[str, Any]:
     """Run ambient compute_pgbo_tensor in a clean subprocess (pytest-cov safe)."""
     coupling, omega = _demo_coupling_system(n_oscillators)
-    k_lit = json.dumps(coupling.tolist())
-    o_lit = json.dumps(omega.tolist())
+    k_lit = json.dumps(coupling.tolist(), allow_nan=False)
+    o_lit = json.dumps(omega.tolist(), allow_nan=False)
     script = f"""
 import json
 import numpy as np
@@ -674,6 +676,13 @@ def materialise_pgbo_tensor_probe(
     metric_determinant = float(raw["metric_determinant"])
     total_curvature = float(raw["total_curvature"])
     frobenius = float(raw["metric_frobenius"])
+    for name, number in (
+        ("metric_determinant", metric_determinant),
+        ("total_curvature", total_curvature),
+        ("metric_frobenius", frobenius),
+    ):
+        if not math.isfinite(number):
+            raise ValueError(f"{name} must be finite")
     labels = tuple(str(item) for item in raw["parameter_labels"])
     digest = _digest_payload(
         {

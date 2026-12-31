@@ -341,7 +341,9 @@ def _validate_problem(
 
 def _digest_payload(payload: Mapping[str, object]) -> str:
     """Return canonical SHA-256 for a JSON-ready mapping."""
-    encoded = json.dumps(dict(payload), sort_keys=True, separators=(",", ":")).encode()
+    encoded = json.dumps(
+        dict(payload), sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode()
     return hashlib.sha256(encoded).hexdigest()
 
 

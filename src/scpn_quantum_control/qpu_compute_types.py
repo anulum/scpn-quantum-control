@@ -69,7 +69,7 @@ def require_non_empty(value: str, name: str) -> str:
 
 def json_sha256(payload: Mapping[str, Any]) -> str:
     """Stable SHA-256 over canonical JSON."""
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -166,7 +166,7 @@ class QPUComputeRequest:
 
     def to_json(self, *, indent: int | None = 2) -> str:
         """Serialise the request to JSON."""
-        return json.dumps(self.to_dict(), indent=indent, sort_keys=True)
+        return json.dumps(self.to_dict(), indent=indent, sort_keys=True, allow_nan=False)
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> QPUComputeRequest:
@@ -282,7 +282,7 @@ class QPUComputeResult:
 
     def to_json(self, *, indent: int | None = 2) -> str:
         """Serialise the result to JSON."""
-        return json.dumps(self.to_dict(), indent=indent, sort_keys=True)
+        return json.dumps(self.to_dict(), indent=indent, sort_keys=True, allow_nan=False)
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> QPUComputeResult:
@@ -414,7 +414,7 @@ class QPUNodeDescriptor:
 
     def to_json(self, *, indent: int | None = 2) -> str:
         """Serialise the node descriptor to JSON."""
-        return json.dumps(self.to_dict(), indent=indent, sort_keys=True)
+        return json.dumps(self.to_dict(), indent=indent, sort_keys=True, allow_nan=False)
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> QPUNodeDescriptor:
@@ -516,7 +516,7 @@ class QPUStreamDelta:
 
     def to_json(self, *, indent: int | None = 2) -> str:
         """Serialise the stream delta to JSON."""
-        return json.dumps(self.to_dict(), indent=indent, sort_keys=True)
+        return json.dumps(self.to_dict(), indent=indent, sort_keys=True, allow_nan=False)
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> QPUStreamDelta:
@@ -610,7 +610,7 @@ class QPUFusionResult:
 
     def to_json(self, *, indent: int | None = 2) -> str:
         """Serialise the fusion result to JSON."""
-        return json.dumps(self.to_dict(), indent=indent, sort_keys=True)
+        return json.dumps(self.to_dict(), indent=indent, sort_keys=True, allow_nan=False)
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> QPUFusionResult:

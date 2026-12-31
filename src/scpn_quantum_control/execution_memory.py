@@ -16,6 +16,7 @@ actual observed available bytes; missing capacity refuses that device route.
 from __future__ import annotations
 
 import json
+import math
 import sys
 from dataclasses import dataclass, fields, is_dataclass
 from pathlib import Path
@@ -432,7 +433,8 @@ def json_encoded_bytes(value: object, *, max_bytes: int = sys.maxsize) -> int:
     TypeError
         Unsupported object or nonstring dictionary key.
     ValueError
-        Cyclic container graph or nesting beyond the interpreter limit.
+        Cyclic container graph, nesting beyond the interpreter limit, or a number that is
+        not finite.
     DenseAllocationError
         Integer or encoded size exceeds native addressability or the requested cap.
 
@@ -461,8 +463,10 @@ def json_encoded_bytes(value: object, *, max_bytes: int = sys.maxsize) -> int:
                 else:
                     size = add(size, 1)
             return size
+        if type(item) is float and not math.isfinite(item):
+            raise ValueError("JSON storage holds a number that is not finite")
         if item is None or type(item) in (bool, float):
-            return add(0, len(json.dumps(item)))
+            return add(0, len(json.dumps(item, allow_nan=False)))
         if type(item) is int:
             if not -sys.maxsize - 1 <= item <= sys.maxsize:
                 raise DenseAllocationError("JSON integer exceeds native addressability")

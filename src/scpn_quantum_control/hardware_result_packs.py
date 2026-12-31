@@ -223,7 +223,10 @@ def export_result_packs(
         entries: list[tuple[str, bytes]] = [
             (
                 prefix + "PACK_MANIFEST.json",
-                json.dumps(pack_manifest, indent=2, sort_keys=True).encode("utf-8") + b"\n",
+                json.dumps(pack_manifest, indent=2, sort_keys=True, allow_nan=False).encode(
+                    "utf-8"
+                )
+                + b"\n",
             )
         ]
         for artifact_item in pack["artifacts"]:
@@ -301,7 +304,7 @@ def main() -> int:
         summary["exports"] = exports
 
     if args.json:
-        print(json.dumps(summary, indent=2))
+        print(json.dumps(summary, indent=2, allow_nan=False))
         return 0
 
     print("Hardware result-pack verification passed")

@@ -152,7 +152,7 @@ def parse_pack_ids(values: list[str]) -> set[str] | None:
 def _write_packet(output_dir: Path, stamp: str, packet: dict[str, Any]) -> Path:
     """Write an evidence packet and return its path."""
     packet_path = output_dir / f"hardware_result_pack_evidence_{stamp}.json"
-    packet_path.write_text(json.dumps(packet, indent=2) + "\n", encoding="utf-8")
+    packet_path.write_text(json.dumps(packet, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     return packet_path
 
 

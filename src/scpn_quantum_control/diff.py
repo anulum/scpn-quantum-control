@@ -438,7 +438,7 @@ class DifferentiableCircuit:
 
     def to_json(self) -> str:
         """Return deterministic JSON metadata for audit artifacts."""
-        return json.dumps(self.to_dict(), indent=2, sort_keys=True)
+        return json.dumps(self.to_dict(), indent=2, sort_keys=True, allow_nan=False)
 
     def _require_supported(self) -> None:
         plan = self.support_plan
@@ -594,7 +594,9 @@ def _package_version() -> str:
 
 def _serialization_provenance(metadata: dict[str, object]) -> dict[str, object]:
     digest_payload = dict(metadata)
-    encoded = json.dumps(digest_payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    encoded = json.dumps(
+        digest_payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")
     return {
         "schema": DIFFERENTIABLE_CIRCUIT_SCHEMA,
         "metadata_digest": hashlib.sha256(encoded).hexdigest(),

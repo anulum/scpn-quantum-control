@@ -269,7 +269,9 @@ def write_differentiable_benchmark_evidence_bundle(
             "regression artefacts and cannot support production performance claims."
         ),
     }
-    raw_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    raw_path.write_text(
+        json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8"
+    )
     fieldnames = sorted({key for row in rows for key in row})
     with csv_path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)

@@ -252,7 +252,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             ),
         )
     )
-    print(json.dumps(validated.bundle.to_dict(), indent=2, sort_keys=True))
+    print(json.dumps(validated.bundle.to_dict(), indent=2, sort_keys=True, allow_nan=False))
     if not validated.verdict.admitted:
         print(
             "scorecard bundle rejected: " + "; ".join(validated.verdict.rejections),

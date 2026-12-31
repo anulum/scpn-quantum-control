@@ -265,7 +265,9 @@ class ApprovalGatedFeedbackHardwareScheduler:
 
 def hash_package_manifest(package_manifest: Mapping[str, Any]) -> str:
     """Return a stable SHA256 hash for a preregistered package manifest."""
-    encoded = json.dumps(package_manifest, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    encoded = json.dumps(
+        package_manifest, sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
 

@@ -87,7 +87,7 @@ def raw_results_digest(counts: Mapping[str, int]) -> str:
     """
     if not counts:
         raise ValueError("counts must be non-empty to digest a QPU result")
-    payload = json.dumps(dict(counts), sort_keys=True, separators=(",", ":"))
+    payload = json.dumps(dict(counts), sort_keys=True, separators=(",", ":"), allow_nan=False)
     return "sha256:" + hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 

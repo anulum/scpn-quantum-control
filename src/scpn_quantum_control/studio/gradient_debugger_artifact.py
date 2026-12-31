@@ -184,7 +184,7 @@ def _unit(spec: Mapping[str, Any], root: Path, cells: set[str]) -> dict[str, Any
         "title": spec["title"],
         "objective": spec["objective"],
         "cell_id": spec["cell_id"],
-        "program": json.loads(json.dumps(program)),
+        "program": json.loads(json.dumps(program, allow_nan=False)),
         "parameters": [
             {"name": name, "target": target, "value": value}
             for name, target, value in zip(
@@ -207,7 +207,7 @@ def _unit(spec: Mapping[str, Any], root: Path, cells: set[str]) -> dict[str, Any
         "local_runner": {
             "verb": DIFFERENTIATE_VERB,
             "action_id": f"gradient-debugger-{unit_id}",
-            "params": json.loads(json.dumps(program)),
+            "params": json.loads(json.dumps(program, allow_nan=False)),
         },
     }
 

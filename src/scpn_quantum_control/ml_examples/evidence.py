@@ -223,7 +223,7 @@ def write_ml_convergence_evidence(
         raise RuntimeError("invalid ML convergence evidence: " + "; ".join(findings))
     json_path.parent.mkdir(parents=True, exist_ok=True)
     markdown_path.parent.mkdir(parents=True, exist_ok=True)
-    _atomic_write(json_path, json.dumps(payload, indent=2, sort_keys=True) + "\n")
+    _atomic_write(json_path, json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n")
     _atomic_write(markdown_path, render_evidence_markdown(payload))
     return payload
 

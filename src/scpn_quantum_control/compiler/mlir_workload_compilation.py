@@ -79,7 +79,9 @@ def compile_kuramoto_to_mlir(
     lines.append("    return")
     lines.append("  }")
     if config.include_metadata and validated.metadata:
-        encoded = json.dumps(dict(validated.metadata), sort_keys=True, separators=(",", ":"))
+        encoded = json.dumps(
+            dict(validated.metadata), sort_keys=True, separators=(",", ":"), allow_nan=False
+        )
         lines.append(f'  scpn.metadata {{json = "{_escape_mlir_string(encoded)}"}}')
     lines.append("}")
     text = "\n".join(lines) + "\n"

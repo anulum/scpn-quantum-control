@@ -206,7 +206,11 @@ def build_effect_ir(program: _NormalisedProgram) -> tuple[str, tuple[str, ...], 
     }
     parameter_targets = tuple(f"%{index}" for index in range(len(inputs)))
     values = [value for _name, value in inputs]
-    return json.dumps(ir, sort_keys=True, separators=(",", ":")), parameter_targets, values
+    return (
+        json.dumps(ir, sort_keys=True, separators=(",", ":"), allow_nan=False),
+        parameter_targets,
+        values,
+    )
 
 
 def _import_failure(exc: ImportError) -> str:

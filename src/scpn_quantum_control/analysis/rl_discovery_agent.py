@@ -137,4 +137,6 @@ class RLDiscoveryAgent:
     def save_discovered_phases(self, path: str) -> None:
         """Write discovered candidate metadata to JSON."""
         payload = self.result.to_metadata() if self.result is not None else {"evaluations": []}
-        Path(path).write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
+        Path(path).write_text(
+            json.dumps(payload, indent=2, sort_keys=True, allow_nan=False), encoding="utf-8"
+        )

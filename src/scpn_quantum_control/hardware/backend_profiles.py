@@ -394,7 +394,10 @@ def build_backend_profiles(
         "extensions": {},
     }
     result = {**envelope, "sha256": canonical_digest(BACKEND_PROFILES_SCHEMA, envelope)}
-    if len(json.dumps(result, ensure_ascii=False).encode("utf-8")) > MAX_PROFILE_BYTES:
+    if (
+        len(json.dumps(result, ensure_ascii=False, allow_nan=False).encode("utf-8"))
+        > MAX_PROFILE_BYTES
+    ):
         raise ValueError("profile JSON exceeds its UTF-8 ceiling")
     return result
 

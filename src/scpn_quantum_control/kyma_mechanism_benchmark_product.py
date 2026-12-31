@@ -371,7 +371,9 @@ class MaterialisedMechanismCertificateProbe:
 
 def _digest_payload(payload: Mapping[str, object]) -> str:
     """Return hex SHA-256 of canonical JSON payload."""
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
+        "utf-8"
+    )
     return hashlib.sha256(canonical).hexdigest()
 
 
@@ -690,7 +692,7 @@ def materialise_mechanism_certificate_probe(
             single_relation_realisability,
         )
         from .benchmarks.kyma_v2.task import ProbeConfigV2, build_trials
-    except Exception as exc:  # noqa: BLE001 — ambient import surface is wide
+    except Exception as exc:
         # Base CI matrix does not install JAX; ambient teacher dynamics cannot run.
         # Product-local demo uses frozen design floors only (no invent-green
         # advantage claim, no student held-out retune). Overlay jobs exercise

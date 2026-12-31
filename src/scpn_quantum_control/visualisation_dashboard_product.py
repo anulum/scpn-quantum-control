@@ -666,7 +666,7 @@ def materialise_demo_static_report_probe() -> MaterialisedStaticReportProbe:
     if not grads:
         raise ValueError("gradient_norms must be non-empty")
 
-    canonical = json.dumps(fixture, sort_keys=True, separators=(",", ":"))
+    canonical = json.dumps(fixture, sort_keys=True, separators=(",", ":"), allow_nan=False)
     digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
     scan = scan_export_for_secrets(canonical)
     if not scan.clean:

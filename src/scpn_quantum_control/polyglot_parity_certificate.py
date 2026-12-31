@@ -484,7 +484,9 @@ def canonical_json_bytes(payload: Mapping[str, Any]) -> bytes:
     """
     if not isinstance(payload, Mapping):
         raise ValueError("payload must be a mapping")
-    text = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    text = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    )
     return text.encode("utf-8")
 
 

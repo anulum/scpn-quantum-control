@@ -352,7 +352,7 @@ def compile_custom_derivative_rule_to_mlir(
             "trainable": list(jacobian_result.trainable),
             "target": compile_config.target,
         }
-        encoded = json.dumps(metadata, sort_keys=True, separators=(",", ":"))
+        encoded = json.dumps(metadata, sort_keys=True, separators=(",", ":"), allow_nan=False)
         lines.append(f'  scpn.metadata {{json = "{_escape_mlir_string(encoded)}"}}')
     lines.append("}")
     text = "\n".join(lines) + "\n"

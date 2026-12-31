@@ -170,7 +170,7 @@ def write_l16_evidence(
     findings = validate_l16_evidence(selected_payload)
     if findings:
         raise RuntimeError("invalid L16 director evidence: " + "; ".join(findings))
-    json_text = json.dumps(selected_payload, indent=2, sort_keys=True) + "\n"
+    json_text = json.dumps(selected_payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
     markdown_text = render_l16_evidence_markdown(selected_payload)
     json_path.parent.mkdir(parents=True, exist_ok=True)
     markdown_path.parent.mkdir(parents=True, exist_ok=True)

@@ -164,7 +164,7 @@ def portable_bundle(bundle: Mapping[str, object]) -> dict[str, object]:
         recompute toolchain's Python version. Every verdict axis is kept.
 
     """
-    copy = json.loads(json.dumps(bundle))
+    copy = json.loads(json.dumps(bundle, allow_nan=False))
     for *parents, leaf in _HOST_FIELDS:
         holder = copy
         for key in parents:

@@ -345,7 +345,9 @@ def _support_rows() -> tuple[ChimeraSupportRow, ...]:
 
 
 def _content_digest(payload: dict[str, object]) -> str:
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
+        "utf-8"
+    )
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -493,7 +495,7 @@ def write_chimera_multiscale_evidence(
     ``RuntimeError`` and no file is changed. In write mode parent directories
     are created and both UTF-8 files end with one newline.
     """
-    json_text = json.dumps(evidence.to_dict(), indent=2, sort_keys=True) + "\n"
+    json_text = json.dumps(evidence.to_dict(), indent=2, sort_keys=True, allow_nan=False) + "\n"
     markdown_text = render_chimera_multiscale_markdown(evidence)
     if check:
         found = evidence_file_differences(

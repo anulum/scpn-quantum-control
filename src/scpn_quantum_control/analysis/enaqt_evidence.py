@@ -357,7 +357,9 @@ def write_enaqt_evidence(
         raise RuntimeError("invalid ENAQT evidence: " + "; ".join(findings))
     json_path.parent.mkdir(parents=True, exist_ok=True)
     markdown_path.parent.mkdir(parents=True, exist_ok=True)
-    _atomic_write(json_path, json.dumps(selected, indent=2, sort_keys=True) + "\n")
+    _atomic_write(
+        json_path, json.dumps(selected, indent=2, sort_keys=True, allow_nan=False) + "\n"
+    )
     _atomic_write(markdown_path, render_enaqt_evidence_markdown(selected))
     return selected
 

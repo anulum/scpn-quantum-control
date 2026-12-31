@@ -769,7 +769,9 @@ def compute_instance_digest(
         "support_status": row.support_status,
         "product_schema": QUANTUM_SYNC_CHALLENGE_ORACLE_PRODUCT_SCHEMA,
     }
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
+        "utf-8"
+    )
     return hashlib.sha256(canonical).hexdigest()
 
 

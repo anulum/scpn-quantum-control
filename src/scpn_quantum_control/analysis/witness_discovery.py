@@ -188,7 +188,7 @@ class WitnessDiscoveryResult:
         """Serialise the discovery trace to compact JSON."""
         payload = self.to_metadata()
         payload["evaluations"] = [item.to_metadata() for item in self.evaluations]
-        return json.dumps(payload, sort_keys=True)
+        return json.dumps(payload, sort_keys=True, allow_nan=False)
 
 
 def discover_kuramoto_witnesses(
@@ -665,9 +665,11 @@ def _validate_metadata(metadata: Mapping[str, JsonScalar]) -> dict[str, JsonScal
         if not isinstance(key, str):
             raise TypeError("metadata keys must be strings")
     try:
-        json.dumps(out, sort_keys=True)
+        json.dumps(out, sort_keys=True, allow_nan=False)
     except TypeError as exc:
         raise TypeError("metadata must be JSON-serialisable") from exc
+    except ValueError as exc:
+        raise ValueError("metadata must hold only finite numbers") from exc
     return out
 
 

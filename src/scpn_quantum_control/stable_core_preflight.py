@@ -223,7 +223,9 @@ def stable_core_preflight_fixtures_payload() -> dict[str, Any]:
 
 def stable_core_preflight_fixtures_json(payload: Mapping[str, Any]) -> str:
     """Return canonical JSON text for stable-core preflight fixtures."""
-    return json.dumps(_normalised_payload(payload), indent=2, sort_keys=True) + "\n"
+    return (
+        json.dumps(_normalised_payload(payload), indent=2, sort_keys=True, allow_nan=False) + "\n"
+    )
 
 
 def stable_core_preflight_fixtures_markdown(payload: Mapping[str, Any]) -> str:
@@ -288,4 +290,4 @@ def stable_core_preflight_fixtures_markdown(payload: Mapping[str, Any]) -> str:
 
 def _normalised_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
     """Return a JSON-native deterministic representation of ``payload``."""
-    return cast(dict[str, Any], json.loads(json.dumps(payload, sort_keys=True)))
+    return cast(dict[str, Any], json.loads(json.dumps(payload, sort_keys=True, allow_nan=False)))

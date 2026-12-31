@@ -45,7 +45,7 @@ def ionq_qis_workload(
     return QuantumWorkload(
         workload_id=workload_id,
         ir_format="ionq_json",
-        program=json.dumps(payload, sort_keys=True, separators=(",", ":")),
+        program=json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False),
         n_qubits=n_qubits,
         shots=shots,
         metadata=dict(metadata or {}),

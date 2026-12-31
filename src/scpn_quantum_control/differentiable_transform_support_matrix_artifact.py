@@ -361,7 +361,7 @@ def main(argv: list[str] | None = None) -> int:
             print("markdown rendering does not match the committed payload", file=sys.stderr)
         return 1
     payload = build_transform_support_matrix_artifact()
-    serialised = json.dumps(payload, indent=2, sort_keys=True) + "\n"
+    serialised = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
     if args.write:
         args.json_path.write_text(serialised, encoding="utf-8")
         args.markdown_path.write_text(

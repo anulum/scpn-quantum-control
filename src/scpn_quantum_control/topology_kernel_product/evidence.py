@@ -299,6 +299,7 @@ def _content_digest(evidence: TopologyKernelEvidence) -> str:
         evidence.to_dict(include_content_digest=False),
         sort_keys=True,
         separators=(",", ":"),
+        allow_nan=False,
     ).encode()
     return hashlib.sha256(canonical).hexdigest()
 
@@ -580,7 +581,7 @@ def write_topology_kernel_evidence(
     markdown_target = Path(markdown_path)
     if json_target == markdown_target:
         raise ValueError("json_path and markdown_path must be distinct")
-    json_text = json.dumps(evidence.to_dict(), indent=2, sort_keys=True) + "\n"
+    json_text = json.dumps(evidence.to_dict(), indent=2, sort_keys=True, allow_nan=False) + "\n"
     markdown_text = render_topology_kernel_markdown(evidence)
     if check:
         found = evidence_file_differences(

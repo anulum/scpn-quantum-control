@@ -164,7 +164,7 @@ class UPDEPhaseArtifact:
 
     def to_json(self, *, indent: int | None = 2) -> str:
         """Serialize the UPDE artifact to canonical JSON text."""
-        return json.dumps(self.to_dict(), indent=indent, sort_keys=True)
+        return json.dumps(self.to_dict(), indent=indent, sort_keys=True, allow_nan=False)
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> UPDEPhaseArtifact:

@@ -9,26 +9,20 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
-import sys
 from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-_TOOL = ROOT / "tools" / "audit_serialization_surface.py"
-_SPEC = importlib.util.spec_from_file_location("audit_serialization_surface", _TOOL)
-assert _SPEC is not None
-assert _SPEC.loader is not None
-_MODULE = importlib.util.module_from_spec(_SPEC)
-sys.modules[_SPEC.name] = _MODULE
-_SPEC.loader.exec_module(_MODULE)
+from tools.audit_serialization_surface import (
+    RECORDED_LENIENT_JSON_WRITERS,
+    candidate_files,
+    findings_to_json,
+    main,
+    scan_text,
+)
 
-candidate_files = _MODULE.candidate_files
-findings_to_json = _MODULE.findings_to_json
-main = _MODULE.main
-scan_text = _MODULE.scan_text
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_serialization_audit_flags_qpy_load() -> None:
@@ -132,6 +126,51 @@ def test_serialization_audit_cli_returns_zero_on_safe_file(
 
     assert main(["--project-root", str(tmp_path), "--input", str(fixture)]) == 0
     assert "no unsafe" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        pytest.param("import json\njson.dumps(row)\n", id="dumps"),
+        pytest.param("import json as j\nj.dump(row, handle)\n", id="renamed-module"),
+        pytest.param("from json import dumps\ndumps(row)\n", id="imported-function"),
+        pytest.param("import json\njson.dumps(row, allow_nan=True)\n", id="nan-allowed"),
+        pytest.param("import json\njson.dumps(row, allow_nan=strict)\n", id="unknown-value"),
+        pytest.param("import json\njson.dumps(row, **options)\n", id="unknown-options"),
+    ],
+)
+def test_a_package_module_writes_json_without_nan(source: str) -> None:
+    """Flag each writer that could emit a number outside the JSON grammar."""
+    (finding,) = scan_text(Path("src/scpn_quantum_control/example.py"), source)
+    assert finding.symbol in {"json.dumps", "json.dump"}
+    assert "allow_nan=False" in finding.reason
+    assert scan_text(Path("scripts/example.py"), source) == ()
+
+
+def test_a_strict_json_writer_passes() -> None:
+    """Accept writers that refuse NaN, and every reader."""
+    source = "import json\njson.dumps(row, allow_nan=False)\njson.loads(text)\n"
+    assert scan_text(Path("src/scpn_quantum_control/example.py"), source) == ()
+
+
+@pytest.mark.parametrize(("writers", "status"), [(0, 1), (1, 0), (2, 1)])
+def test_a_recorded_module_keeps_its_exact_number(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], writers: int, status: int
+) -> None:
+    """Fail when a recorded module gains a lenient writer, and when it has lost one."""
+    module = tmp_path / "src" / "scpn_quantum_control" / "program_ad_rust_bridge.py"
+    module.parent.mkdir(parents=True)
+    module.write_text("import json\n" + "json.dumps(row)\n" * writers, encoding="utf-8")
+
+    assert main(["--project-root", str(tmp_path)]) == status
+    told = f"{writers} JSON writers lack allow_nan=False and 1 are recorded."
+    assert (told in capsys.readouterr().out) is bool(status)
+
+
+def test_the_record_matches_the_modules_of_this_repository() -> None:
+    """Hold each recorded number against the module that it names."""
+    for path in RECORDED_LENIENT_JSON_WRITERS:
+        assert main(["--project-root", str(ROOT), "--input", str(ROOT / path)]) == 0
 
 
 def test_serialization_audit_flags_weights_only_false() -> None:

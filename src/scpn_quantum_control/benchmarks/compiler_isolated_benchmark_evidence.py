@@ -270,7 +270,7 @@ def write_compiler_isolated_benchmark_evidence(
     json_path = output_dir / f"{stem}.json"
     markdown_path = output_dir / f"{stem}.md"
     json_path.write_text(
-        json.dumps(evidence.to_dict(), indent=2, sort_keys=True) + "\n",
+        json.dumps(evidence.to_dict(), indent=2, sort_keys=True, allow_nan=False) + "\n",
         encoding="utf-8",
     )
     markdown_path.write_text(

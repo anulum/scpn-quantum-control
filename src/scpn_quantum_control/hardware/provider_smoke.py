@@ -303,7 +303,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.plan_isolated:
         lanes = isolated_provider_smoke_lanes()
         if args.format == "json":
-            print(json.dumps([asdict(lane) for lane in lanes], sort_keys=True))
+            print(json.dumps([asdict(lane) for lane in lanes], sort_keys=True, allow_nan=False))
         else:
             print(_format_isolated_plan(lanes))
         return 0
@@ -320,7 +320,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(str(exc), file=sys.stderr)
             return 2
         if args.format == "json":
-            print(json.dumps([asdict(row) for row in route_rows], sort_keys=True))
+            print(json.dumps([asdict(row) for row in route_rows], sort_keys=True, allow_nan=False))
         else:
             print(_format_aggregator_dependency_table(route_rows))
         if args.require_all and any(not row.available for row in route_rows):
@@ -336,7 +336,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("no provider smoke rows matched the requested filters", file=sys.stderr)
         return 2
     if args.format == "json":
-        print(json.dumps([asdict(row) for row in rows], sort_keys=True))
+        print(json.dumps([asdict(row) for row in rows], sort_keys=True, allow_nan=False))
     else:
         print(_format_table(rows))
     if args.require_all and any(not row.available for row in rows):

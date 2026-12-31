@@ -90,7 +90,8 @@ def _problem_payload(problem: KuramotoProblem) -> str:
             "omega": problem.omega.tolist(),
             "theta0": problem.theta0.tolist(),
             "t_max": problem.t_max,
-        }
+        },
+        allow_nan=False,
     )
 
 

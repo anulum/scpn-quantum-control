@@ -72,7 +72,7 @@ def run_attempt(directory: Path) -> Path:
     target = directory / RECORD_FILE
     partial = directory / (RECORD_FILE + ".partial")
     with partial.open("w", encoding="utf-8") as handle:
-        json.dump(record.to_dict(), handle, sort_keys=True)
+        json.dump(record.to_dict(), handle, sort_keys=True, allow_nan=False)
         handle.flush()
         os.fsync(handle.fileno())
     partial.replace(target)

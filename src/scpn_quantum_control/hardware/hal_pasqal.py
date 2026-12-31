@@ -90,7 +90,9 @@ def pulser_sequence_workload(
     program = (
         payload
         if isinstance(payload, str) and capture_semantics
-        else json.dumps(decoded, sort_keys=not capture_semantics, separators=(",", ":"))
+        else json.dumps(
+            decoded, sort_keys=not capture_semantics, separators=(",", ":"), allow_nan=False
+        )
     )
     semantics = (
         ModalitySemantics(

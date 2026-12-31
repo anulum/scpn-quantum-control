@@ -12,6 +12,13 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   for `meteorjson`, `pydantic`, `python-jose` and `ecdsa`. No repaired release that the locks can take existed on 31
   December 2026.
 
+### Changed
+
+- The JSON writers of the package refuse NaN and infinity, which JSON has no form for; twelve calls in four modules still
+  wait. An executive action refuses such a number in any of its parameters, and one that computes it ends as a failed
+  record. `tools/audit_serialization_surface.py` holds the rule for every module of the package.
+- Metadata of a Kuramoto problem, of its three variants and of a witness search hold only finite numbers.
+
 ### Fixed
 
 - The README, `CITATION.cff`, the project card and two guides name the DOI of the present Zenodo series,

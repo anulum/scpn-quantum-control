@@ -248,6 +248,29 @@ def test_cli_rejects_non_object_params(capsys: pytest.CaptureFixture[str]) -> No
     assert "JSON object" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("number", ["NaN", "-Infinity", "1e999"])
+@pytest.mark.parametrize(
+    ("field", "refusal"),
+    [
+        pytest.param("time", "time must be finite", id="field-of-the-action"),
+        pytest.param(
+            "note",
+            "parameters must hold only JSON values with finite numbers",
+            id="field-that-the-action-ignores",
+        ),
+    ],
+)
+def test_cli_refuses_parameters_that_are_not_finite(
+    capsys: pytest.CaptureFixture[str], number: str, field: str, refusal: str
+) -> None:
+    """Name the field when the action reads it, and refuse the number in any other field too."""
+    params = json.dumps({**_COMPILE_PARAMS, field: "@"}).replace('"@"', number)
+    assert run(["compile", "--action-id", "x", "--params", params]) == EXIT_REQUEST_ERROR
+    printed = capsys.readouterr()
+    assert refusal in printed.err
+    assert printed.out == ""
+
+
 def test_cli_rejects_missing_params_file(capsys: pytest.CaptureFixture[str]) -> None:
     """Reject an unreadable parameter file."""
     argv = ["compile", "--action-id", "x", "--params-file", "/nonexistent/params.json"]

@@ -1008,7 +1008,7 @@ def build_research_lane_registry_report() -> ResearchLaneRegistryReport:
     inventory = assert_research_lane_inventory()
     payload = _report_payload(inventory)
     canonical = json.dumps(
-        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
     ).encode("utf-8")
     return ResearchLaneRegistryReport(
         schema=RESEARCH_LANE_REGISTRY_SCHEMA,

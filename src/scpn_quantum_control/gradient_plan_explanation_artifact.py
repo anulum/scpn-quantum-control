@@ -250,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
         json_path.parent.mkdir(parents=True, exist_ok=True)
         markdown_path.parent.mkdir(parents=True, exist_ok=True)
         json_path.write_text(
-            json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+            json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8"
         )
         markdown_path.write_text(rendered, encoding="utf-8")
         return 0
@@ -275,7 +275,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print("gradient-plan explanation artefact is current")
         return 0
-    print(json.dumps(payload, indent=2, sort_keys=True))
+    print(json.dumps(payload, indent=2, sort_keys=True, allow_nan=False))
     return 0
 
 

@@ -252,7 +252,13 @@ class JobJournal:
         event = Event(attempt_id, int(last) + 1, kind, dict(payload), at)
         connection.execute(
             "INSERT INTO events (attempt_id, seq, kind, payload_json, at) VALUES (?, ?, ?, ?, ?)",
-            (attempt_id, event.seq, kind, json.dumps(event.payload, sort_keys=True), at),
+            (
+                attempt_id,
+                event.seq,
+                kind,
+                json.dumps(event.payload, sort_keys=True, allow_nan=False),
+                at,
+            ),
         )
         return event
 
@@ -320,8 +326,8 @@ class JobJournal:
                     attempt_id,
                     idempotency_key,
                     request_digest,
-                    json.dumps(dict(request), sort_keys=True),
-                    json.dumps(dict(plan), sort_keys=True),
+                    json.dumps(dict(request), sort_keys=True, allow_nan=False),
+                    json.dumps(dict(plan), sort_keys=True, allow_nan=False),
                     at,
                 ),
             )

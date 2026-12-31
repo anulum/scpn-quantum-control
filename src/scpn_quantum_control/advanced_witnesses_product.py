@@ -511,7 +511,9 @@ class MaterialisedShadowProbe:
 
 def _canonical_digest(payload: Mapping[str, object]) -> str:
     """Return a stable SHA-256 hex digest of a JSON-serialisable payload."""
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
+    encoded = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), default=str, allow_nan=False
+    )
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 

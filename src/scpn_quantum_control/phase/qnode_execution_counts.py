@@ -109,5 +109,8 @@ def count_execution() -> Iterator[CallMeter]:
         yield meter
     except Exception as error:
         failure = ExecutionCounts(meter.base_calls, meter.shifted_calls, "failed")
-        error.add_note("qnode_execution_counts=" + json.dumps(failure.to_dict(), sort_keys=True))
+        error.add_note(
+            "qnode_execution_counts="
+            + json.dumps(failure.to_dict(), sort_keys=True, allow_nan=False)
+        )
         raise

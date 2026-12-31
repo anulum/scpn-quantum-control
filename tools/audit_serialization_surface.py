@@ -4,8 +4,8 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# scpn-quantum-control — Serialization attack-surface audit helper
-"""AST audit for unsafe deserialisation surfaces."""
+# scpn-quantum-control — Serialisation attack-surface audit helper
+"""AST audit for unsafe deserialisation and for JSON writers that admit NaN or infinity."""
 
 from __future__ import annotations
 
@@ -31,6 +31,17 @@ UNSAFE_CALLS = {
     "qpy.load",
 }
 WEIGHTS_ONLY_FALSE_SYMBOL = "load(weights_only=False)"
+JSON_WRITERS = {"json.dump", "json.dumps"}
+STRICT_JSON_ROOT = "src/"
+# Package modules whose JSON writers still lack allow_nan=False, with their number. Each waits for
+# the repair of older markers in the same file. The audit fails when a number changes, so that a
+# repaired module leaves this record and no other module enters it.
+RECORDED_LENIENT_JSON_WRITERS = {
+    "src/scpn_quantum_control/benchmarks/differentiable_external_comparison.py": 5,
+    "src/scpn_quantum_control/compiler/mlir_whole_program_native.py": 2,
+    "src/scpn_quantum_control/program_ad_rust_bridge.py": 1,
+    "src/scpn_quantum_control/studio/manifest.py": 4,
+}
 APPROVED_WRAPPER_FUNCTIONS = {
     ("src/scpn_quantum_control/hardware/hal_qiskit.py", "_reviewed_qpy_load_circuits"): {
         "qiskit.qpy.load",
@@ -56,7 +67,7 @@ EXCLUDED_PARTS = {".git", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".venv"
 
 
 @dataclass(frozen=True)
-class SerializationFinding:
+class SerialisationFinding:
     """One unsafe serialisation-surface finding."""
 
     path: str
@@ -89,7 +100,7 @@ class _Visitor(ast.NodeVisitor):
         self.generic_visit(node)
 
     def visit_Call(self, node: ast.Call) -> None:
-        """Record calls to unsafe serialization APIs."""
+        """Record calls to unsafe serialisation APIs."""
         symbol = _call_name(node.func, self.import_aliases)
         if symbol in UNSAFE_CALLS and not self._is_approved_wrapper_call(symbol):
             self.findings.append(
@@ -100,7 +111,7 @@ class _Visitor(ast.NodeVisitor):
                     "Unsafe deserialisation API requires an explicit reviewed wrapper.",
                 )
             )
-        if _has_weights_only_false(node) and not self._is_approved_wrapper_call(
+        if _has_constant(node, "weights_only", False) and not self._is_approved_wrapper_call(
             WEIGHTS_ONLY_FALSE_SYMBOL
         ):
             self.findings.append(
@@ -112,13 +123,26 @@ class _Visitor(ast.NodeVisitor):
                     "only a digest-gated reviewed wrapper may call it.",
                 )
             )
-        if symbol in {"numpy.load", "np.load"} and _has_allow_pickle_true(node):
+        if symbol in {"numpy.load", "np.load"} and _has_constant(node, "allow_pickle", True):
             self.findings.append(
                 (
                     node.lineno,
                     node.col_offset,
                     symbol,
                     "np.load(..., allow_pickle=True) can execute object deserialisation payloads.",
+                )
+            )
+        if (
+            symbol in JSON_WRITERS
+            and self.path.startswith(STRICT_JSON_ROOT)
+            and not _has_constant(node, "allow_nan", False)
+        ):
+            self.findings.append(
+                (
+                    node.lineno,
+                    node.col_offset,
+                    symbol,
+                    "Without allow_nan=False a number that is not finite becomes invalid JSON.",
                 )
             )
         self.generic_visit(node)
@@ -149,20 +173,13 @@ def _call_name(node: ast.AST, aliases: dict[str, str]) -> str:
     return ""
 
 
-def _has_weights_only_false(node: ast.Call) -> bool:
-    for keyword in node.keywords:
-        if keyword.arg != "weights_only":
-            continue
-        return isinstance(keyword.value, ast.Constant) and keyword.value.value is False
-    return False
-
-
-def _has_allow_pickle_true(node: ast.Call) -> bool:
-    for keyword in node.keywords:
-        if keyword.arg != "allow_pickle":
-            continue
-        return isinstance(keyword.value, ast.Constant) and keyword.value.value is True
-    return False
+def _has_constant(node: ast.Call, name: str, value: bool) -> bool:
+    return any(
+        keyword.arg == name
+        and isinstance(keyword.value, ast.Constant)
+        and keyword.value.value is value
+        for keyword in node.keywords
+    )
 
 
 def _normalise(path: Path) -> str:
@@ -187,13 +204,13 @@ def candidate_files(project_root: Path, roots: Sequence[str] = DEFAULT_ROOTS) ->
     return tuple(sorted(set(files), key=_normalise))
 
 
-def scan_text(path: Path, text: str) -> tuple[SerializationFinding, ...]:
+def scan_text(path: Path, text: str) -> tuple[SerialisationFinding, ...]:
     """Scan one Python source string."""
     try:
         tree = ast.parse(text, filename=_normalise(path))
     except SyntaxError as exc:
         return (
-            SerializationFinding(
+            SerialisationFinding(
                 path=_normalise(path),
                 line=exc.lineno or 0,
                 column=exc.offset or 0,
@@ -204,7 +221,7 @@ def scan_text(path: Path, text: str) -> tuple[SerializationFinding, ...]:
     visitor = _Visitor(path)
     visitor.visit(tree)
     return tuple(
-        SerializationFinding(
+        SerialisationFinding(
             path=_normalise(path),
             line=line,
             column=column,
@@ -215,9 +232,9 @@ def scan_text(path: Path, text: str) -> tuple[SerializationFinding, ...]:
     )
 
 
-def scan_files(project_root: Path, files: Iterable[Path]) -> tuple[SerializationFinding, ...]:
+def scan_files(project_root: Path, files: Iterable[Path]) -> tuple[SerialisationFinding, ...]:
     """Scan repository-relative files."""
-    findings: list[SerializationFinding] = []
+    findings: list[SerialisationFinding] = []
     for relative in files:
         text = (project_root / relative).read_text(encoding="utf-8")
         findings.extend(scan_text(relative, text))
@@ -226,7 +243,40 @@ def scan_files(project_root: Path, files: Iterable[Path]) -> tuple[Serialization
     )
 
 
-def findings_to_json(findings: Sequence[SerializationFinding]) -> str:
+def settle_recorded_writers(
+    findings: Sequence[SerialisationFinding], scanned: Iterable[Path]
+) -> tuple[SerialisationFinding, ...]:
+    """Pass over the recorded lenient JSON writers as long as their number is unchanged.
+
+    Parameters
+    ----------
+    findings
+        Findings of the scanned files.
+    scanned
+        Repository-relative paths of the files that were scanned.
+
+    Returns
+    -------
+    tuple of SerialisationFinding
+        The findings of all other files, and one finding for each recorded file whose number of
+        lenient JSON writers differs from the record.
+
+    """
+    kept = list(findings)
+    for path in sorted(
+        {_normalise(item) for item in scanned} & set(RECORDED_LENIENT_JSON_WRITERS)
+    ):
+        lenient = [item for item in kept if item.path == path and item.symbol in JSON_WRITERS]
+        kept = [item for item in kept if item not in lenient]
+        if len(lenient) != (recorded := RECORDED_LENIENT_JSON_WRITERS[path]):
+            reason = (
+                f"{len(lenient)} JSON writers lack allow_nan=False and {recorded} are recorded."
+            )
+            kept.append(SerialisationFinding(path, 0, 0, "json record", reason))
+    return tuple(sorted(kept, key=lambda item: (item.path, item.line, item.column, item.symbol)))
+
+
+def findings_to_json(findings: Sequence[SerialisationFinding]) -> str:
     """Serialise findings as deterministic JSON."""
     return json.dumps(
         [
@@ -241,14 +291,18 @@ def findings_to_json(findings: Sequence[SerializationFinding]) -> str:
         ],
         indent=2,
         sort_keys=True,
+        allow_nan=False,
     )
 
 
-def format_findings(findings: Sequence[SerializationFinding]) -> str:
+def format_findings(findings: Sequence[SerialisationFinding]) -> str:
     """Render a compact text report."""
     if not findings:
-        return "Serialization surface audit: no unsafe deserialisation calls found"
-    lines = ["Serialization surface audit findings:"]
+        return (
+            "Serialisation surface audit: no unsafe deserialisation calls and no lenient JSON "
+            "writers found"
+        )
+    lines = ["Serialisation surface audit findings:"]
     for item in findings:
         lines.append(f"- {item.path}:{item.line}:{item.column} {item.symbol}: {item.reason}")
     return "\n".join(lines)
@@ -273,11 +327,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             if input_path.is_relative_to(project_root)
             else input_path
         )
+        scanned: tuple[Path, ...] = (relative,)
         findings = scan_text(relative, input_path.read_text(encoding="utf-8"))
     else:
-        findings = scan_files(
-            project_root, candidate_files(project_root, tuple(args.roots) or DEFAULT_ROOTS)
-        )
+        scanned = candidate_files(project_root, tuple(args.roots) or DEFAULT_ROOTS)
+        findings = scan_files(project_root, scanned)
+    findings = settle_recorded_writers(findings, scanned)
 
     print(findings_to_json(findings) if args.json else format_findings(findings))
     return 1 if findings else 0

@@ -125,7 +125,7 @@ def dwave_bqm_workload(
     _validate_bqm_payload(payload, n_variables)
     if not capture_semantics and requested_target is not None:
         raise ValueError("target pin requires native semantics capture")
-    program = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    program = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
     semantics = (
         ModalitySemantics(
             program_sha256=hashlib.sha256(program.encode()).hexdigest(),

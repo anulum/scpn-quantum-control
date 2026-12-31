@@ -252,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
         print("xy-compile recompute artefact drifted from the Paper-27 reference", file=sys.stderr)
         return 1
     payload = build_xy_compile_recompute_artifact()
-    serialised = json.dumps(payload, indent=2, sort_keys=True) + "\n"
+    serialised = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
     if args.write:
         args.json_path.parent.mkdir(parents=True, exist_ok=True)
         args.json_path.write_text(serialised, encoding="utf-8")

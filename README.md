@@ -166,7 +166,7 @@ claims only when the evidence exists.
 | Notebook files | 109 |
 | Example files | 43 |
 | Optional extras | 43 |
-| Python test files | 1711 |
+| Python test files | 1712 |
 | Public documentation pages | 387 |
 | GitHub Actions workflows | 45 |
 

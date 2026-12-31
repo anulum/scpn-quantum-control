@@ -349,6 +349,7 @@ class QSNNTrainingCheckpoint:
                 "randomness": self.randomness,
             },
             sort_keys=True,
+            allow_nan=False,
         )
 
     @classmethod

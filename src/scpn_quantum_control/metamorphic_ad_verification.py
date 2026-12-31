@@ -267,7 +267,9 @@ class IndependentConformanceProtocol:
             self.absolute_tolerance.hex(),
         )
         return sha256(
-            json.dumps(fields, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            json.dumps(fields, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode(
+                "utf-8"
+            )
         ).hexdigest()
 
 

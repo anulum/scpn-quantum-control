@@ -169,7 +169,9 @@ class StudioBundleValidation:
 
 def _canonical_json_bytes(payload: Mapping[str, Any]) -> bytes:
     """Return deterministic JSON bytes for digesting bundle inputs."""
-    return json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
+    return json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), default=str, allow_nan=False
+    ).encode("utf-8")
 
 
 def _digest_payload(payload: Mapping[str, Any]) -> str:
@@ -702,7 +704,7 @@ def print_validation(validation: StudioBundleValidation, name: str) -> int:
         refused one.
 
     """
-    print(json.dumps(validation.bundle.to_dict(), indent=2, sort_keys=True))
+    print(json.dumps(validation.bundle.to_dict(), indent=2, sort_keys=True, allow_nan=False))
     if not validation.verdict.admitted:
         print(f"{name} rejected: " + "; ".join(validation.verdict.rejections), file=sys.stderr)
         return 1

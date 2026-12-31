@@ -424,7 +424,7 @@ def emit_versioned_hls_artifact(
         claim_boundary=HLS_ARTIFACT_CLAIM_BOUNDARY,
     )
     (artifact_dir / "manifest.json").write_text(
-        json.dumps(manifest.to_dict(), indent=2, sort_keys=True) + "\n",
+        json.dumps(manifest.to_dict(), indent=2, sort_keys=True, allow_nan=False) + "\n",
         encoding="utf-8",
     )
     return manifest

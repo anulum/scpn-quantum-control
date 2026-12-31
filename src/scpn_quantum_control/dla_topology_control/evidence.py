@@ -455,7 +455,7 @@ def build_dla_topology_control_evidence(
         "claim_boundary": DLA_TOPOLOGY_CLAIM_BOUNDARY,
     }
     digest = hashlib.sha256(
-        json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode()
+        json.dumps(canonical, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
     ).hexdigest()
     return DlaTopologyControlEvidence(
         schema_version=TOPOLOGY_CONTROL_EVIDENCE_SCHEMA,
@@ -588,7 +588,12 @@ def write_dla_topology_control_evidence(
     """
     json_target = Path(json_path)
     markdown_target = Path(markdown_path)
-    json_text = json.dumps(evidence.to_dict(), indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+    json_text = (
+        json.dumps(
+            evidence.to_dict(), indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False
+        )
+        + "\n"
+    )
     markdown_text = render_dla_topology_control_markdown(evidence)
     if check:
         found = evidence_file_differences(

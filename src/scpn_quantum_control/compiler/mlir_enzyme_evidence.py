@@ -1264,7 +1264,7 @@ def write_enzyme_mlir_compiler_ad_breadth_artifact(
     json_path = output_dir / f"{stem}.json"
     markdown_path = output_dir / f"{stem}.md"
     json_path.write_text(
-        json.dumps(artifact.to_dict(), indent=2, sort_keys=True) + "\n",
+        json.dumps(artifact.to_dict(), indent=2, sort_keys=True, allow_nan=False) + "\n",
         encoding="utf-8",
     )
     markdown_path.write_text(

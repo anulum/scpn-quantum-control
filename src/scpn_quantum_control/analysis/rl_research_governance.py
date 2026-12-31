@@ -155,7 +155,9 @@ class RLResearchPolicy:
     @property
     def policy_id(self) -> str:
         """Stable digest-bound identifier for this policy."""
-        canonical = json.dumps(self.as_dict(), sort_keys=True, separators=(",", ":")).encode()
+        canonical = json.dumps(
+            self.as_dict(), sort_keys=True, separators=(",", ":"), allow_nan=False
+        ).encode()
         return f"rl-policy-{hashlib.sha256(canonical).hexdigest()[:16]}"
 
     def as_dict(self) -> dict[str, Any]:
@@ -458,7 +460,9 @@ def run_governed_witness_seed_suite(
         "environment_api": RL_ENVIRONMENT_API,
         "claim_boundary": RL_RESEARCH_CLAIM_BOUNDARY,
     }
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    canonical = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode()
     return RLSeedSuiteReport(
         schema=RL_RESEARCH_GOVERNANCE_SCHEMA,
         policy_id=policy.policy_id,

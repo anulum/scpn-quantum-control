@@ -127,7 +127,9 @@ class QuantumReservoirSurrogateEvidence:
             "claim_boundary": self.claim_boundary,
         }
         payload = cast(dict[str, object], _canonicalise_evidence_numbers(payload))
-        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        canonical = json.dumps(
+            payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+        ).encode("utf-8")
         payload["content_digest"] = hashlib.sha256(canonical).hexdigest()
         return payload
 
@@ -217,7 +219,7 @@ def write_quantum_reservoir_surrogate_evidence(
     markdown_path: Path,
 ) -> tuple[str, str]:
     """Write deterministic JSON and Markdown evidence and return file digests."""
-    json_text = json.dumps(evidence.to_dict(), indent=2, sort_keys=True) + "\n"
+    json_text = json.dumps(evidence.to_dict(), indent=2, sort_keys=True, allow_nan=False) + "\n"
     markdown_text = render_quantum_reservoir_surrogate_markdown(evidence)
     _atomic_write(json_path, json_text)
     _atomic_write(markdown_path, markdown_text)

@@ -31,7 +31,7 @@ DEFAULT_DOC_PATH = Path("docs") / "symmetry_sector_mitigation_fixtures.md"
 
 def _json_ready(data: dict[str, Any]) -> dict[str, Any]:
     """Return a JSON round-tripped object with lists instead of tuples."""
-    payload: dict[str, Any] = json.loads(json.dumps(data, sort_keys=True))
+    payload: dict[str, Any] = json.loads(json.dumps(data, sort_keys=True, allow_nan=False))
     return payload
 
 
@@ -133,7 +133,7 @@ def replay_fixture_rows() -> list[dict[str, Any]]:
 
 def normalised_json(data: dict[str, Any]) -> str:
     """Return deterministic JSON text for fixture comparison and writing."""
-    return json.dumps(data, indent=2, sort_keys=True) + "\n"
+    return json.dumps(data, indent=2, sort_keys=True, allow_nan=False) + "\n"
 
 
 def write_json(path: Path, data: dict[str, Any]) -> str:

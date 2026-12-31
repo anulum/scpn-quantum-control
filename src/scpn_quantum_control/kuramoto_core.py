@@ -64,9 +64,11 @@ class KuramotoProblem:
         K_nm, omega = validate_kuramoto_inputs(self.K_nm, self.omega)
         metadata = dict(self.metadata)
         try:
-            json.dumps(metadata, sort_keys=True)
+            json.dumps(metadata, sort_keys=True, allow_nan=False)
         except TypeError as exc:
             raise TypeError("metadata must be JSON-serialisable") from exc
+        except ValueError as exc:
+            raise ValueError("metadata must hold only finite numbers") from exc
 
         K_nm.setflags(write=False)
         omega.setflags(write=False)

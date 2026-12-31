@@ -178,14 +178,14 @@ def run(argv: Sequence[str] | None = None) -> int:
         )
         if ns.preview:
             plan = preview_action(request, registry=registry)
-            print(json.dumps(plan.to_dict(), sort_keys=True, indent=2))
+            print(json.dumps(plan.to_dict(), sort_keys=True, indent=2, allow_nan=False))
             return EXIT_SUCCEEDED
         record = run_action(request, registry=registry)
     except (KeyError, ValueError) as exc:
         print(f"scpn-studio-run: error: {exc}", file=sys.stderr)
         return EXIT_REQUEST_ERROR
 
-    print(json.dumps(record.to_dict(), sort_keys=True, indent=2))
+    print(json.dumps(record.to_dict(), sort_keys=True, indent=2, allow_nan=False))
     if record.result.status == "gated":
         print(f"scpn-studio-run: gated: {record.result.error}", file=sys.stderr)
         return EXIT_GATED

@@ -686,7 +686,9 @@ def decide_open_system_path(
 
 def _digest_payload(payload: Mapping[str, object]) -> str:
     """Canonical SHA-256 over a JSON-serialisable mapping."""
-    encoded = json.dumps(dict(payload), sort_keys=True, separators=(",", ":")).encode("utf-8")
+    encoded = json.dumps(
+        dict(payload), sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
 

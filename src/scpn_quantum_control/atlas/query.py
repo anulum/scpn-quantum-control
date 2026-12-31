@@ -242,7 +242,9 @@ def _normalise(query: AtlasQuery) -> tuple[_Normal, dict[str, object]]:
 
 
 def _cursor(binding: Mapping[str, object], last: object) -> str:
-    raw = json.dumps({**binding, "last": last}, sort_keys=True, separators=(",", ":"))
+    raw = json.dumps(
+        {**binding, "last": last}, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     return base64.urlsafe_b64encode(raw.encode("utf-8")).decode("ascii")
 
 

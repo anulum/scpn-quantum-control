@@ -243,7 +243,9 @@ class NeuralOperatorAdvantage:
 
 def _payload_digest(cost_model: SurrogateCostModel, config: dict[str, Any]) -> str:
     payload = {"schema": SCHEMA, "config": config, "cost_model": cost_model.to_dict()}
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
+        "utf-8"
+    )
     return hashlib.sha256(encoded).hexdigest()
 
 

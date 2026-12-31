@@ -385,7 +385,7 @@ def plan_digest(
     payload = (
         NUMERICAL_METHOD_ADMISSION_SCHEMA
         + "\n"
-        + json.dumps(_canonical(tree), sort_keys=True, separators=(",", ":"))
+        + json.dumps(_canonical(tree), sort_keys=True, separators=(",", ":"), allow_nan=False)
     )
     return "sha256:" + hashlib.sha256(payload.encode("utf-8")).hexdigest()
 

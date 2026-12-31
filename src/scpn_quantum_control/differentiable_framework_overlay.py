@@ -511,7 +511,7 @@ def main(argv: list[str] | None = None) -> int:
     manifest_path = args.manifest_path or args.overlay_path / "framework_overlay_manifest.json"
     if args.verify:
         result = verify_framework_overlay_manifest(manifest_path)
-        print(json.dumps(result.to_dict(), indent=2, sort_keys=True))
+        print(json.dumps(result.to_dict(), indent=2, sort_keys=True, allow_nan=False))
         return 0 if result.ready else 2
 
     manifest = (
@@ -520,7 +520,9 @@ def main(argv: list[str] | None = None) -> int:
         else build_framework_overlay_manifest(overlay_path=args.overlay_path)
     )
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
-    manifest_path.write_text(json.dumps(manifest.to_dict(), indent=2) + "\n", encoding="utf-8")
+    manifest_path.write_text(
+        json.dumps(manifest.to_dict(), indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    )
     print(" ".join(manifest.install_command))
     print(f"PYTHONPATH={manifest.pythonpath}")
     print(manifest_path)

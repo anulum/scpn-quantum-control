@@ -210,7 +210,9 @@ class ApplicationHonestyAuditReport:
     def content_digest(self) -> str:
         """Return a SHA-256 digest of the canonical report payload."""
         payload = self._payload_without_digest()
-        encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+        encoded = json.dumps(
+            payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+        ).encode()
         return hashlib.sha256(encoded).hexdigest()
 
     def as_dict(self) -> dict[str, Any]:

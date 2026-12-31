@@ -190,7 +190,7 @@ def write_open_system_objective_evidence_artifact(
     json_destination.parent.mkdir(parents=True, exist_ok=True)
     markdown_destination.parent.mkdir(parents=True, exist_ok=True)
     json_destination.write_text(
-        json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8"
     )
     markdown_destination.write_text(
         render_open_system_objective_evidence_markdown(payload),

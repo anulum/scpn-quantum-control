@@ -208,7 +208,7 @@ def _canonical_ir() -> str:
         "phi_nodes": [],
         "bytecode_offsets": [0, 2, 4],
     }
-    return json.dumps(ir, sort_keys=True, separators=(",", ":"))
+    return json.dumps(ir, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
 def encode_replay_input(ir: str, inputs: Sequence[float]) -> bytes:
@@ -514,7 +514,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"program-AD replay artefact drift: {error}", file=sys.stderr)
         return 1
     payload = build_program_ad_replay_artifact()
-    serialised = json.dumps(payload, indent=2, sort_keys=True) + "\n"
+    serialised = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
     if args.write:
         args.json_path.parent.mkdir(parents=True, exist_ok=True)
         args.json_path.write_text(serialised, encoding="utf-8")

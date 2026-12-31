@@ -464,7 +464,9 @@ def write_adaptive_fim_evidence(
     markdown_path.parent.mkdir(parents=True, exist_ok=True)
     json_temp = json_path.with_suffix(json_path.suffix + ".tmp")
     markdown_temp = markdown_path.with_suffix(markdown_path.suffix + ".tmp")
-    json_temp.write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    json_temp.write_text(
+        json.dumps(evidence, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8"
+    )
     markdown_temp.write_text(render_adaptive_fim_evidence_markdown(evidence), encoding="utf-8")
     json_temp.replace(json_path)
     markdown_temp.replace(markdown_path)
@@ -499,7 +501,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     return 0
 
 
-if __name__ == "__main__":  # pragma: no cover - exercised through repository runner
+if __name__ == "__main__":
     raise SystemExit(main())
 
 

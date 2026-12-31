@@ -451,6 +451,7 @@
         "tests/test_fault_tolerant.py",
         "tests/test_fim_hamiltonian.py",
         "tests/test_fim_mechanism.py",
+        "tests/test_finite_json_records.py",
         "tests/test_fmo_benchmark.py",
         "tests/test_fractional_gates.py",
         "tests/test_frc_pulsed_qaoa_branches.py",

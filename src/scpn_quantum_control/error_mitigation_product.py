@@ -726,7 +726,9 @@ def decide_mitigation_path(
 
 def _digest_payload(payload: Mapping[str, object]) -> str:
     """Canonical SHA-256 over a JSON-serialisable mapping."""
-    encoded = json.dumps(dict(payload), sort_keys=True, separators=(",", ":")).encode("utf-8")
+    encoded = json.dumps(
+        dict(payload), sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -841,6 +843,9 @@ def materialise_zne_probe(
     )
     zero_est = float(raw["zero_noise_estimate"])
     residual = float(raw["fit_residual"])
+    for name, number in (("zero_noise_estimate", zero_est), ("fit_residual", residual)):
+        if not math.isfinite(number):
+            raise ValueError(f"{name} must be finite")
     used_order = int(raw["order"])
     digest = _digest_payload(
         {

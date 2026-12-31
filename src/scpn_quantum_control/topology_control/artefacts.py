@@ -28,7 +28,7 @@ class TopologyOptimisationArtifact:
         """Return canonical JSON including the digest field."""
         data = dict(self.payload)
         data["sha256"] = self.sha256
-        return json.dumps(data, sort_keys=True, separators=(",", ":"))
+        return json.dumps(data, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
 def _trace_payload(trace: TopologyOptimisationTrace, claim_boundary: str) -> dict[str, Any]:
@@ -63,7 +63,9 @@ def export_topology_optimisation_artifact(
 ) -> TopologyOptimisationArtifact:
     """Export a deterministic digest-bearing artefact."""
     payload = _trace_payload(trace, claim_boundary)
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    canonical = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode()
     digest = hashlib.sha256(canonical).hexdigest()
     return TopologyOptimisationArtifact(payload=payload, sha256=digest)
 

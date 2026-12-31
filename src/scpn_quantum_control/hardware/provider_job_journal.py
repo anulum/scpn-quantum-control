@@ -309,7 +309,7 @@ class ProviderJobJournal:
     ) -> None:
         db.execute(
             "INSERT INTO events(attempt_id,state,observation) VALUES (?,?,?)",
-            (attempt_id, state, json.dumps(dict(observation))),
+            (attempt_id, state, json.dumps(dict(observation), allow_nan=False)),
         )
 
     @staticmethod

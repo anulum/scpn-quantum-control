@@ -56,7 +56,9 @@ class AnalogMappingEvidenceBundle:
     @property
     def digest(self) -> str:
         """SHA-256 over the bundle payload excluding the digest field."""
-        encoded = json.dumps(self._payload(), sort_keys=True, separators=(",", ":"))
+        encoded = json.dumps(
+            self._payload(), sort_keys=True, separators=(",", ":"), allow_nan=False
+        )
         return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
     def to_dict(self) -> dict[str, Any]:
@@ -127,7 +129,7 @@ def write_analog_mapping_evidence(
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
-        json.dumps(bundle.to_dict(), indent=2, sort_keys=True) + "\n",
+        json.dumps(bundle.to_dict(), indent=2, sort_keys=True, allow_nan=False) + "\n",
         encoding="utf-8",
     )
     return target

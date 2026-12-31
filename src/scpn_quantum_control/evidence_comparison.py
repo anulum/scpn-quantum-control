@@ -226,7 +226,9 @@ def evidence_file_differences(
     found = differences(committed, fresh, digests=allowed, error_bounds=error_bounds)
     if not found:
         content = {key: value for key, value in committed.items() if key != CONTENT_DIGEST_FIELD}
-        canonical = json.dumps(content, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        canonical = json.dumps(
+            content, sort_keys=True, separators=(",", ":"), allow_nan=False
+        ).encode("utf-8")
         if hashlib.sha256(canonical).hexdigest() != committed[CONTENT_DIGEST_FIELD]:
             found = [f"$.{CONTENT_DIGEST_FIELD}: it is not the digest of the committed content"]
     if found:

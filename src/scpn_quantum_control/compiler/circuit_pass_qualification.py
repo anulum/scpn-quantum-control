@@ -271,9 +271,10 @@ def compile_circuit_to_mlir(
                 "parameters": operation.parameters,
             },
             separators=(",", ":"),
+            allow_nan=False,
         )
         lines.append(
-            f'  "scpn_circuit.{operation.name}"() {{operands = {json.dumps(operands)}}} : () -> () loc("circuit-{record.output_ir.source_sha256}.qasm":{operation.source_span.line}:{operation.source_span.column})'
+            f'  "scpn_circuit.{operation.name}"() {{operands = {json.dumps(operands, allow_nan=False)}}} : () -> () loc("circuit-{record.output_ir.source_sha256}.qasm":{operation.source_span.line}:{operation.source_span.column})'
         )
     lines.append("}")
     text = "\n".join(lines) + "\n"

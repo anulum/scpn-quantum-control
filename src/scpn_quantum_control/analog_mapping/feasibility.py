@@ -64,7 +64,9 @@ def assess_mapping_feasibility(
         )
         return _report(request, resolved, observed, diagnostics, mapping_result=None)
 
-    program_json = json.dumps(program.to_dict(), sort_keys=True, separators=(",", ":"))
+    program_json = json.dumps(
+        program.to_dict(), sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     result = MappingResult(
         compiler_platform=compiler_platform,
         n_nodes=program.n_oscillators,

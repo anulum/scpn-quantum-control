@@ -441,13 +441,13 @@ def stable_core_capability_payload() -> dict[str, Any]:
             "or hardware execution readiness."
         ),
     }
-    normalised: dict[str, Any] = json.loads(json.dumps(payload, sort_keys=True))
+    normalised: dict[str, Any] = json.loads(json.dumps(payload, sort_keys=True, allow_nan=False))
     return normalised
 
 
 def normalised_stable_core_json(data: dict[str, Any]) -> str:
     """Return deterministic JSON text for stable core capability artifacts."""
-    return json.dumps(data, indent=2, sort_keys=True) + "\n"
+    return json.dumps(data, indent=2, sort_keys=True, allow_nan=False) + "\n"
 
 
 def stable_core_capability_markdown(data: dict[str, Any]) -> str:

@@ -135,7 +135,7 @@ class DomainEvidence:
             JSON text.
 
         """
-        return json.dumps(asdict(self), sort_keys=True)
+        return json.dumps(asdict(self), sort_keys=True, allow_nan=False)
 
     @classmethod
     def from_json(cls, text: str) -> DomainEvidence:

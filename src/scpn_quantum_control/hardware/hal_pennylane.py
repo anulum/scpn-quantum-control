@@ -81,7 +81,7 @@ def pennylane_gate_workload(
     return QuantumWorkload(
         workload_id=workload_id,
         ir_format="pennylane",
-        program=json.dumps(payload, sort_keys=True, separators=(",", ":")),
+        program=json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False),
         n_qubits=n_qubits,
         shots=shots,
         metadata=dict(metadata or {}),

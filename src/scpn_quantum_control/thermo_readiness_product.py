@@ -752,7 +752,9 @@ def _digest_sweep_result(result: ThermodynamicSweepResult) -> str:
         ],
         "product_schema": THERMO_READINESS_PRODUCT_SCHEMA,
     }
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
+        "utf-8"
+    )
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -1109,7 +1111,9 @@ def compute_k_sweep_request_digest(
         "transition_k": float(transition_k),
         "product_schema": THERMO_READINESS_PRODUCT_SCHEMA,
     }
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
+        "utf-8"
+    )
     return hashlib.sha256(encoded).hexdigest()
 
 

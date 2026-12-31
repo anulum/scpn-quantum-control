@@ -296,7 +296,9 @@ def write_entanglement_sync_evidence(
         raise RuntimeError("invalid entanglement-sync evidence: " + "; ".join(findings))
     json_path.parent.mkdir(parents=True, exist_ok=True)
     markdown_path.parent.mkdir(parents=True, exist_ok=True)
-    _atomic_write(json_path, json.dumps(selected, indent=2, sort_keys=True) + "\n")
+    _atomic_write(
+        json_path, json.dumps(selected, indent=2, sort_keys=True, allow_nan=False) + "\n"
+    )
     _atomic_write(markdown_path, render_entanglement_sync_evidence_markdown(selected))
     return selected
 

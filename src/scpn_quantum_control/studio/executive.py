@@ -45,7 +45,17 @@ _CERTIFIED_SAFETY_TIER: Final[str] = "CERTIFIED"
 
 
 def _canonical_json(payload: Any) -> str:
-    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    )
+
+
+def _require_finite_json(name: str, value: Mapping[str, Any]) -> None:
+    """Refuse a mapping that strict JSON cannot carry, before a digest or a page needs it."""
+    try:
+        _canonical_json(dict(value))
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must hold only JSON values with finite numbers") from exc
 
 
 def _digest(payload: Any) -> str:
@@ -229,6 +239,7 @@ class ExecutionPlan:
             raise ValueError("steps must be non-empty")
         if not isinstance(self.parameters, Mapping):
             raise ValueError("parameters must be a mapping")
+        _require_finite_json("parameters", self.parameters)
 
     @property
     def requires_approval(self) -> bool:
@@ -288,6 +299,7 @@ class ExecutionResult:
             raise ValueError("status must be succeeded, failed, or gated")
         if not isinstance(self.outputs, Mapping):
             raise ValueError("outputs must be a mapping")
+        _require_finite_json("outputs", self.outputs)
         if self.status == "succeeded":
             if self.error is not None:
                 raise ValueError("a succeeded result must not carry an error")
@@ -576,8 +588,10 @@ class ActionRegistry:
 def _validated_plan(
     request: ExecutiveRequest, handler: ActionHandler, contract: VerbContract
 ) -> ExecutionPlan:
-    """Reject handler substitution of canonical authority or request identity."""
+    """Reject a substituted authority or identity, and parameters that JSON cannot carry."""
     plan = handler.plan(request, contract)
+    # The handler judges its parameters first, because its refusal names the one that is wrong.
+    _require_finite_json("parameters", request.parameters)
     if plan.verb != request.verb or plan.action_id != request.action_id:
         raise ValueError("handler plan must preserve request verb and action_id")
     if plan.contract != contract:
@@ -656,7 +670,7 @@ def run_action(request: ExecutiveRequest, *, registry: ActionRegistry) -> Execut
 
     try:
         result = handler.execute(plan)
-    except Exception as exc:  # noqa: BLE001 - surfaced as a fail-closed record
+    except Exception as exc:
         result = ExecutionResult(status="failed", outputs={}, error=f"{type(exc).__name__}: {exc}")
         return _seal(request, plan, result, script=None)
 

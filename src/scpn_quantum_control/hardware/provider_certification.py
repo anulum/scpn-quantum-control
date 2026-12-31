@@ -703,7 +703,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"provider certification evidence unavailable: {error}", file=sys.stderr)
         return 2
     if args.format == "json":
-        print(json.dumps(report.to_dict(), indent=2, sort_keys=True))
+        print(json.dumps(report.to_dict(), indent=2, sort_keys=True, allow_nan=False))
     else:
         print(render_report_table(report))
     return 0 if report.certified else 1

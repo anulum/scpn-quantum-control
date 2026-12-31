@@ -138,7 +138,9 @@ def _canonical_trigger_payload(pulse_id: str, voltage_v: float, timestamp_ns: in
         "timestamp_ns": int(timestamp_ns),
         "voltage_V": float(voltage_v),
     }
-    return json.dumps(record, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return json.dumps(record, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
+        "utf-8"
+    )
 
 
 __all__ = [

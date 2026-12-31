@@ -489,7 +489,9 @@ def _contract_digest(contract: Mapping[str, Any]) -> str:
 
 
 def _payload_digest(payload: Mapping[str, Any]) -> str:
-    encoded = json.dumps(_jsonable(payload), sort_keys=True, separators=(",", ":")).encode("utf-8")
+    encoded = json.dumps(
+        _jsonable(payload), sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
 

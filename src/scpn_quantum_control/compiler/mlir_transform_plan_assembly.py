@@ -516,7 +516,7 @@ def compile_compiler_ad_transform_plan_to_mlir(plan: CompilerADTransformPlan) ->
             or status.nondifferentiable_boundary == "not_declared"
         ],
     }
-    encoded = json.dumps(metadata, sort_keys=True, separators=(",", ":"))
+    encoded = json.dumps(metadata, sort_keys=True, separators=(",", ":"), allow_nan=False)
     lines.append(f'  scpn.metadata {{json = "{_escape_mlir_string(encoded)}"}}')
     lines.append("}")
     text = "\n".join(lines) + "\n"

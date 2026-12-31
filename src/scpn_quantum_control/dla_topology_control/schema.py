@@ -152,7 +152,9 @@ class DifferentiabilityReport:
             "rows": [row.to_dict() for row in self.rows],
             "claim_boundary": self.claim_boundary,
         }
-        encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+        encoded = json.dumps(
+            payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+        ).encode()
         return hashlib.sha256(encoded).hexdigest()
 
     def require_supported(self) -> None:
