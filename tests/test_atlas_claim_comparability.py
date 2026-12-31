@@ -589,11 +589,14 @@ def test_a_refused_declaration_writes_nothing(tmp_path: Path) -> None:
     document = json.loads(VALUES_PATH.read_text(encoding="utf-8"))
     cited = {REPO_ROOT / value["source"]["path"] for value in document["values"]}
     tool = REPO_ROOT / "tools/studio_atlas_claim_comparison.py"
-    for original in (tool, VALUES_PATH, DEFAULT_PATH, *cited):
+    for original in (VALUES_PATH, DEFAULT_PATH, *cited):
         copy = tmp_path / original.relative_to(REPO_ROOT)
         copy.parent.mkdir(parents=True, exist_ok=True)
         copy.write_bytes(original.read_bytes())
-    script = tmp_path / tool.relative_to(REPO_ROOT)
+    # Outside a folder named tools, so that the coverage of the tool does not count its copy.
+    script = tmp_path / "program" / tool.name
+    script.parent.mkdir()
+    script.write_bytes(tool.read_bytes())
     untouched = run_script(script, "--check")
     assert untouched.returncode == 0, untouched.stderr
 
