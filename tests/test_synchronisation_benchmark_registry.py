@@ -10,6 +10,9 @@
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
 from scpn_quantum_control.benchmark_harness.synchronisation import (
     RESULT_SCHEMA,
     list_synchronisation_benchmarks,
@@ -57,6 +60,7 @@ def test_kuramoto_ring_runner_emits_schema_compatible_rows() -> None:
     required = set(payload["result_schema"]["required_fields"])
 
     assert payload["benchmark_id"] == "kuramoto_ring_n4_linear_omega"
+    assert payload["python_executable"] == Path(sys.executable).name
     assert payload["hardware_submission"] is False
     assert len(payload["rows"]) == 2
     for row in payload["rows"]:
@@ -95,6 +99,7 @@ def test_kuramoto_chain_n8_runner_emits_schema_compatible_rows() -> None:
     required = set(payload["result_schema"]["required_fields"])
 
     assert payload["benchmark_id"] == "kuramoto_chain_n8_decay_omega"
+    assert payload["python_executable"] == Path(sys.executable).name
     assert payload["hardware_submission"] is False
     assert len(payload["rows"]) == 2
     for row in payload["rows"]:

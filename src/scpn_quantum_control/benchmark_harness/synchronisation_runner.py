@@ -14,6 +14,7 @@ import math
 import platform
 import sys
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
@@ -275,7 +276,7 @@ def run_kuramoto_ring_n4_linear_omega(*, command: str, commit: str) -> dict[str,
             "synchronisation benchmark. It does not submit QPU jobs or claim "
             "quantum advantage."
         ),
-        "python_executable": sys.executable,
+        "python_executable": Path(sys.executable).name,
     }
 
 
@@ -317,5 +318,5 @@ def run_kuramoto_chain_n8_decay_omega(*, command: str, commit: str) -> dict[str,
             "the standardised synchronisation benchmark suite. It does not "
             "submit QPU jobs or claim quantum advantage."
         ),
-        "python_executable": sys.executable,
+        "python_executable": Path(sys.executable).name,
     }

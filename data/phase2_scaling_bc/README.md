@@ -27,7 +27,7 @@ Phase 2 B-C scaling run on `ibm_kingston`, executed on 2026-05-05.
 ## Reproduce
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 /home/anulum/.local/bin/python scripts/analyse_phase2_scaling_bc.py data/phase2_scaling_bc/phase2_scaling_bc_2026-05-05T124722Z.json --sha256 f9718c3789329dbaa96a1667f8a581e3d1774632b961a1760c044138ccab6550
+PYTHONDONTWRITEBYTECODE=1 python scripts/analyse_phase2_scaling_bc.py data/phase2_scaling_bc/phase2_scaling_bc_2026-05-05T124722Z.json --sha256 f9718c3789329dbaa96a1667f8a581e3d1774632b961a1760c044138ccab6550
 ```
 
 Expected high-level output:

@@ -12,8 +12,8 @@ A+G replication. It is limited to scaling blocks B and C only.
 | Approved blocks | B (`n=6`) and C (`n=8`) |
 | Deferred blocks | A, D, E, F, G |
 | New readout baseline | none; reuse completed A+G same-day `n=6,8` readout controls |
-| Dry-run command | `PYTHONDONTWRITEBYTECODE=1 /home/anulum/.local/bin/python scripts/phase2_full_campaign_ibm.py --dry-run --backend ibm_kingston --skip A D E F G` |
-| Live command | `PYTHONDONTWRITEBYTECODE=1 /home/anulum/.local/bin/python scripts/phase2_full_campaign_ibm.py --confirm-promo-active --backend ibm_kingston --skip A D E F G --max-live-depth 900` |
+| Dry-run command | `PYTHONDONTWRITEBYTECODE=1 python scripts/phase2_full_campaign_ibm.py --dry-run --backend ibm_kingston --skip A D E F G` |
+| Live command | `PYTHONDONTWRITEBYTECODE=1 python scripts/phase2_full_campaign_ibm.py --confirm-promo-active --backend ibm_kingston --skip A D E F G --max-live-depth 900` |
 
 ## Scientific purpose
 

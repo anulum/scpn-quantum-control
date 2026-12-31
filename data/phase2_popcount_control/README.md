@@ -41,7 +41,7 @@ Raw JSON SHA256:
 ## Reproduction
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 /home/anulum/.local/bin/python \
+PYTHONDONTWRITEBYTECODE=1 python \
   scripts/analyse_phase2_popcount_control.py --verify-integrity
 ```
 

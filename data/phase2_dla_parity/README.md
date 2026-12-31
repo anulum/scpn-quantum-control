@@ -36,7 +36,7 @@ Total IBM-reported usage: 687 quantum seconds.
 ## Reproduce
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 /home/anulum/.local/bin/python scripts/analyse_phase2_dla_parity.py --verify-integrity
+PYTHONDONTWRITEBYTECODE=1 python scripts/analyse_phase2_dla_parity.py --verify-integrity
 ```
 
 Expected high-level output:
