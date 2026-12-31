@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from scpn_quantum_control.qec.biological_cli import main
 
@@ -55,6 +56,20 @@ def test_biological_qec_cli_generates_json_report(tmp_path: Path) -> None:
     assert payload["success"] is True
     assert payload["metadata"]["campaign"] == "cli"
     assert payload["diagnostics"]["n_nodes"] == 4
+
+
+def test_a_report_with_a_number_that_is_not_finite_keeps_the_old_file(tmp_path: Path) -> None:
+    """Encode the report before the output is opened."""
+    np.save(tmp_path / "K.npy", np.array([[0.0, 0.8, 0.0], [0.8, 0.0, 0.7], [0.0, 0.7, 0.0]]))
+    np.save(tmp_path / "errors.npy", np.array([0, 1], dtype=np.int8))
+    (tmp_path / "metadata.json").write_text('{"temperature": NaN}', encoding="utf-8")
+    output = tmp_path / "report.json"
+    output.write_text("an earlier report", encoding="utf-8")
+    argv = ["--k", str(tmp_path / "K.npy"), "--z-errors", str(tmp_path / "errors.npy")]
+    argv += ["--metadata", str(tmp_path / "metadata.json"), "--output", str(output)]
+    with pytest.raises(ValueError, match="not JSON compliant"):
+        main(argv)
+    assert output.read_text(encoding="utf-8") == "an earlier report"
 
 
 def test_biological_qec_cli_generates_batch_report(tmp_path: Path) -> None:

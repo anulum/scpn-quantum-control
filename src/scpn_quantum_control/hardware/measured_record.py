@@ -5,17 +5,20 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # scpn-quantum-control — strict JSON for measured records
-"""Encode what a device returned as strict JSON without losing the record.
+"""Encode what a device returned as strict JSON and store it without losing the record.
 
 A measurement cannot be repeated for free. A value that is not finite must therefore
-not stop its record from being stored, and JSON has no form for NaN and infinity.
+not stop its record from being stored, and JSON has no form for NaN and infinity. A file
+that exists is replaced as a whole, so that a break leaves the old or the new content.
 """
 
 from __future__ import annotations
 
 import json
 import math
+import os
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any, cast
 
 NOT_FINITE_KEY = "not_finite"
@@ -68,4 +71,31 @@ def measured_record_json(record: Mapping[str, Any]) -> str:
     return json.dumps(encoded, indent=2, allow_nan=False)
 
 
-__all__ = ["NOT_FINITE_KEY", "measured_record_json"]
+def replace_text(path: Path, text: str) -> None:
+    """Store a text as a whole, or leave the file as it was.
+
+    Parameters
+    ----------
+    path
+        File to create or to replace. The text is written beside it first.
+    text
+        Whole new content, stored as UTF-8.
+
+    Raises
+    ------
+    OSError
+        The folder cannot take the file.
+    UnicodeEncodeError
+        The text has no UTF-8 form.
+
+    """
+    data = text.encode("utf-8")
+    partial = path.with_name(f"{path.name}.partial")
+    with partial.open("wb") as handle:
+        handle.write(data)
+        handle.flush()
+        os.fsync(handle.fileno())
+    partial.replace(path)
+
+
+__all__ = ["NOT_FINITE_KEY", "measured_record_json", "replace_text"]

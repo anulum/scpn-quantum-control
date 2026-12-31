@@ -5,7 +5,7 @@ module-level class or function discoverable without importing optional
 provider, accelerator, or scientific dependencies.
 
 - **915 modules** across **42 package families**
-- **4930 documented public module-level symbols**
+- **4931 documented public module-level symbols**
 - **883 root-package exports** governed by the stable API surface
 
 The catalog is an inventory, not a stability or product claim. Start with
@@ -3665,11 +3665,11 @@ RESEARCH: Sinkhorn continuous relaxation of the Kuramoto layout search.
 
 ### `scpn_quantum_control.hardware.measured_record`
 
-Encode what a device returned as strict JSON without losing the record.
+Encode what a device returned as strict JSON and store it without losing the record.
 
-[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/hardware/measured_record.py) · Public symbols: **1**
+[Source](https://github.com/anulum/scpn-quantum-control/blob/main/src/scpn_quantum_control/hardware/measured_record.py) · Public symbols: **2**
 
-**Functions:** `measured_record_json()`
+**Functions:** `measured_record_json()`, `replace_text()`
 
 ### `scpn_quantum_control.hardware.noise_model`
 

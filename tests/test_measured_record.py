@@ -17,7 +17,11 @@ from typing import Any, NoReturn
 import numpy as np
 import pytest
 
-from scpn_quantum_control.hardware.measured_record import NOT_FINITE_KEY, measured_record_json
+from scpn_quantum_control.hardware.measured_record import (
+    NOT_FINITE_KEY,
+    measured_record_json,
+    replace_text,
+)
 from scpn_quantum_control.hardware.runner import HardwareRunner, JobResult
 
 
@@ -85,6 +89,17 @@ def test_the_runner_stores_a_job_with_a_value_that_is_not_finite(
     assert result["expectation_values"] == [0.5, None]
     place = "results[0].expectation_values[1]" if batch else "expectation_values[1]"
     assert stored[NOT_FINITE_KEY] == {place: "NaN"}
+
+
+def test_a_text_that_cannot_be_stored_leaves_the_old_file(tmp_path: Path) -> None:
+    """Replace a file as a whole, and keep it when the new text has no UTF-8 form."""
+    path = tmp_path / "jobs.json"
+    replace_text(path, "first")
+    replace_text(path, "ß")
+    with pytest.raises(UnicodeEncodeError):
+        replace_text(path, "\ud800")
+    assert path.read_text(encoding="utf-8") == "ß"
+    assert [item.name for item in tmp_path.iterdir()] == ["jobs.json"]
 
 
 def test_a_result_that_cannot_be_encoded_leaves_no_partial_file(tmp_path: Path) -> None:

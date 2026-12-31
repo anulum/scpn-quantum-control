@@ -32,7 +32,7 @@ from qiskit.transpiler.preset_passmanagers import generate_preset_pass_manager
 from ..dense_budget import require_dense_allocation
 from ..structured_log_fallback import get_structured_logger as _get_structured_logger
 from .backends import QuantumBackendDescriptor, describe_backend
-from .measured_record import measured_record_json
+from .measured_record import measured_record_json, replace_text
 
 if TYPE_CHECKING:
     from ..mitigation.zne import ZNEResult
@@ -372,8 +372,7 @@ class HardwareRunner:
                 "backend": self.backend_name,
             }
         )
-        with open(jobs_path, "w") as f:
-            json.dump(entries, f, indent=2, allow_nan=False)
+        replace_text(jobs_path, json.dumps(entries, indent=2, allow_nan=False))
 
     def retain_job(self, job: Any) -> None:
         """Keep a submitted job until its results are stored.
@@ -734,7 +733,7 @@ class HardwareRunner:
             filename = f"{name}_{ts}.json"
 
         path = self.results_dir / filename
-        path.write_text(measured_record_json(payload), encoding="utf-8")
+        replace_text(path, measured_record_json(payload))
         _slog.info("result_saved", path=str(path))
         return path
 

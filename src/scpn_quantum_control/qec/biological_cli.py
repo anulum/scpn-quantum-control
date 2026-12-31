@@ -118,10 +118,9 @@ def main(argv: list[str] | None = None) -> int:
     else:
         raise ValueError("z_errors input must be either a vector (1D) or matrix (2D).")
 
+    report = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    with args.output.open("w", encoding="utf-8") as handle:
-        json.dump(payload, handle, indent=2, sort_keys=True, allow_nan=False)
-        handle.write("\n")
+    args.output.write_text(report, encoding="utf-8")
     return 0
 
 

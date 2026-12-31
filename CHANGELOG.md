@@ -20,7 +20,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   wait. An executive action refuses such a number in any of its parameters, and one that computes it ends as a failed
   record. `tools/audit_serialization_surface.py` holds the rule for every module of the package.
 - `HardwareRunner.save_result` writes strict JSON and keeps every measured record: null stands for a number that is not
-  finite, and the new key `not_finite` names its place and kind. A record that cannot be encoded leaves no partial file.
+  finite, and the new key `not_finite` names its place and kind. A result and the list of submitted jobs replace the old
+  file as a whole, so that a break leaves no partial file. The report of the biological QEC command is encoded first.
 - Metadata of a Kuramoto problem, of its three variants and of a witness search hold only finite numbers.
 - Synchronisation witnesses give null as the death of a topological class that never dies. The committed evidence of 9 July
   held the word `Infinity` in six places, which a strict JSON reader refuses.
