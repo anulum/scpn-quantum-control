@@ -1,15 +1,20 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control Studio — pnpm workspace configuration
+# The repair of GHSA-58cg-cf7x-xrp8 was published on 31 December 2026 and is younger than the day that
+# pnpm waits for. These two exact releases may come at once; the entry is needed until 2 January 2027.
+minimumReleaseAgeExclude:
+  - '@isaacs/nonrecursive-glob-match@1.1.15'
+  - minimatch@11.0.33
 overrides:
   # GHSA-j45f-28x4-x885, GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4, GHSA-x3pc-7mcg-p4r2,
-  # GHSA-69rp-mmxg-f33g and GHSA-p9q2-3w37-w9wr, reached only through the typedoc docs
-  # generator, which still asks for minimatch 10; patched in minimatch 11.0.31.
-  'minimatch@<11.0.31': '^11.0.31'
+  # GHSA-69rp-mmxg-f33g, GHSA-p9q2-3w37-w9wr and GHSA-58cg-cf7x-xrp8, reached only through
+  # the typedoc docs generator, which still asks for minimatch 10; patched in 11.0.33.
+  'minimatch@<11.0.33': '^11.0.33'
   # The type plugin of module federation, a build tool, pins undici 7.30.1 exactly, also
   # in its newest release 2.9.7. GHSA-fgj4-8x8v-fqhm and others are patched in 7.30.4.
   'undici@>=7.0.0 <7.30.4': '^7.30.4'

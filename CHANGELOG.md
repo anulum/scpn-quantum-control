@@ -6,6 +6,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Security
 
+- The lock of the Studio portal takes `minimatch` 11.0.33 (GHSA-58cg-cf7x-xrp8). Only the generator of its documentation uses it.
 - The Rust engine locks `smallvec` 1.16.8, which repairs two faults of memory safety in `insert_many` and `Drain`.
 - Only the publishing job of the engine wheels can ask for an identity token; the jobs that build them could before.
 - `tools/setup_isolated_benchmark_runner.py` installs release 2.339.1 of the runner and compares the archive with its
