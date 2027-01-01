@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved. -->
-<!-- (c) Code 2020-2026 Miroslav Sotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- scpn-quantum-control -- architecture -->
@@ -900,7 +900,7 @@ auto-generated block is the source of truth if the two ever drift.
 | Metric | Count |
 |--------|-------|
 | Python modules | 915 (excluding package initialisers) |
-| Rust crate | 1 (PyO3 0.29, **177 bindings**, 120 Rust source files including `validation.rs`, `symmetry_decay.rs`, `community.rs`, `pulse_shaping.rs`) |
+| Rust crate | 1 (PyO3 0.30, **177 bindings**, 121 Rust source files including `validation.rs`, `symmetry_decay.rs`, `community.rs`, `pulse_shaping.rs`) |
 | Julia tier | 1 (now in the `oscillatools` distribution: `oscillatools/accel/julia/order_parameter.jl`; juliacall-bridged, opt-in via `oscillatools[julia]`) |
 | Tests | CI-gated suite (99.05% line-coverage gate; branch telemetry required and currently observational) |
 | Subpackages | domain package families (see the package map below) |
@@ -1247,7 +1247,7 @@ l16/                                       ← Layer 16 bounded director
 └── director_evidence.py                       Digest-bound JSON/Markdown evidence
 
 scpn_quantum_engine/                       ← Rust crate (PyO3 0.29, rayon parallel)
-└── src/lib.rs                                 177 PyO3 bindings across 120 source files, including: kuramoto_euler, kuramoto_trajectory,
+└── src/lib.rs                                 177 PyO3 bindings across 121 source files, including: kuramoto_euler, kuramoto_trajectory,
                                                order_parameter, build_knm, pec_coefficients,
                                                pec_sample_parallel, dla_dimension, mc_xy_simulate,
                                                state_order_param_sparse, expectation_pauli_fast,

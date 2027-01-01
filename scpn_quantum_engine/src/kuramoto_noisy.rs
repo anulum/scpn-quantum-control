@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // scpn-quantum-engine — kuramoto noisy Rust module
@@ -21,8 +21,8 @@ use numpy::{PyArray1, PyReadonlyArray1, PyReadonlyArray2};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-use crate::kuramoto_autodiff::networked_force_into;
 use crate::kuramoto_common::validate_phase_vector;
+use crate::kuramoto_network::NetworkCoupling;
 
 type KuramotoNoisyTrajectoryResult<'py> =
     PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>)>;
@@ -47,24 +47,24 @@ fn order_parameter(theta: &[f64]) -> f64 {
 /// difference is the coupling-force summation order, a scalar loop here versus NumPy's vectorised
 /// reduction, so the tiers are tolerance-parity, not bit-identical). Returns the ``(n_steps,)`` order
 /// parameter series and the ``(N,)`` terminal phases.
-#[allow(clippy::too_many_arguments)]
 pub fn kuramoto_noisy_trajectory_inner(
     theta0: &[f64],
     omega: &[f64],
     coupling_flat: &[f64],
-    n: usize,
     diffusion: f64,
     dt: f64,
     noise_flat: &[f64],
     n_steps: usize,
 ) -> (Array1<f64>, Array1<f64>) {
+    let n = theta0.len();
     let scale = (2.0 * diffusion * dt).sqrt();
     let mut theta = theta0.to_vec();
     let mut force = vec![0.0_f64; n];
     let mut series: Vec<f64> = Vec::with_capacity(n_steps);
+    let mut network = NetworkCoupling::new(coupling_flat, n);
 
     for step in 0..n_steps {
-        networked_force_into(&theta, coupling_flat, n, &mut force);
+        network.force_into(&theta, &mut force);
         let noise_row = &noise_flat[step * n..step * n + n];
         for j in 0..n {
             let drift = (omega[j] + force[j]) * dt;
@@ -138,7 +138,6 @@ pub fn kuramoto_noisy_trajectory<'py>(
         phases,
         frequencies,
         &coupling_flat,
-        n,
         diffusion,
         dt,
         &noise_flat,

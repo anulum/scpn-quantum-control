@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // scpn-quantum-engine — Differentiable networked-Kuramoto Euler integrator and adjoint
@@ -16,6 +16,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 use crate::kuramoto_common::validate_phase_vector;
+use crate::kuramoto_network::{add_coupling_gradient, NetworkCoupling};
 
 type KuramotoGradientResult<'py> = PyResult<(
     Bound<'py, PyArray1<f64>>,
@@ -65,8 +66,8 @@ pub fn kuramoto_euler_trajectory<'py>(
 
 /// Pure Rust forward Euler trajectory (no PyO3), returned row-major as (n_steps + 1, N).
 ///
-/// The coupling force is computed inline into the trajectory row each step (no per-step
-/// allocation), so the hot loop stays allocation-free.
+/// The coupling is prepared once and the force buffer is reused, so the hot loop stays
+/// allocation-free.
 pub fn kuramoto_euler_trajectory_inner(
     theta0: &[f64],
     omega: &[f64],
@@ -75,25 +76,17 @@ pub fn kuramoto_euler_trajectory_inner(
     n_steps: usize,
 ) -> Array2<f64> {
     let n = theta0.len();
-    let coupling_flat = coupling
-        .as_slice()
-        .map(|slice| slice.to_vec())
-        .unwrap_or_else(|| coupling.iter().copied().collect());
+    let mut network = NetworkCoupling::from_view(coupling);
     let mut flat = vec![0.0_f64; (n_steps + 1) * n];
     flat[..n].copy_from_slice(theta0);
     let mut current = theta0.to_vec();
+    let mut force = vec![0.0_f64; n];
     for step in 0..n_steps {
-        let base = (step + 1) * n;
+        network.force_into(&current, &mut force);
         for j in 0..n {
-            let theta_j = current[j];
-            let row = &coupling_flat[j * n..j * n + n];
-            let mut force = 0.0_f64;
-            for k in 0..n {
-                force += row[k] * (current[k] - theta_j).sin();
-            }
-            flat[base + j] = theta_j + dt * (omega[j] + force);
+            current[j] += dt * (omega[j] + force[j]);
         }
-        current.copy_from_slice(&flat[base..base + n]);
+        flat[(step + 1) * n..(step + 2) * n].copy_from_slice(&current);
     }
     Array2::from_shape_vec((n_steps + 1, n), flat)
         .expect("trajectory buffer matches (n_steps + 1, n)")
@@ -159,44 +152,24 @@ pub fn kuramoto_euler_vjp_inner(
         .as_slice()
         .map(|slice| slice.to_vec())
         .unwrap_or_else(|| trajectory.iter().copied().collect());
-    let coupling_flat = coupling
-        .as_slice()
-        .map(|slice| slice.to_vec())
-        .unwrap_or_else(|| coupling.iter().copied().collect());
+    let mut network = NetworkCoupling::from_view(coupling);
     let mut adjoint: Vec<f64> = cotangent.to_vec();
     let mut next: Vec<f64> = vec![0.0; n];
     let mut grad_omega = vec![0.0_f64; n];
     let mut grad_coupling = vec![0.0_f64; n * n];
+    let mut stage_cotangent = vec![0.0_f64; n];
+    let mut table = [vec![0.0_f64; n], vec![0.0_f64; n]];
     for step in (0..n_steps).rev() {
         let phases = &traj_flat[step * n..step * n + n];
         // ∂L/∂ω += dt λ_{n+1}; ∂L/∂K_pq += dt λ_{n+1,p} sin(θ_q − θ_p).
         for p in 0..n {
-            grad_omega[p] += dt * adjoint[p];
-            let theta_p = phases[p];
-            let lambda_p = adjoint[p];
-            let g_row = &mut grad_coupling[p * n..p * n + n];
-            for q in 0..n {
-                g_row[q] += dt * lambda_p * (phases[q] - theta_p).sin();
-            }
+            stage_cotangent[p] = dt * adjoint[p];
+            grad_omega[p] += stage_cotangent[p];
         }
-        // λ_n = λ_{n+1} + dt J(θ_n)ᵀ λ_{n+1}, with J_jl = K_jl cos(θ_l − θ_j) (l ≠ j) and
-        // J_jj = −Σ_{k≠j} K_jk cos(θ_k − θ_j). Accumulate (Jᵀ λ)_l inline by scattering each
-        // row j's contributions, avoiding a materialised Jacobian.
+        add_coupling_gradient(phases, &stage_cotangent, &mut table, &mut grad_coupling);
+        // λ_n = λ_{n+1} + dt J(θ_n)ᵀ λ_{n+1}.
         next.copy_from_slice(&adjoint);
-        for j in 0..n {
-            let theta_j = phases[j];
-            let lambda_j = adjoint[j];
-            let row = &coupling_flat[j * n..j * n + n];
-            let mut diagonal = 0.0_f64;
-            for l in 0..n {
-                if l != j {
-                    let entry = row[l] * (phases[l] - theta_j).cos();
-                    next[l] += dt * entry * lambda_j;
-                    diagonal += entry;
-                }
-            }
-            next[j] -= dt * diagonal * lambda_j;
-        }
+        network.add_jacobian_transpose_product(phases, dt, &adjoint, &mut next);
         std::mem::swap(&mut adjoint, &mut next);
     }
     (
@@ -204,66 +177,6 @@ pub fn kuramoto_euler_vjp_inner(
         Array1::from_vec(grad_omega),
         Array2::from_shape_vec((n, n), grad_coupling).expect("grad_coupling buffer matches (n, n)"),
     )
-}
-
-/// Write the networked force F_j = Σ_k K_jk sin(θ_k − θ_j) into ``out`` (flat coupling).
-pub(crate) fn networked_force_into(
-    theta: &[f64],
-    coupling_flat: &[f64],
-    n: usize,
-    out: &mut [f64],
-) {
-    for j in 0..n {
-        let theta_j = theta[j];
-        let row = &coupling_flat[j * n..j * n + n];
-        let mut acc = 0.0_f64;
-        for k in 0..n {
-            acc += row[k] * (theta[k] - theta_j).sin();
-        }
-        out[j] = acc;
-    }
-}
-
-/// Add ``dt (Jᵀ λ)_l`` into ``out`` for the networked Jacobian at ``theta`` (flat coupling).
-fn add_dt_jacobian_transpose_product(
-    theta: &[f64],
-    coupling_flat: &[f64],
-    n: usize,
-    dt: f64,
-    lambda: &[f64],
-    out: &mut [f64],
-) {
-    for j in 0..n {
-        let theta_j = theta[j];
-        let lambda_j = lambda[j];
-        let row = &coupling_flat[j * n..j * n + n];
-        let mut diagonal = 0.0_f64;
-        for l in 0..n {
-            if l != j {
-                let entry = row[l] * (theta[l] - theta_j).cos();
-                out[l] += dt * entry * lambda_j;
-                diagonal += entry;
-            }
-        }
-        out[j] -= dt * diagonal * lambda_j;
-    }
-}
-
-/// Accumulate one stage's ∂L/∂K_pq += λ_p sin(s_q − s_p) into ``grad_coupling`` (flat).
-fn accumulate_coupling_gradient(
-    stage: &[f64],
-    stage_cotangent: &[f64],
-    n: usize,
-    grad_coupling: &mut [f64],
-) {
-    for p in 0..n {
-        let theta_p = stage[p];
-        let lambda_p = stage_cotangent[p];
-        let g_row = &mut grad_coupling[p * n..p * n + n];
-        for q in 0..n {
-            g_row[q] += lambda_p * (stage[q] - theta_p).sin();
-        }
-    }
 }
 
 /// Compute the forward networked-Kuramoto RK4 trajectory θ_{n+1} = θ_n + (dt/6)(k1+2k2+2k3+k4).
@@ -314,10 +227,7 @@ pub fn kuramoto_rk4_trajectory_inner(
     n_steps: usize,
 ) -> Array2<f64> {
     let n = theta0.len();
-    let coupling_flat = coupling
-        .as_slice()
-        .map(|slice| slice.to_vec())
-        .unwrap_or_else(|| coupling.iter().copied().collect());
+    let mut network = NetworkCoupling::from_view(coupling);
     let mut flat = vec![0.0_f64; (n_steps + 1) * n];
     flat[..n].copy_from_slice(theta0);
     let mut current = theta0.to_vec();
@@ -328,22 +238,22 @@ pub fn kuramoto_rk4_trajectory_inner(
     let mut stage = vec![0.0_f64; n];
     let half = 0.5 * dt;
     for step in 0..n_steps {
-        networked_force_into(&current, &coupling_flat, n, &mut k1);
+        network.force_into(&current, &mut k1);
         for j in 0..n {
             k1[j] += omega[j];
             stage[j] = current[j] + half * k1[j];
         }
-        networked_force_into(&stage, &coupling_flat, n, &mut k2);
+        network.force_into(&stage, &mut k2);
         for j in 0..n {
             k2[j] += omega[j];
             stage[j] = current[j] + half * k2[j];
         }
-        networked_force_into(&stage, &coupling_flat, n, &mut k3);
+        network.force_into(&stage, &mut k3);
         for j in 0..n {
             k3[j] += omega[j];
             stage[j] = current[j] + dt * k3[j];
         }
-        networked_force_into(&stage, &coupling_flat, n, &mut k4);
+        network.force_into(&stage, &mut k4);
         let base = (step + 1) * n;
         for j in 0..n {
             k4[j] += omega[j];
@@ -420,31 +330,29 @@ pub fn kuramoto_rk4_vjp_inner(
         .as_slice()
         .map(|slice| slice.to_vec())
         .unwrap_or_else(|| trajectory.iter().copied().collect());
-    let coupling_flat = coupling
-        .as_slice()
-        .map(|slice| slice.to_vec())
-        .unwrap_or_else(|| coupling.iter().copied().collect());
+    let mut network = NetworkCoupling::from_view(coupling);
     let half = 0.5 * dt;
     let mut adjoint: Vec<f64> = cotangent.to_vec();
     let mut grad_omega = vec![0.0_f64; n];
     let mut grad_coupling = vec![0.0_f64; n * n];
+    let mut table = [vec![0.0_f64; n], vec![0.0_f64; n]];
     let (mut k1, mut k2, mut k3) = (vec![0.0_f64; n], vec![0.0_f64; n], vec![0.0_f64; n]);
     let (mut stage2, mut stage3, mut stage4) =
         (vec![0.0_f64; n], vec![0.0_f64; n], vec![0.0_f64; n]);
     for step in (0..n_steps).rev() {
         let phases = &traj_flat[step * n..step * n + n];
         // Recompute the forward stages from θ_n.
-        networked_force_into(phases, &coupling_flat, n, &mut k1);
+        network.force_into(phases, &mut k1);
         for j in 0..n {
             k1[j] += omega[j];
             stage2[j] = phases[j] + half * k1[j];
         }
-        networked_force_into(&stage2, &coupling_flat, n, &mut k2);
+        network.force_into(&stage2, &mut k2);
         for j in 0..n {
             k2[j] += omega[j];
             stage3[j] = phases[j] + half * k2[j];
         }
-        networked_force_into(&stage3, &coupling_flat, n, &mut k3);
+        network.force_into(&stage3, &mut k3);
         for j in 0..n {
             k3[j] += omega[j];
             stage4[j] = phases[j] + dt * k3[j];
@@ -464,28 +372,28 @@ pub fn kuramoto_rk4_vjp_inner(
         let mut backward = vec![0.0_f64; n];
         // Stage 4: s4 = θ_n + dt·k3.
         backward.iter_mut().for_each(|value| *value = 0.0);
-        add_dt_jacobian_transpose_product(&stage4, &coupling_flat, n, 1.0, &gc4, &mut backward);
+        network.add_jacobian_transpose_product(&stage4, 1.0, &gc4, &mut backward);
         for j in 0..n {
             next[j] += backward[j];
             gc3[j] += dt * backward[j];
         }
         // Stage 3: s3 = θ_n + ½dt·k2.
         backward.iter_mut().for_each(|value| *value = 0.0);
-        add_dt_jacobian_transpose_product(&stage3, &coupling_flat, n, 1.0, &gc3, &mut backward);
+        network.add_jacobian_transpose_product(&stage3, 1.0, &gc3, &mut backward);
         for j in 0..n {
             next[j] += backward[j];
             gc2[j] += half * backward[j];
         }
         // Stage 2: s2 = θ_n + ½dt·k1.
         backward.iter_mut().for_each(|value| *value = 0.0);
-        add_dt_jacobian_transpose_product(&stage2, &coupling_flat, n, 1.0, &gc2, &mut backward);
+        network.add_jacobian_transpose_product(&stage2, 1.0, &gc2, &mut backward);
         for j in 0..n {
             next[j] += backward[j];
             gc1[j] += half * backward[j];
         }
         // Stage 1: k1 = f(θ_n).
         backward.iter_mut().for_each(|value| *value = 0.0);
-        add_dt_jacobian_transpose_product(phases, &coupling_flat, n, 1.0, &gc1, &mut backward);
+        network.add_jacobian_transpose_product(phases, 1.0, &gc1, &mut backward);
         for j in 0..n {
             next[j] += backward[j];
         }
@@ -493,10 +401,10 @@ pub fn kuramoto_rk4_vjp_inner(
         for j in 0..n {
             grad_omega[j] += gc1[j] + gc2[j] + gc3[j] + gc4[j];
         }
-        accumulate_coupling_gradient(phases, &gc1, n, &mut grad_coupling);
-        accumulate_coupling_gradient(&stage2, &gc2, n, &mut grad_coupling);
-        accumulate_coupling_gradient(&stage3, &gc3, n, &mut grad_coupling);
-        accumulate_coupling_gradient(&stage4, &gc4, n, &mut grad_coupling);
+        add_coupling_gradient(phases, &gc1, &mut table, &mut grad_coupling);
+        add_coupling_gradient(&stage2, &gc2, &mut table, &mut grad_coupling);
+        add_coupling_gradient(&stage3, &gc3, &mut table, &mut grad_coupling);
+        add_coupling_gradient(&stage4, &gc4, &mut table, &mut grad_coupling);
         adjoint = next;
     }
     (

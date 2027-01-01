@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // scpn-quantum-engine — Criterion benchmarks for hot paths
@@ -23,6 +23,7 @@ use std::hint::black_box;
 
 use criterion::{criterion_group, criterion_main, Criterion};
 
+use ndarray::Array2;
 use scpn_quantum_engine::biological_qec::biological_decode_inner;
 use scpn_quantum_engine::compiler_ad::{
     matrix_2x2_determinant_jvp_inner, matrix_2x2_determinant_value_inner,
@@ -45,6 +46,9 @@ use scpn_quantum_engine::compiler_ad::{
 };
 use scpn_quantum_engine::dla::{commutator_dense, is_independent_fast};
 use scpn_quantum_engine::knm::build_knm_inner;
+use scpn_quantum_engine::kuramoto_autodiff::{
+    kuramoto_rk4_trajectory_inner, kuramoto_rk4_vjp_inner,
+};
 use scpn_quantum_engine::kuramoto_observables::order_parameter_inner;
 use scpn_quantum_engine::qnode_metrics::{
     computational_basis_fisher_inner, fubini_study_metric_inner, hessian_vector_product_inner,
@@ -74,6 +78,40 @@ fn bench_order_parameter(c: &mut Criterion) {
         });
     }
     group.finish();
+}
+
+/// Ten RK4 steps of the networked Kuramoto flow and their adjoint, with a coupling of no special form
+/// and with the exponential decay of the canonical coupling.
+fn bench_kuramoto_rk4(c: &mut Criterion) {
+    for (form, rate) in [("general", None), ("exponential", Some(0.3))] {
+        let mut group = c.benchmark_group(format!("kuramoto_rk4_{form}"));
+        for &n in &[16usize, 32, 64, 128, 1024] {
+            let coupling = Array2::from_shape_fn((n, n), |(j, k)| match rate {
+                Some(rate) => 0.45 * (-rate * j.abs_diff(k) as f64).exp(),
+                None => ((j * 31 + k * 17) % 101) as f64 / (101 * n) as f64,
+            });
+            let theta: Vec<f64> = (0..n).map(|i| (i * i % 97) as f64 * 0.06).collect();
+            let omega: Vec<f64> = (0..n).map(|i| (i % 13) as f64 * 0.1).collect();
+            let forward =
+                || kuramoto_rk4_trajectory_inner(&theta, &omega, &coupling.view(), 0.01, 10);
+            group.bench_function(format!("forward/n={n}"), |b| {
+                b.iter(|| black_box(forward()))
+            });
+            let trajectory = forward();
+            group.bench_function(format!("adjoint/n={n}"), |b| {
+                b.iter(|| {
+                    black_box(kuramoto_rk4_vjp_inner(
+                        &trajectory.view(),
+                        &omega,
+                        &coupling.view(),
+                        0.01,
+                        &theta,
+                    ))
+                })
+            });
+        }
+        group.finish();
+    }
 }
 
 fn bench_commutator_dense(c: &mut Criterion) {
@@ -621,6 +659,7 @@ criterion_group!(
     hot_paths,
     bench_build_knm,
     bench_order_parameter,
+    bench_kuramoto_rk4,
     bench_commutator_dense,
     bench_is_independent_fast,
     bench_biological_decode_inner,

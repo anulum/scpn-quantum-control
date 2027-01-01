@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // scpn-quantum-engine — Kuramoto coupling forces, Jacobians, energy and local order
@@ -14,6 +14,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 use crate::kuramoto_common::validate_phase_vector;
+use crate::kuramoto_network::{cos_minus, sin_minus, NetworkCoupling};
 
 /// Compute the Kuramoto mean-field coupling force F_j = K (S cos θ_j − C sin θ_j).
 ///
@@ -86,11 +87,12 @@ pub fn mean_field_jacobian_inner(theta: &[f64], coupling: f64) -> Array2<f64> {
     let cos_mean = c / count;
     let sin_mean = s / count;
     let scale = coupling / count;
+    let unit: Vec<(f64, f64)> = theta.iter().map(|t| t.sin_cos()).collect();
     for i in 0..n {
         for j in 0..n {
-            out[[i, j]] = scale * (theta[i] - theta[j]).cos();
+            out[[i, j]] = scale * cos_minus(unit[i], unit[j]);
         }
-        out[[i, i]] -= coupling * (cos_mean * theta[i].cos() + sin_mean * theta[i].sin());
+        out[[i, i]] -= coupling * cos_minus((sin_mean, cos_mean), unit[i]);
     }
     out
 }
@@ -125,16 +127,9 @@ pub fn networked_kuramoto_force_inner(
     theta: &[f64],
     coupling: &ArrayView2<'_, f64>,
 ) -> Array1<f64> {
-    let n = theta.len();
-    let mut out = Array1::<f64>::zeros(n);
-    for j in 0..n {
-        let mut acc = 0.0_f64;
-        for k in 0..n {
-            acc += coupling[[j, k]] * (theta[k] - theta[j]).sin();
-        }
-        out[j] = acc;
-    }
-    out
+    let mut out = vec![0.0_f64; theta.len()];
+    NetworkCoupling::from_view(coupling).force_into(theta, &mut out);
+    Array1::from_vec(out)
 }
 
 /// Compute the networked Kuramoto stability Jacobian J_jl = ∂F_j/∂θ_l.
@@ -169,6 +164,7 @@ pub fn networked_kuramoto_jacobian_inner(
     coupling: &ArrayView2<'_, f64>,
 ) -> Array2<f64> {
     let n = theta.len();
+    let unit: Vec<(f64, f64)> = theta.iter().map(|t| t.sin_cos()).collect();
     let mut out = Array2::<f64>::zeros((n, n));
     for j in 0..n {
         let mut diagonal = 0.0_f64;
@@ -176,7 +172,7 @@ pub fn networked_kuramoto_jacobian_inner(
             if l == j {
                 continue;
             }
-            let entry = coupling[[j, l]] * (theta[l] - theta[j]).cos();
+            let entry = coupling[[j, l]] * cos_minus(unit[l], unit[j]);
             out[[j, l]] = entry;
             diagonal -= entry;
         }
@@ -209,10 +205,11 @@ pub fn kuramoto_interaction_energy(
 /// Pure Rust Kuramoto interaction energy (no PyO3).
 pub fn kuramoto_interaction_energy_inner(theta: &[f64], coupling: &ArrayView2<'_, f64>) -> f64 {
     let n = theta.len();
+    let unit: Vec<(f64, f64)> = theta.iter().map(|t| t.sin_cos()).collect();
     let mut acc = 0.0_f64;
     for j in 0..n {
         for k in 0..n {
-            acc += coupling[[j, k]] * (theta[j] - theta[k]).cos();
+            acc += coupling[[j, k]] * cos_minus(unit[j], unit[k]);
         }
     }
     -0.5 * acc
@@ -250,11 +247,12 @@ pub fn kuramoto_interaction_energy_gradient_inner(
     coupling: &ArrayView2<'_, f64>,
 ) -> Array1<f64> {
     let n = theta.len();
+    let unit: Vec<(f64, f64)> = theta.iter().map(|t| t.sin_cos()).collect();
     let mut out = Array1::<f64>::zeros(n);
     for j in 0..n {
         let mut acc = 0.0_f64;
         for k in 0..n {
-            acc += (coupling[[j, k]] + coupling[[k, j]]) * (theta[j] - theta[k]).sin();
+            acc += (coupling[[j, k]] + coupling[[k, j]]) * sin_minus(unit[j], unit[k]);
         }
         out[j] = 0.5 * acc;
     }
@@ -293,6 +291,7 @@ pub fn kuramoto_interaction_energy_hessian_inner(
     coupling: &ArrayView2<'_, f64>,
 ) -> Array2<f64> {
     let n = theta.len();
+    let unit: Vec<(f64, f64)> = theta.iter().map(|t| t.sin_cos()).collect();
     let mut out = Array2::<f64>::zeros((n, n));
     for i in 0..n {
         let mut diagonal = 0.0_f64;
@@ -300,7 +299,7 @@ pub fn kuramoto_interaction_energy_hessian_inner(
             if l == i {
                 continue;
             }
-            let entry = -0.5 * (coupling[[i, l]] + coupling[[l, i]]) * (theta[i] - theta[l]).cos();
+            let entry = -0.5 * (coupling[[i, l]] + coupling[[l, i]]) * cos_minus(unit[i], unit[l]);
             out[[i, l]] = entry;
             diagonal -= entry;
         }
@@ -342,14 +341,16 @@ pub fn sakaguchi_force_inner(
     frustration: f64,
 ) -> Array1<f64> {
     let n = theta.len();
+    let unit: Vec<(f64, f64)> = theta.iter().map(|t| t.sin_cos()).collect();
     let mut out = Array1::<f64>::zeros(n);
     for j in 0..n {
+        let own = (theta[j] + frustration).sin_cos();
         let mut acc = 0.0_f64;
         for k in 0..n {
             if k == j {
                 continue;
             }
-            acc += coupling[[j, k]] * (theta[k] - theta[j] - frustration).sin();
+            acc += coupling[[j, k]] * sin_minus(unit[k], own);
         }
         out[j] = acc;
     }
@@ -389,14 +390,16 @@ pub fn sakaguchi_jacobian_inner(
     frustration: f64,
 ) -> Array2<f64> {
     let n = theta.len();
+    let unit: Vec<(f64, f64)> = theta.iter().map(|t| t.sin_cos()).collect();
     let mut out = Array2::<f64>::zeros((n, n));
     for j in 0..n {
+        let own = (theta[j] + frustration).sin_cos();
         let mut diagonal = 0.0_f64;
         for l in 0..n {
             if l == j {
                 continue;
             }
-            let entry = coupling[[j, l]] * (theta[l] - theta[j] - frustration).cos();
+            let entry = coupling[[j, l]] * cos_minus(unit[l], own);
             out[[j, l]] = entry;
             diagonal -= entry;
         }
@@ -683,12 +686,12 @@ pub fn daido_mean_field_jacobian_inner(theta: &[f64], coupling: f64, m: f64) -> 
     let cos_mean = c / count;
     let sin_mean = s / count;
     let scale = coupling * m / count;
+    let unit: Vec<(f64, f64)> = theta.iter().map(|t| (m * t).sin_cos()).collect();
     for i in 0..n {
         for j in 0..n {
-            out[[i, j]] = scale * (m * (theta[i] - theta[j])).cos();
+            out[[i, j]] = scale * cos_minus(unit[i], unit[j]);
         }
-        out[[i, i]] -=
-            coupling * m * (cos_mean * (m * theta[i]).cos() + sin_mean * (m * theta[i]).sin());
+        out[[i, i]] -= coupling * m * cos_minus((sin_mean, cos_mean), unit[i]);
     }
     out
 }
@@ -776,13 +779,13 @@ pub fn sakaguchi_mean_field_jacobian_inner(
     let cos_mean = c / count;
     let sin_mean = s / count;
     let scale = coupling / count;
+    let unit: Vec<(f64, f64)> = theta.iter().map(|t| t.sin_cos()).collect();
     for i in 0..n {
+        let own = (theta[i] + frustration).sin_cos();
         for j in 0..n {
-            out[[i, j]] = scale * (theta[i] - theta[j] + frustration).cos();
+            out[[i, j]] = scale * cos_minus(own, unit[j]);
         }
-        out[[i, i]] -= coupling
-            * (cos_mean * (theta[i] + frustration).cos()
-                + sin_mean * (theta[i] + frustration).sin());
+        out[[i, i]] -= coupling * cos_minus((sin_mean, cos_mean), own);
     }
     out
 }

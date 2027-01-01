@@ -12,7 +12,7 @@
     "python_model_classes": 1731,
     "python_model_source_modules": 915,
     "rust_pyo3_model_wrappers": 177,
-    "rust_source_modules": 53,
+    "rust_source_modules": 54,
     "test_files": 1713
   },
   "documentation": {
@@ -8859,6 +8859,7 @@
       "scpn_quantum_engine/src/kuramoto_delayed.rs",
       "scpn_quantum_engine/src/kuramoto_dopri.rs",
       "scpn_quantum_engine/src/kuramoto_inertial.rs",
+      "scpn_quantum_engine/src/kuramoto_network.rs",
       "scpn_quantum_engine/src/kuramoto_noisy.rs",
       "scpn_quantum_engine/src/kuramoto_observables.rs",
       "scpn_quantum_engine/src/kuramoto_symplectic_inertial.rs",

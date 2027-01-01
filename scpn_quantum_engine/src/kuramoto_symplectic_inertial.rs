@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // scpn-quantum-engine — kuramoto symplectic inertial Rust module
@@ -17,8 +17,9 @@ use numpy::{PyArray1, PyArray2, PyReadonlyArray1, PyReadonlyArray2};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-use crate::kuramoto_autodiff::networked_force_into;
 use crate::kuramoto_common::validate_phase_vector;
+use crate::kuramoto_inertial::Swing;
+use crate::kuramoto_network::NetworkCoupling;
 
 type KuramotoSymplecticInertialTrajectoryResult<'py> = PyResult<(
     Bound<'py, PyArray1<f64>>,
@@ -35,22 +36,21 @@ type KuramotoSymplecticInertialTrajectoryResult<'py> = PyResult<(
 /// cross-language difference is the coupling-force summation order, so the tiers are
 /// tolerance-parity, not guaranteed bit-identical). Samples ``θ`` and ``v`` at every step. Returns
 /// the ``(M + 1,)`` times, the ``(M + 1, N)`` phases and the ``(M + 1, N)`` velocities.
-#[allow(clippy::too_many_arguments)]
 pub fn kuramoto_symplectic_inertial_trajectory_inner(
     theta0: &[f64],
     v0: &[f64],
     omega: &[f64],
     coupling_flat: &[f64],
-    n: usize,
-    mass: f64,
-    damping: f64,
+    Swing { mass, damping }: Swing,
     dt: f64,
     n_steps: usize,
 ) -> (Array1<f64>, Array2<f64>, Array2<f64>) {
+    let n = theta0.len();
     let decay = (-damping * dt / (2.0 * mass)).exp();
     let mut position = theta0.to_vec();
     let mut momentum = v0.to_vec();
     let mut force_buf = vec![0.0_f64; n];
+    let mut network = NetworkCoupling::new(coupling_flat, n);
 
     let mut phases_flat: Vec<f64> = Vec::with_capacity((n_steps + 1) * n);
     let mut velocities_flat: Vec<f64> = Vec::with_capacity((n_steps + 1) * n);
@@ -61,14 +61,14 @@ pub fn kuramoto_symplectic_inertial_trajectory_inner(
         for value in momentum.iter_mut() {
             *value *= decay;
         }
-        networked_force_into(&position, coupling_flat, n, &mut force_buf);
+        network.force_into(&position, &mut force_buf);
         for j in 0..n {
             momentum[j] += 0.5 * dt * (omega[j] + force_buf[j]) / mass;
         }
         for j in 0..n {
             position[j] += dt * momentum[j];
         }
-        networked_force_into(&position, coupling_flat, n, &mut force_buf);
+        network.force_into(&position, &mut force_buf);
         for j in 0..n {
             momentum[j] += 0.5 * dt * (omega[j] + force_buf[j]) / mass;
         }
@@ -91,7 +91,10 @@ pub fn kuramoto_symplectic_inertial_trajectory_inner(
 
 /// Symplectic (velocity-Verlet) inertial forward trajectory of the networked Kuramoto flow (PyO3).
 #[pyfunction]
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "public PyO3 ABI mirrors the Python wrapper"
+)]
 pub fn kuramoto_symplectic_inertial_trajectory<'py>(
     py: Python<'py>,
     theta0: PyReadonlyArray1<'_, f64>,
@@ -155,9 +158,7 @@ pub fn kuramoto_symplectic_inertial_trajectory<'py>(
         speed,
         frequencies,
         &coupling_flat,
-        n,
-        mass,
-        damping,
+        Swing { mass, damping },
         dt,
         n_steps as usize,
     );

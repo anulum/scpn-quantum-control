@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // scpn-quantum-engine — Classical Kuramoto ODE Integration
@@ -11,7 +11,7 @@
 //! Vectorised Euler integration of the coupled phase equation:
 //! dθ_i/dt = ω_i + Σ_j K_ij sin(θ_j − θ_i)
 //!
-//! Includes order parameter R = (1/N)|��_i exp(iθ_i)| computation
+//! Includes order parameter R = (1/N)|Σ_i exp(iθ_i)| computation
 //! and full trajectory recording.
 
 use ndarray::{Array1, Array2};
@@ -22,6 +22,7 @@ use pyo3::prelude::*;
 use crate::validation::validate_positive;
 
 use crate::kuramoto_common::{validate_finite_slice, validate_phase_vector};
+use crate::kuramoto_network::NetworkCoupling;
 use crate::kuramoto_observables::order_parameter_inner;
 
 type KuramotoTrajectoryResult<'py> =
@@ -41,7 +42,7 @@ type KuramotoWitnessCandidateFeaturesResult<'py> = PyResult<(
 )>;
 
 /// Classical Kuramoto ODE step (vectorised, no Python overhead).
-/// θ' = ω + K @ sin(��_outer − θ_inner)
+/// θ' = ω + K @ sin(θ_outer − θ_inner)
 /// Returns new θ after n_steps of Euler integration.
 #[pyfunction]
 pub fn kuramoto_euler<'py>(
@@ -56,7 +57,7 @@ pub fn kuramoto_euler<'py>(
     let theta0_slice = validate_phase_vector(&theta0, "theta0")?;
     let omega_slice = validate_phase_vector(&omega, "omega")?;
     let n = theta0_slice.len();
-    let k_flat = validate_square_matrix(&k, n, "k")?;
+    let mut network = NetworkCoupling::new(validate_square_matrix(&k, n, "k")?, n);
     if omega_slice.len() != n {
         return Err(PyValueError::new_err(format!(
             "omega must have length {n}, got {}",
@@ -69,7 +70,7 @@ pub fn kuramoto_euler<'py>(
         let theta_slice = theta
             .as_slice()
             .ok_or_else(|| PyValueError::new_err("theta buffer is not contiguous"))?;
-        let dtheta = phase_step_pairwise(theta_slice, omega_slice, &k_flat, n);
+        let dtheta = phase_velocity(theta_slice, omega_slice, &mut network);
         for i in 0..n {
             theta[i] += dt * dtheta[i];
         }
@@ -138,15 +139,14 @@ fn validate_hyperedges(
     Ok((edge_slice.to_vec(), edge_arr.shape()[0]))
 }
 
-fn phase_step_pairwise(theta: &[f64], omega: &[f64], k_flat: &[f64], n: usize) -> Vec<f64> {
-    let mut dtheta = vec![0.0; n];
-    for i in 0..n {
-        dtheta[i] = omega[i];
-        for j in 0..n {
-            dtheta[i] += k_flat[i * n + j] * (theta[j] - theta[i]).sin();
-        }
+/// Phase velocity `ω_i + Σ_j K_ij sin(θ_j − θ_i)` of every oscillator.
+fn phase_velocity(theta: &[f64], omega: &[f64], network: &mut NetworkCoupling<'_>) -> Vec<f64> {
+    let mut velocity = vec![0.0; theta.len()];
+    network.force_into(theta, &mut velocity);
+    for (value, frequency) in velocity.iter_mut().zip(omega) {
+        *value += frequency;
     }
-    dtheta
+    velocity
 }
 
 fn fill_time_and_r(
@@ -190,7 +190,7 @@ pub fn higher_order_kuramoto_trajectory<'py>(
             omega_slice.len()
         )));
     }
-    let k_flat = validate_square_matrix(&k, n, "k")?;
+    let mut network = NetworkCoupling::new(validate_square_matrix(&k, n, "k")?, n);
     let (edge_slice, n_edges) = validate_hyperedges(&hyperedges, n)?;
     let weight_slice = validate_phase_vector(&hyper_weights, "hyper_weights")?;
     if weight_slice.len() != n_edges {
@@ -216,7 +216,7 @@ pub fn higher_order_kuramoto_trajectory<'py>(
         let theta_slice = theta
             .as_slice()
             .ok_or_else(|| PyValueError::new_err("theta buffer is not contiguous"))?;
-        let mut dtheta = phase_step_pairwise(theta_slice, omega_slice, &k_flat, n);
+        let mut dtheta = phase_velocity(theta_slice, omega_slice, &mut network);
         for (edge_index, weight) in weight_slice.iter().enumerate() {
             let base = 3 * edge_index;
             let i = edge_slice[base] as usize;
@@ -291,7 +291,7 @@ pub fn monitored_kuramoto_trajectory<'py>(
             omega_slice.len()
         )));
     }
-    let k_flat = validate_square_matrix(&k, n, "k")?;
+    let mut network = NetworkCoupling::new(validate_square_matrix(&k, n, "k")?, n);
     let mut theta = Array1::from_vec(theta0_slice.to_vec());
     let mut times = Array1::<f64>::zeros(n_steps + 1);
     let mut r_values = Array1::<f64>::zeros(n_steps + 1);
@@ -317,7 +317,7 @@ pub fn monitored_kuramoto_trajectory<'py>(
             im += phase.sin();
         }
         let mean_phase = im.atan2(re);
-        let mut dtheta = phase_step_pairwise(theta_slice, omega_slice, &k_flat, n);
+        let mut dtheta = phase_velocity(theta_slice, omega_slice, &mut network);
         for i in 0..n {
             dtheta[i] += feedback[step] * (mean_phase - theta_slice[i]).sin();
         }
@@ -366,7 +366,7 @@ pub fn pt_symmetric_kuramoto_trajectory<'py>(
             gain_slice.len()
         )));
     }
-    let k_flat = validate_square_matrix(&k, n, "k")?;
+    let mut network = NetworkCoupling::new(validate_square_matrix(&k, n, "k")?, n);
     let gain_sum: f64 = gain_slice.iter().sum();
     if gain_sum.abs() > 1e-10 {
         return Err(pyo3::exceptions::PyValueError::new_err(
@@ -410,7 +410,7 @@ pub fn pt_symmetric_kuramoto_trajectory<'py>(
         let theta_now = theta
             .as_slice()
             .ok_or_else(|| PyValueError::new_err("theta buffer is not contiguous"))?;
-        let dtheta = phase_step_pairwise(theta_now, omega_slice, &k_flat, n);
+        let dtheta = phase_velocity(theta_now, omega_slice, &mut network);
         for i in 0..n {
             let z_re = re[i];
             let z_im = im[i];
@@ -493,9 +493,10 @@ pub fn kuramoto_witness_candidate_features<'py>(
             .map(|value| value * omega_scale)
             .collect();
         let k_scaled: Vec<f64> = k_flat.iter().map(|value| value * coupling_scale).collect();
+        let mut network = NetworkCoupling::new(k_scaled, n);
 
         for _ in 0..n_steps {
-            let dtheta = phase_step_pairwise(&theta, &omega_scaled, &k_scaled, n);
+            let dtheta = phase_velocity(&theta, &omega_scaled, &mut network);
             for i in 0..n {
                 theta[i] += dt * dtheta[i];
             }
@@ -546,7 +547,7 @@ pub fn kuramoto_trajectory<'py>(
             omega_slice.len()
         )));
     }
-    let k_flat = validate_square_matrix(&k, n, "k")?;
+    let mut network = NetworkCoupling::new(validate_square_matrix(&k, n, "k")?, n);
     let mut theta = Array1::from_vec(theta0_slice.to_vec());
 
     let mut times = Array1::<f64>::zeros(n_steps + 1);
@@ -563,7 +564,7 @@ pub fn kuramoto_trajectory<'py>(
         let theta_slice = theta
             .as_slice()
             .ok_or_else(|| PyValueError::new_err("theta buffer is not contiguous"))?;
-        let dtheta = phase_step_pairwise(theta_slice, omega_slice, &k_flat, n);
+        let dtheta = phase_velocity(theta_slice, omega_slice, &mut network);
         for i in 0..n {
             theta[i] += dt * dtheta[i];
         }
@@ -587,12 +588,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_phase_step_pairwise_uses_all_couplings() {
+    fn test_phase_velocity_uses_all_couplings() {
         let theta = vec![0.0, std::f64::consts::FRAC_PI_2, std::f64::consts::PI];
         let omega = vec![0.1, -0.2, 0.3];
         let k = vec![0.0, 0.5, 0.25, 0.5, 0.0, 0.75, 0.25, 0.75, 0.0];
 
-        let dtheta = phase_step_pairwise(&theta, &omega, &k, 3);
+        let dtheta = phase_velocity(&theta, &omega, &mut NetworkCoupling::new(&k[..], 3));
 
         assert!((dtheta[0] - 0.6).abs() < 1e-12);
         assert!((dtheta[1] - 0.05).abs() < 1e-12);

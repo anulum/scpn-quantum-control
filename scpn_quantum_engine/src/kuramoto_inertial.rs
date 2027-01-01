@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // scpn-quantum-engine — kuramoto inertial Rust module
@@ -16,8 +16,8 @@ use numpy::{PyArray1, PyArray2, PyReadonlyArray1, PyReadonlyArray2};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-use crate::kuramoto_autodiff::networked_force_into;
 use crate::kuramoto_common::validate_phase_vector;
+use crate::kuramoto_network::NetworkCoupling;
 
 type KuramotoInertialTrajectoryResult<'py> = PyResult<(
     Bound<'py, PyArray1<f64>>,
@@ -25,26 +25,33 @@ type KuramotoInertialTrajectoryResult<'py> = PyResult<(
     Bound<'py, PyArray2<f64>>,
 )>;
 
+/// Inertia and friction of the swing equation, equal for all oscillators.
+#[derive(Clone, Copy)]
+pub struct Swing {
+    /// Inertia `m`.
+    pub mass: f64,
+    /// Friction `γ`.
+    pub damping: f64,
+}
+
 /// Evaluate the inertial phase-space vector field ``[θ̇, v̇]`` into ``out`` (length ``2n``).
 ///
 /// The concatenated state is ``[θ (n), v (n)]``; the swing equation gives ``θ̇ = v`` and
 /// ``v̇ = (ω + F(θ) − γ v) / m`` with ``F`` the networked coupling force. ``force_buf`` is a
 /// scratch buffer of length ``n`` reused across the four Runge–Kutta stages to avoid allocation.
-#[allow(clippy::too_many_arguments)]
 fn inertial_field_into(
     state: &[f64],
     omega: &[f64],
-    coupling_flat: &[f64],
-    n: usize,
-    mass: f64,
-    damping: f64,
+    network: &mut NetworkCoupling<'_>,
+    swing: Swing,
     force_buf: &mut [f64],
     out: &mut [f64],
 ) {
-    networked_force_into(&state[..n], coupling_flat, n, force_buf);
+    let n = force_buf.len();
+    network.force_into(&state[..n], force_buf);
     out[..n].copy_from_slice(&state[n..]);
     for j in 0..n {
-        out[n + j] = (omega[j] + force_buf[j] - damping * state[n + j]) / mass;
+        out[n + j] = (omega[j] + force_buf[j] - swing.damping * state[n + j]) / swing.mass;
     }
 }
 
@@ -56,18 +63,16 @@ fn inertial_field_into(
 /// here versus NumPy's vectorised reduction — so the tiers are tolerance-parity, ~1e-11, not
 /// bit-identical). Samples ``θ`` and ``v`` at every step. Returns the ``(M + 1,)`` sample times,
 /// the ``(M + 1, N)`` phases and the ``(M + 1, N)`` velocities, with ``M = n_steps``.
-#[allow(clippy::too_many_arguments)]
 pub fn kuramoto_inertial_trajectory_inner(
     theta0: &[f64],
     v0: &[f64],
     omega: &[f64],
     coupling_flat: &[f64],
-    n: usize,
-    mass: f64,
-    damping: f64,
+    swing: Swing,
     dt: f64,
     n_steps: usize,
 ) -> (Array1<f64>, Array2<f64>, Array2<f64>) {
+    let n = theta0.len();
     let dim = 2 * n;
     let mut current = vec![0.0_f64; dim];
     current[..n].copy_from_slice(theta0);
@@ -79,6 +84,7 @@ pub fn kuramoto_inertial_trajectory_inner(
     let mut k4 = vec![0.0_f64; dim];
     let mut stage = vec![0.0_f64; dim];
     let mut force_buf = vec![0.0_f64; n];
+    let mut network = NetworkCoupling::new(coupling_flat, n);
 
     let mut phases_flat: Vec<f64> = Vec::with_capacity((n_steps + 1) * n);
     let mut velocities_flat: Vec<f64> = Vec::with_capacity((n_steps + 1) * n);
@@ -89,52 +95,23 @@ pub fn kuramoto_inertial_trajectory_inner(
         inertial_field_into(
             &current,
             omega,
-            coupling_flat,
-            n,
-            mass,
-            damping,
+            &mut network,
+            swing,
             &mut force_buf,
             &mut k1,
         );
         for i in 0..dim {
             stage[i] = current[i] + 0.5 * dt * k1[i];
         }
-        inertial_field_into(
-            &stage,
-            omega,
-            coupling_flat,
-            n,
-            mass,
-            damping,
-            &mut force_buf,
-            &mut k2,
-        );
+        inertial_field_into(&stage, omega, &mut network, swing, &mut force_buf, &mut k2);
         for i in 0..dim {
             stage[i] = current[i] + 0.5 * dt * k2[i];
         }
-        inertial_field_into(
-            &stage,
-            omega,
-            coupling_flat,
-            n,
-            mass,
-            damping,
-            &mut force_buf,
-            &mut k3,
-        );
+        inertial_field_into(&stage, omega, &mut network, swing, &mut force_buf, &mut k3);
         for i in 0..dim {
             stage[i] = current[i] + dt * k3[i];
         }
-        inertial_field_into(
-            &stage,
-            omega,
-            coupling_flat,
-            n,
-            mass,
-            damping,
-            &mut force_buf,
-            &mut k4,
-        );
+        inertial_field_into(&stage, omega, &mut network, swing, &mut force_buf, &mut k4);
         for i in 0..dim {
             current[i] += (dt / 6.0) * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]);
         }
@@ -154,7 +131,10 @@ pub fn kuramoto_inertial_trajectory_inner(
 
 /// Inertial (second-order) fixed-step RK4 forward trajectory of the networked Kuramoto flow (PyO3).
 #[pyfunction]
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "public PyO3 ABI mirrors the Python wrapper"
+)]
 pub fn kuramoto_inertial_trajectory<'py>(
     py: Python<'py>,
     theta0: PyReadonlyArray1<'_, f64>,
@@ -218,9 +198,7 @@ pub fn kuramoto_inertial_trajectory<'py>(
         speed,
         frequencies,
         &coupling_flat,
-        n,
-        mass,
-        damping,
+        Swing { mass, damping },
         dt,
         n_steps as usize,
     );

@@ -1,28 +1,44 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // scpn-quantum-engine — kuramoto dopri Rust module
 //! Rust tier for the adaptive Dormand–Prince (DOPRI5) networked-Kuramoto forward trajectory.
 //!
 //! Separate from the fixed-grid RK4/Euler autodiff module: adaptive, error-controlled integration
-//! is its own responsibility. Reuses the networked coupling force from that module.
+//! is its own responsibility. The coupling force comes from the prepared network coupling.
 
 use ndarray::{Array1, Array2};
 use numpy::{PyArray1, PyArray2, PyReadonlyArray1, PyReadonlyArray2};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-use crate::kuramoto_autodiff::networked_force_into;
 use crate::kuramoto_common::validate_phase_vector;
+use crate::kuramoto_network::NetworkCoupling;
 
 type KuramotoDopriTrajectoryResult<'py> = PyResult<(
     Bound<'py, PyArray1<f64>>,
     Bound<'py, PyArray2<f64>>,
     Bound<'py, PyArray1<f64>>,
 )>;
+
+/// Error control of the adaptive integrator.
+pub struct StepControl {
+    /// Tolerance relative to the phase.
+    pub rtol: f64,
+    /// Absolute tolerance in radians.
+    pub atol: f64,
+    /// Factor below one on each proposed step.
+    pub safety: f64,
+    /// Smallest change of the step from one attempt to the next.
+    pub min_factor: f64,
+    /// Largest change of the step from one attempt to the next.
+    pub max_factor: f64,
+    /// Number of accepted steps after which the integration ends.
+    pub max_steps: usize,
+}
 
 /// Pure Rust adaptive Dormand–Prince (DOPRI5) forward trajectory of the networked phase flow.
 ///
@@ -32,19 +48,12 @@ type KuramotoDopriTrajectoryResult<'py> = PyResult<(
 /// grid is tolerance-parity, not bit-identical, because marginal accept/reject decisions depend on
 /// last-ULP float ordering. Returns the accepted times, the phases at those times (row-major
 /// `(M + 1, N)`) and the realised step sizes.
-#[allow(clippy::too_many_arguments)]
 pub fn kuramoto_dopri_trajectory_inner(
     theta0: &[f64],
     omega: &[f64],
     coupling_flat: &[f64],
-    n: usize,
     t_end: f64,
-    rtol: f64,
-    atol: f64,
-    safety: f64,
-    min_factor: f64,
-    max_factor: f64,
-    max_steps: usize,
+    control: &StepControl,
 ) -> (Array1<f64>, Array2<f64>, Array1<f64>) {
     const TABLEAU: [[f64; 6]; 7] = [
         [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
@@ -94,11 +103,13 @@ pub fn kuramoto_dopri_trajectory_inner(
         11.0 / 84.0 - 187.0 / 2100.0,
         -1.0 / 40.0,
     ];
+    let n = theta0.len();
     let mut y = theta0.to_vec();
     let mut deriv: Vec<Vec<f64>> = (0..7).map(|_| vec![0.0_f64; n]).collect();
     let mut stage = vec![0.0_f64; n];
     let mut proposed = vec![0.0_f64; n];
-    networked_force_into(&y, coupling_flat, n, &mut deriv[0]);
+    let mut network = NetworkCoupling::new(coupling_flat, n);
+    network.force_into(&y, &mut deriv[0]);
     for j in 0..n {
         deriv[0][j] += omega[j];
     }
@@ -110,7 +121,7 @@ pub fn kuramoto_dopri_trajectory_inner(
     let mut phases_flat = y.clone();
     let mut steps: Vec<f64> = Vec::new();
     let mut accepted = 0usize;
-    while time < t_end && accepted < max_steps {
+    while time < t_end && accepted < control.max_steps {
         if step > t_end - time {
             step = t_end - time;
         }
@@ -122,7 +133,7 @@ pub fn kuramoto_dopri_trajectory_inner(
                 }
                 stage[i] = acc;
             }
-            networked_force_into(&stage, coupling_flat, n, &mut deriv[s]);
+            network.force_into(&stage, &mut deriv[s]);
             for j in 0..n {
                 deriv[s][j] += omega[j];
             }
@@ -136,7 +147,7 @@ pub fn kuramoto_dopri_trajectory_inner(
                 embedded += ERROR[s] * deriv[s][i];
             }
             proposed[i] = y[i] + step * fifth;
-            let scale = atol + rtol * y[i].abs().max(proposed[i].abs());
+            let scale = control.atol + control.rtol * y[i].abs().max(proposed[i].abs());
             let scaled = (step * embedded) / scale;
             error += scaled * scaled;
         }
@@ -152,11 +163,11 @@ pub fn kuramoto_dopri_trajectory_inner(
             accepted += 1;
         }
         let factor = if error == 0.0 {
-            max_factor
+            control.max_factor
         } else {
-            safety * error.powf(-0.2)
+            control.safety * error.powf(-0.2)
         };
-        step *= factor.clamp(min_factor, max_factor);
+        step *= factor.clamp(control.min_factor, control.max_factor);
     }
     (
         Array1::from_vec(times),
@@ -168,7 +179,10 @@ pub fn kuramoto_dopri_trajectory_inner(
 
 /// Adaptive Dormand–Prince (DOPRI5) forward trajectory of the networked Kuramoto flow (PyO3 tier).
 #[pyfunction]
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "public PyO3 ABI mirrors the Python wrapper"
+)]
 pub fn kuramoto_dopri_trajectory<'py>(
     py: Python<'py>,
     theta0: PyReadonlyArray1<'_, f64>,
@@ -216,14 +230,15 @@ pub fn kuramoto_dopri_trajectory<'py>(
         theta0,
         frequencies,
         &coupling_flat,
-        n,
         t_end,
-        rtol,
-        atol,
-        safety,
-        min_factor,
-        max_factor,
-        max_steps as usize,
+        &StepControl {
+            rtol,
+            atol,
+            safety,
+            min_factor,
+            max_factor,
+            max_steps: max_steps as usize,
+        },
     );
     Ok((
         PyArray1::from_owned_array(py, times),

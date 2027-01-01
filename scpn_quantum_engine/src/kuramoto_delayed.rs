@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // scpn-quantum-engine — kuramoto delayed Rust module
@@ -24,32 +24,10 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 use crate::kuramoto_common::validate_phase_vector;
+use crate::kuramoto_network::delayed_force_into;
 
 type KuramotoDelayedTrajectoryResult<'py> =
     PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray2<f64>>)>;
-
-/// Evaluate the delayed networked coupling force into ``out`` (length ``n``).
-///
-/// ``F_j = Σ_k K_jk sin(θ_k(t−τ) − θ_j(t))`` reads the delayed phases ``lagged`` for every neighbour
-/// while the self-phase ``current[j]`` is instantaneous — the networked Kuramoto force evaluated
-/// across the two phase vectors ``θ(t)`` and ``θ(t−τ)``.
-fn networked_delayed_force_into(
-    current: &[f64],
-    lagged: &[f64],
-    coupling_flat: &[f64],
-    n: usize,
-    out: &mut [f64],
-) {
-    for j in 0..n {
-        let current_j = current[j];
-        let row = &coupling_flat[j * n..j * n + n];
-        let mut acc = 0.0_f64;
-        for k in 0..n {
-            acc += row[k] * (lagged[k] - current_j).sin();
-        }
-        out[j] = acc;
-    }
-}
 
 /// Read the phase sample at fractional grid index ``position`` into ``out`` (linear interpolation).
 ///
@@ -100,6 +78,7 @@ pub fn kuramoto_delayed_trajectory_inner(
     let mut k4 = vec![0.0_f64; n];
     let mut stage = vec![0.0_f64; n];
     let mut next = vec![0.0_f64; n];
+    let mut table = [vec![0.0_f64; n], vec![0.0_f64; n]];
 
     let mut phases_flat: Vec<f64> = Vec::with_capacity((n_steps + 1) * n);
     phases_flat.extend_from_slice(&buffer[delay_steps * n..delay_steps * n + n]);
@@ -111,25 +90,25 @@ pub fn kuramoto_delayed_trajectory_inner(
 
         // Delayed grid position for a sub-stage at t_n + c·dt is (step + c); see the module note.
         lagged_into(&buffer, position, n, &mut lagged);
-        networked_delayed_force_into(&theta, &lagged, coupling_flat, n, &mut k1);
+        delayed_force_into(&theta, &lagged, coupling_flat, &mut table, &mut k1);
         for j in 0..n {
             k1[j] += omega[j];
             stage[j] = theta[j] + 0.5 * dt * k1[j];
         }
         lagged_into(&buffer, position + 0.5, n, &mut lagged);
-        networked_delayed_force_into(&stage, &lagged, coupling_flat, n, &mut k2);
+        delayed_force_into(&stage, &lagged, coupling_flat, &mut table, &mut k2);
         for j in 0..n {
             k2[j] += omega[j];
             stage[j] = theta[j] + 0.5 * dt * k2[j];
         }
         lagged_into(&buffer, position + 0.5, n, &mut lagged);
-        networked_delayed_force_into(&stage, &lagged, coupling_flat, n, &mut k3);
+        delayed_force_into(&stage, &lagged, coupling_flat, &mut table, &mut k3);
         for j in 0..n {
             k3[j] += omega[j];
             stage[j] = theta[j] + dt * k3[j];
         }
         lagged_into(&buffer, position + 1.0, n, &mut lagged);
-        networked_delayed_force_into(&stage, &lagged, coupling_flat, n, &mut k4);
+        delayed_force_into(&stage, &lagged, coupling_flat, &mut table, &mut k4);
         for j in 0..n {
             k4[j] += omega[j];
             next[j] = theta[j] + (dt / 6.0) * (k1[j] + 2.0 * k2[j] + 2.0 * k3[j] + k4[j]);

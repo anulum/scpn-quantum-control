@@ -1,3 +1,11 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SCPN Quantum Control — Rust engine -->
+
 # Rust Acceleration Engine
 
 `scpn_quantum_engine` is an optional PyO3 extension module that accelerates
@@ -106,7 +114,7 @@ governor/frequency, runner labels, and heavy-job metadata.
 
 ## Functions
 
-The Rust crate exports 177 PyO3 bindings across 120 Rust source files (the
+The Rust crate exports 177 PyO3 bindings across 121 Rust source files (the
 execution-mode audit above tracks 172 of them as compute-kernel records; the
 remainder are metadata/validation surfaces). They are organised below by topic.
 
@@ -122,6 +130,37 @@ remainder are metadata/validation surfaces). They are organised below by topic.
 | `kuramoto_witness_candidate_features(theta0, omega, K, candidates, dt, n_steps)` | Batch features for Bayesian/bandit witness discovery candidates | O(n_candidates × n_steps × n²) |
 | `order_parameter(theta)` | Classical Kuramoto R from phase array | O(n) |
 | `build_knm(n, k_base, alpha)` | Paper 27 coupling matrix with anchors | O(n²) |
+
+#### How the networked coupling is evaluated
+
+Every integrator of `dθ_j/dt = ω_j + Σ_k K_jk sin(θ_k − θ_j)` prepares its coupling matrix once and then takes one of two paths.
+The caller chooses nothing, and both give the sum over all pairs to rounding.
+
+| Coupling | Work for one force | Condition |
+|---|---|---|
+| General | N sines and cosines, N² products | any matrix |
+| Exponential or equal | N sines and cosines, two sweeps over the neighbours | `K_jk = b q^abs(j−k)` from 32 oscillators on, with at most N other entries |
+
+The matrix is compared with the second form entry by entry. An entry counts as equal within the rounding of the powers of `q`;
+the anchors of the canonical coupling and any other single entry keep their own value. A decay slower than `q = 63/64` takes the
+general path, unless all entries are equal, because the rounding of `q` would grow. The reverse-mode adjoints of the Euler and the
+RK4 rule use the same two paths. The gradient with respect to the coupling matrix has N² entries and always costs N² products.
+
+Measured on 1 January 2027 on one core of a Xeon E5-2640 (2.5 GHz) that was shared with other work, whole calls of
+`kuramoto_rk4_trajectory`, best of two to five runs:
+
+| Oscillators | Steps | Coupling | One sine for each pair | Now | Factor |
+|---:|---:|---|---:|---:|---:|
+| 128 | 1000 | general | 2,607 ms | 96 ms | 27 |
+| 128 | 1000 | exponential | 2,088 ms | 32 ms | 65 |
+| 1024 | 200 | general | 31,705 ms | 1,135 ms | 28 |
+| 1024 | 200 | exponential | 31,235 ms | 56 ms | 557 |
+| 4096 | 5 | general | 9,042 ms | 483 ms | 19 |
+| 4096 | 5 | exponential | 11,289 ms | 42 ms | 271 |
+
+The final states agreed to the 13 decimal places that the sum of their sines was printed with. With 4,096 oscillators most of the
+42 ms is the single comparison of the matrix, so the factor grows with the number of steps. `cargo bench --bench hot_paths --
+kuramoto_rk4` measures forward and adjoint runs of ten steps.
 
 ### Hamiltonian Construction
 
