@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # scpn-quantum-control — Studio capability manifest (schema A)
@@ -39,7 +39,7 @@ from scpn_studio_platform.manifest import (
 
 from .verbs import QUANTUM_VERBS, STUDIO_ID, evidence_schemas, verb_substrates
 
-PLATFORM_SDK_RANGE = ">=0.9,<0.12"
+PLATFORM_SDK_RANGE = ">=0.9,<0.13"
 """The platform SDK SemVer range the studio builds on (matches the ``studio`` extra)."""
 
 STUDIO_REMOTE_ENTRY = "https://www.anulum.org/studios/scpn-quantum-control/remoteEntry.js"
@@ -75,7 +75,7 @@ def _resolve_studio_version() -> str:
             return source_version
     try:
         return version("scpn-quantum-control")
-    except PackageNotFoundError:  # pragma: no cover - only in a non-installed tree
+    except PackageNotFoundError:
         return "0+unknown"
 
 
@@ -99,17 +99,18 @@ def declared_surface() -> dict[str, bytes]:
     """
     surface: dict[str, bytes] = {
         f"verb/{verb.name}": json.dumps(
-            verb.to_dict(), sort_keys=True, separators=(",", ":")
+            verb.to_dict(), sort_keys=True, separators=(",", ":"), allow_nan=False
         ).encode("utf-8")
         for verb in QUANTUM_VERBS
     }
     surface["evidence/schemas"] = json.dumps(
-        list(evidence_schemas()), sort_keys=True, separators=(",", ":")
+        list(evidence_schemas()), sort_keys=True, separators=(",", ":"), allow_nan=False
     ).encode("utf-8")
     surface["evidence/substrates"] = json.dumps(
         {key: list(value) for key, value in verb_substrates().items()},
         sort_keys=True,
         separators=(",", ":"),
+        allow_nan=False,
     ).encode("utf-8")
     return surface
 
@@ -204,6 +205,10 @@ def build_catalogue(*, studio_version: str = STUDIO_VERSION) -> dict[str, object
         "rows": rows,
     }
     body["identity"] = content_digest(
-        {"catalogue": json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")}
+        {
+            "catalogue": json.dumps(
+                body, sort_keys=True, separators=(",", ":"), allow_nan=False
+            ).encode("utf-8")
+        }
     )
     return body

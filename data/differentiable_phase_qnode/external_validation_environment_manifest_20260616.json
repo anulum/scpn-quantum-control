@@ -8,7 +8,7 @@
       "path": "pyproject.toml",
       "pinned_package_count": 0,
       "role": "Package metadata and bounded dependency ranges",
-      "sha256": "1273f428458a597aa9244e34562443137e4ceaca4fd2558f4301e59e6a0cca3c",
+      "sha256": "ef653a0e5671723af79f55e3ef06d2a558964e417a460be79d179b908e38ffaf",
       "size_bytes": 23695
     },
     {
@@ -24,7 +24,7 @@
       "path": "requirements-dev.txt",
       "pinned_package_count": 35,
       "role": "Developer verification dependency lock input",
-      "sha256": "84d32a5a10fad7eccee582680750f5e64c2e90db3aa98d06221a6467d0dacc2d",
+      "sha256": "33c3d5a4735397d5290e08513e5e956107e9caf7986d5c1f56ccd84e50339ffa",
       "size_bytes": 1990
     },
     {

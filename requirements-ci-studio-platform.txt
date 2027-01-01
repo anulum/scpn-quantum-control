@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # scpn-quantum-control — Studio Platform CI Hashed Dependency Lock
 #
 # Python >=3.12 CI jobs that exercise Studio recompute surfaces install this
 # after their base CI lock with --no-deps; the base locks already pin cryptography.
-scpn-studio-platform==0.11.4 \
-    --hash=sha256:507c1c139f8fe509b0d8ba80b8af699bb5a29a969953c941f7ee825c2e46a589 \
-    --hash=sha256:c351bcc6d292e2e9a6fbe85bd5c7b9de617f765b6bdbefc8d2b57d40c3f560ee
+scpn-studio-platform==0.12.0 \
+    --hash=sha256:33c4ddc5c0347537844bc41231c9a55caffc965d19a5aad08fde685ba36054ba \
+    --hash=sha256:ac522b36839421eeeba7e6e2714e92b0cf78b5699cf082c2442ea615c0710970
