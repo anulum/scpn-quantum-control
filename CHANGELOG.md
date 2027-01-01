@@ -22,6 +22,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   holds for the Euler, RK4, adaptive, inertial, symplectic and noisy flows and for both adjoints; the delayed flow, the energy
   with its derivatives and the stability Jacobians take the first of the two steps. On a Xeon E5-2640, 200 RK4 steps of 1,024 oscillators went from 31.7 s to 1.14 s with a general
   coupling and from 31.2 s to 0.056 s with the exponential one.
+- The Kuramoto evidence page compares our adaptive integrator with two Julia packages at equal error of the final state. It is 6 to
+  20 times faster than their usual pairwise form and level with them from 128 oscillators on when they use the same formula.
 - The `studio` extra admits `scpn-studio-platform` below 0.13, and the hosted jobs use 0.12.0. That release signs numbers in
   the form of RFC 8785; an envelope with a float such as `5.0` that an earlier release signed has to be sealed again.
 - The JSON writers of the package refuse NaN and infinity, which JSON has no form for; seven calls in two modules still

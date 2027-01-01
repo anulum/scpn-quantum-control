@@ -1,3 +1,11 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SCPN Quantum Control — Kuramoto competitive evidence -->
+
 # Kuramoto competitive evidence — oscillatools vs the Julia SciML tools
 
 This note records a measured head-to-head between the oscillatools coupled-phase-oscillator toolkit and
@@ -21,12 +29,38 @@ python scripts/bench_kuramoto_competitive.py --n <N> --t-max 6.0 --dt 0.01
 python scripts/bench_diff_kuramoto_rk4_tiers.py --n <n_steps>
 ```
 
-Environment: a single workstation (Intel/AMD desktop, `aaarthuus`), Julia 1.12.6 with
+Environment: a single desktop workstation, Julia 1.12.6 with
 `DynamicalSystems.jl`, `NetworkDynamics.jl`, `DifferentialEquations.jl`, `SciMLSensitivity.jl` installed;
 oscillatools on its Rust / Julia / Python dispatch tiers. The Julia adaptive solvers use `Tsit5` at
 `reltol = 1e-8`, `abstol = 1e-10`.
 
-## Axis 1 — integration throughput (with accuracy)
+## Equal error of the final state, 1 January 2027
+
+The Rust engine now evaluates the coupling without a sine for each pair (see [Rust engine](rust_engine.md)). The sections below this
+one were measured before that change. This table replaces their verdict on throughput.
+
+Every solver integrates the same problem to `t = 6.0` on one core of a Xeon E5-2640 (2.5 GHz, one thread, a load of about 55 on 24
+logical processors). The error is the largest difference of any final phase from SciPy `DOP853` at `rtol = 1e-13`. Versions: Julia
+1.13.6, `DynamicalSystems.jl` 3.7.0, `NetworkDynamics.jl` 1.5.0, both with `Tsit5` at `reltol = 1e-8` and `abstol = 1e-10`. Our rows
+are the median of nine calls from Python of `kuramoto_dopri_trajectory` at `rtol = 1e-9` and `atol = 1e-11`, the first tolerance at
+which our error is below theirs. The Julia rows are one timed solve after a warm-up, in the last column the best of three.
+
+| N | Ours, adaptive, Rust | `NetworkDynamics.jl` | `DynamicalSystems.jl` | `DynamicalSystems.jl` with our force formula |
+|---:|---|---|---|---|
+| 12 | 0.44 ms / 3.4e-9 | 2.83 ms / 1.4e-8 | 3.06 ms / 1.4e-8 | 1.67 ms / 1.4e-8 |
+| 32 | 1.45 ms / 2.2e-9 | 10.4 ms / 4.1e-9 | 13.1 ms / 4.1e-9 | 2.28 ms / 4.1e-9 |
+| 128 | 10.7 ms / 4.7e-9 | 144 ms / 1.3e-8 | 225 ms / 1.3e-8 | 9.30 ms / 1.3e-8 |
+| 512 | 105 ms / 3.4e-9 | 2106 ms / 9.5e-9 | 3740 ms / 9.5e-9 | 84.6 ms / 9.5e-9 |
+
+Against the packages with the pairwise right-hand side that their users write, the engine is 6 to 20 times faster at a smaller error.
+**That lead belongs to the formula of the force, not to our integrator.** With `sin(θ_k − θ_j) = sin θ_k cos θ_j − cos θ_k sin θ_j`
+written into the Julia right-hand side as well, the small systems stay faster here, where the cost of each call counts. From 128
+oscillators on the two are level: Julia needs 10 to 20 % less time at two to three times the error.
+
+The problem of this comparison has a general coupling matrix. For an exponential or an equal coupling the engine needs no pairs at
+all. Neither package finds such a form by itself.
+
+## Axis 1 — integration throughput (with accuracy), before the change
 
 Wall-clock milliseconds per solve, and the final-`r` error against the SciPy reference, over `N`:
 
@@ -87,13 +121,12 @@ backend) is a documented follow-up.
 
 ## Honest verdict
 
-- **oscillatools is not the raw-integration-throughput leader; the mature Julia SciML tools are** — by
-  ≈3–7× at matched accuracy. This confirms, with numbers, that the toolkit is not the fastest option on
-  that axis.
-- oscillatools is nonetheless in the same performance tier: its Rust RK4 beats `DifferentialEquations.jl`,
-  SciPy and `jitcdde`, is 11× over its own Python floor, and is *more* accurate at its fixed grid; its
-  adaptive DOPRI is fast when coarse accuracy is acceptable.
-- The toolkit's distinguishing value is not throughput but (a) **built-in exact differentiability** of the
+- **With a general coupling oscillatools and the mature Julia solvers are level at equal error, once both use the cheaper formula of
+  the force.** It ships that formula; a user of the Julia packages has to write it. Before 1 January 2027 the toolkit was 3 to 7
+  times slower at matched accuracy.
+- With an exponential or an equal coupling the engine works in linear time, which no compared package does without a right-hand side
+  written for it.
+- The toolkit's distinguishing value beyond throughput is (a) **built-in exact differentiability** of the
   forward model — native here, an assembled stack there — and (b) the integrated control and inference
   layer that shares the same model and gradient.
 - The concrete throughput improvement named here — an **adaptive accelerated tier** — is now built: the
@@ -106,7 +139,7 @@ backend) is a documented follow-up.
 
 ## Boundaries
 
-Single machine, one problem seed, `N ≤ 128`, one integration time. Julia adaptive at `reltol = 1e-8`;
+One problem seed and one integration time; the tables before 2027 come from a single machine with `N ≤ 128`. Julia adaptive at `reltol = 1e-8`;
 oscillatools Rust RK4 at fixed `dt = 0.01`. The `DifferentialEquations.jl` / `SciMLSensitivity.jl` rows
 carry subprocess-JIT noise and should not be read as clean. Throughput is always reported with its
 accuracy. Larger `N`, a GPU tier, and a real `SciMLSensitivity` gradient measurement are follow-ups. The
