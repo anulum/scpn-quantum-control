@@ -30,6 +30,8 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Fixed
 
+- The job journal keeps a native Runtime result whose metadata hold NaN or infinity. It refused one before, so that the counts
+  of a paid job could not be read through a durable handle.
 - Six analysis scripts write strict JSON where a statistic does not exist, such as a Welch test without spread or a ratio over
   zero. Five of them store null, and four of these also name the place; the Phase 1 script, whose data are fixed, refuses.
   The K_nm audit names a measured coupling that is not finite, where an eigenvalue routine failed before, and the S1

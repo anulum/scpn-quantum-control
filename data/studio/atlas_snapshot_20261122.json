@@ -7579,8 +7579,8 @@
       }
     ],
     "schema": "quantum_atlas_snapshot.v1",
-    "source_commit": "b8322e213882cc4068f860ea9fa150f6aa920cd1",
+    "source_commit": "a1dd665da7474b21c7b3e0f3a3a0dd13787458a7",
     "tombstones": []
   },
-  "snapshot_digest": "f5e738efd5eb001dfd45ec41959be7f30ce5610d568af334ea342a0627cf09d6"
+  "snapshot_digest": "ff77319cf9690fd35dc0f89bc876b0f909950b78b17b687a8482decd03eb2914"
 }

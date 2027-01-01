@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — native provider job lifecycle
@@ -277,12 +277,14 @@ def retain_native_result(journal: ProviderJobJournal, attempt_id: str, result: A
         Bound attempt identity.
     result
         Actual native Runtime result, encoded by its installed SDK codec.
-        Partial or malformed count views do not discard this evidence.
+        Partial or malformed count views do not discard this evidence. The codec
+        writes ``NaN`` and infinity in the metadata of a result as its decoder reads
+        them, and the journal keeps its text as one JSON string.
 
     """
     from qiskit_ibm_runtime import RuntimeEncoder
 
-    encoded = json.dumps(result, cls=RuntimeEncoder, allow_nan=False)
+    encoded = json.dumps(result, cls=RuntimeEncoder)
     journal.record(attempt_id, "submitted", {"native_runtime_json": encoded})
 
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — durable asynchronous job recovery tests
@@ -14,6 +14,7 @@ finishes the write that would have stored it.
 
 import asyncio
 import json
+import math
 import signal
 import sqlite3
 import subprocess
@@ -581,6 +582,28 @@ def test_completed_native_result_survives_late_observation(
         assert journal.snapshot(identity) == retained
 
     asyncio.run(execute())
+
+
+def test_a_native_result_with_a_number_that_is_not_finite_is_retained(tmp_path: Path) -> None:
+    """Keep a paid result whose metadata hold NaN, as the decoder of its SDK reads it."""
+    runner = connected_runner(tmp_path)
+    journal = ProviderJobJournal(tmp_path / "journal")
+    handle = submitted(runner, journal)
+    assert handle.attempt_id is not None
+    asyncio.run(AsyncHardwareRunner(runner).wait_for_job_async(handle))
+
+    def newest() -> Any:
+        """Decode the last native result of the journal."""
+        observed = [event["observation"] for event in events_of(journal, str(handle.attempt_id))]
+        kept = [row["native_runtime_json"] for row in observed if "native_runtime_json" in row]
+        return json.loads(kept[-1], cls=RuntimeDecoder)
+
+    result = newest()
+    result[0].metadata["error_estimate"] = float("nan")
+    retain_native_result(journal, handle.attempt_id, result)
+
+    assert math.isnan(newest()[0].metadata["error_estimate"])
+    assert newest()[0].data.meas.get_counts() == {"1": 16}
 
 
 def test_a_job_with_its_own_wait_bound_is_read_through_it() -> None:
