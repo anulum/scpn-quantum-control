@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 # scpn-quantum-control — scpn-quantum-control
@@ -155,7 +155,7 @@ like* at the transition, *how hard it is* to prepare, *what its topology reveals
 | IBM hardware evidence | Legacy ibm_fez artifact rows + 342-circuit ibm_kingston Phase 1 DLA-parity raw-count dataset |
 | DLA parity asymmetry (hardware) | $+10.8\,\%$ mean for depths $\ge 4$, peak $+17.5\,\%$ at depth 6, reproduced from `data/phase1_dla_parity/` |
 | Test suite | CI-gated suite, 99.05% line-coverage gate; branch telemetry required and currently observational |
-| Python modules | 915 Python source modules + 1 Rust crate (177 PyO3 bindings) + Julia tier (`accel/julia/*.jl`) |
+| Python modules | 915 Python source modules + 1 Rust crate (180 PyO3 bindings) + Julia tier (`accel/julia/*.jl`) |
 
 ## Package map
 

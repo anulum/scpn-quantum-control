@@ -14,6 +14,13 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
   for `meteorjson`, `pydantic`, `python-jose` and `ecdsa`. No repaired release that the locks can take existed on 31
   December 2026.
 
+### Added
+
+- Kuramoto flows of a coupling that decays with distance, or of an equal coupling, run without the coupling matrix:
+  `DecayingKuramotoCoupling` with `decaying_kuramoto_force`, `decaying_kuramoto_rk4` and `decaying_kuramoto_dopri` in
+  `oscillatools`, on three new functions of the Rust engine and a SciPy floor. A million oscillators take 133 MB and about 0.3 s for
+  one RK4 step on one core; their matrix would take 8 TB.
+
 ### Changed
 
 - The Rust integrators of networked Kuramoto models take one sine and one cosine for each oscillator instead of one sine for

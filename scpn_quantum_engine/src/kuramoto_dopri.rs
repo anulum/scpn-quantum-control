@@ -40,21 +40,21 @@ pub struct StepControl {
     pub max_steps: usize,
 }
 
-/// Pure Rust adaptive Dormand–Prince (DOPRI5) forward trajectory of the networked phase flow.
+/// Adaptive Dormand–Prince (DOPRI5) integration of the networked phase flow.
 ///
 /// Error-controlled embedded 4/5 pair with the standard elementary step controller, mirroring the
 /// Python floor (including its `t_end / 100` initial-step guess) so the two agree to the requested
 /// tolerance and walk the same realised grid on well-conditioned problems — an adaptive scheme's
 /// grid is tolerance-parity, not bit-identical, because marginal accept/reject decisions depend on
-/// last-ULP float ordering. Returns the accepted times, the phases at those times (row-major
-/// `(M + 1, N)`) and the realised step sizes.
-pub fn kuramoto_dopri_trajectory_inner(
+/// last-ULP float ordering. `observe` gets each accepted step, the time after it and the phases.
+pub(crate) fn integrate_adaptively(
+    network: &mut NetworkCoupling<'_>,
     theta0: &[f64],
     omega: &[f64],
-    coupling_flat: &[f64],
     t_end: f64,
     control: &StepControl,
-) -> (Array1<f64>, Array2<f64>, Array1<f64>) {
+    mut observe: impl FnMut(f64, f64, &[f64]),
+) {
     const TABLEAU: [[f64; 6]; 7] = [
         [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
         [1.0 / 5.0, 0.0, 0.0, 0.0, 0.0, 0.0],
@@ -108,7 +108,6 @@ pub fn kuramoto_dopri_trajectory_inner(
     let mut deriv: Vec<Vec<f64>> = (0..7).map(|_| vec![0.0_f64; n]).collect();
     let mut stage = vec![0.0_f64; n];
     let mut proposed = vec![0.0_f64; n];
-    let mut network = NetworkCoupling::new(coupling_flat, n);
     network.force_into(&y, &mut deriv[0]);
     for j in 0..n {
         deriv[0][j] += omega[j];
@@ -117,9 +116,6 @@ pub fn kuramoto_dopri_trajectory_inner(
     // walks the same realised grid on well-conditioned problems.
     let mut step = t_end / 100.0;
     let mut time = 0.0_f64;
-    let mut times = vec![0.0_f64];
-    let mut phases_flat = y.clone();
-    let mut steps: Vec<f64> = Vec::new();
     let mut accepted = 0usize;
     while time < t_end && accepted < control.max_steps {
         if step > t_end - time {
@@ -157,9 +153,7 @@ pub fn kuramoto_dopri_trajectory_inner(
             y.copy_from_slice(&proposed);
             let (first, rest) = deriv.split_at_mut(1);
             first[0].copy_from_slice(&rest[5]);
-            times.push(time);
-            phases_flat.extend_from_slice(&y);
-            steps.push(step);
+            observe(step, time, &y);
             accepted += 1;
         }
         let factor = if error == 0.0 {
@@ -169,9 +163,39 @@ pub fn kuramoto_dopri_trajectory_inner(
         };
         step *= factor.clamp(control.min_factor, control.max_factor);
     }
+}
+
+/// Pure Rust adaptive trajectory of a coupling matrix (no PyO3).
+///
+/// Returns the accepted times, the phases at those times (row-major `(M + 1, N)`) and the realised
+/// step sizes.
+pub fn kuramoto_dopri_trajectory_inner(
+    theta0: &[f64],
+    omega: &[f64],
+    coupling_flat: &[f64],
+    t_end: f64,
+    control: &StepControl,
+) -> (Array1<f64>, Array2<f64>, Array1<f64>) {
+    let n = theta0.len();
+    let mut times = vec![0.0_f64];
+    let mut phases_flat = theta0.to_vec();
+    let mut steps: Vec<f64> = Vec::new();
+    let mut network = NetworkCoupling::new(coupling_flat, n);
+    integrate_adaptively(
+        &mut network,
+        theta0,
+        omega,
+        t_end,
+        control,
+        |step, time, phases| {
+            times.push(time);
+            phases_flat.extend_from_slice(phases);
+            steps.push(step);
+        },
+    );
     (
         Array1::from_vec(times),
-        Array2::from_shape_vec((accepted + 1, n), phases_flat)
+        Array2::from_shape_vec((steps.len() + 1, n), phases_flat)
             .expect("dopri phases buffer matches (M+1, n)"),
         Array1::from_vec(steps),
     )

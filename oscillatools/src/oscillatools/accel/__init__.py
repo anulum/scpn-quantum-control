@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — Multi-language acceleration package
@@ -55,6 +55,13 @@ from .daido_phase import (
     last_daido_mode_phase_gradient_tier_used,
     last_daido_mode_phase_hessian_tier_used,
     last_daido_mode_phase_tier_used,
+)
+from .decaying_kuramoto import (
+    DecayingKuramotoCoupling,
+    RecordedKuramotoRun,
+    decaying_kuramoto_dopri,
+    decaying_kuramoto_force,
+    decaying_kuramoto_rk4,
 )
 from .diff_kuramoto_adaptive import (
     AdaptiveGradients,
@@ -1052,6 +1059,11 @@ __all__ = [
     "ControlRobustnessReport",
     "DisturbedControlOutcome",
     "evaluate_control_under_disturbances",
+    "DecayingKuramotoCoupling",
+    "RecordedKuramotoRun",
+    "decaying_kuramoto_force",
+    "decaying_kuramoto_rk4",
+    "decaying_kuramoto_dopri",
     "sparse_networked_kuramoto_force",
     "sparse_kuramoto_euler_trajectory",
     "sparse_kuramoto_rk4_trajectory",

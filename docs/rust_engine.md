@@ -66,7 +66,7 @@ inventories the Rust `src/*.rs` boundary before binding expansion. The current
 committed artefact,
 `data/rust_ffi_safety/rust_ffi_safety_audit_2026-07-03.json`, reports:
 
-- 177 exported `#[pyfunction]` boundaries.
+- 180 exported `#[pyfunction]` boundaries.
 - 1 `#[pymodule]` initializer.
 - 0 unregistered PyO3 functions.
 - 0 `unsafe` occurrences.
@@ -114,7 +114,7 @@ governor/frequency, runner labels, and heavy-job metadata.
 
 ## Functions
 
-The Rust crate exports 177 PyO3 bindings across 121 Rust source files (the
+The Rust crate exports 180 PyO3 bindings across 122 Rust source files (the
 execution-mode audit above tracks 172 of them as compute-kernel records; the
 remainder are metadata/validation surfaces). They are organised below by topic.
 
@@ -129,6 +129,9 @@ remainder are metadata/validation surfaces). They are organised below by topic.
 | `pt_symmetric_kuramoto_trajectory(theta0, omega, K, gain_loss, dt, n_steps)` | Balanced gain/loss complex Kuramoto trajectory | O(n_steps × n²) |
 | `kuramoto_witness_candidate_features(theta0, omega, K, candidates, dt, n_steps)` | Batch features for Bayesian/bandit witness discovery candidates | O(n_candidates × n_steps × n²) |
 | `order_parameter(theta)` | Classical Kuramoto R from phase array | O(n) |
+| `decaying_kuramoto_force(theta, coupling)` | Force of `strength · exp(−rate · abs(j − k))` with single other entries, no matrix | O(n) |
+| `decaying_kuramoto_rk4(theta0, omega, coupling, dt, n_steps, record_every)` | Fixed-step run that keeps every `record_every`-th state | O(n_steps × n) |
+| `decaying_kuramoto_dopri(theta0, omega, coupling, t_end, control)` | Error-controlled run that keeps the first and the last state | O(steps × n) |
 | `build_knm(n, k_base, alpha)` | Paper 27 coupling matrix with anchors | O(n²) |
 
 #### How the networked coupling is evaluated

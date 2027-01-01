@@ -11,8 +11,8 @@
 | Public Python classes | 1731 |
 | Domain package families | 41 |
 | API documentation pages | 14 |
-| Rust PyO3 function bindings | 177 |
-| Rust source modules | 54 |
+| Rust PyO3 function bindings | 180 |
+| Rust source modules | 55 |
 | Notebook files | 109 |
 | Example files | 43 |
 | Optional extras | 43 |

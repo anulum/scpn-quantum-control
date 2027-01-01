@@ -1,3 +1,11 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SCPN Quantum Control — Architecture map -->
+
 # Architecture Map — capabilities, IO, backends, wiring
 
 This page is the capability/input-output/backend map of `scpn-quantum-control`, written
@@ -173,8 +181,8 @@ Each lane: purpose · INPUTS · OUTPUTS · processing model · backends · wirin
 ### 4.5 Acceleration — `accel/`, `scpn_quantum_engine` (Rust) *(volatile lane)*
 - **Dispatch**: measured-fastest-first **Rust → Julia → Python** with a mandatory Python floor
   (Go/Mojo probes return `False` — not wired). See [ADR-0002](ARCHITECTURE_DECISIONS.md).
-- **Rust engine** (`scpn_quantum_engine`, PyO3 0.29, rayon): **177 `#[pyfunction]` kernels**
-  (verified: `#[pyfunction]`, `wrap_pyfunction!`, `add_function`, and the `.pyi` stub all = 177),
+- **Rust engine** (`scpn_quantum_engine`, PyO3 0.30, rayon): **180 `#[pyfunction]` kernels**
+  (verified: `#[pyfunction]`, `wrap_pyfunction!`, `add_function`, and the `.pyi` stub all = 180),
   0 `pyclass`. Real kernels for Kuramoto order parameters/gradients/Hessians, Hamiltonian
   construction, OTOC/Krylov/DLA, mitigation, and compiler-AD. *This count is
   actively growing as the accel lane adds kernels — re-verify.*

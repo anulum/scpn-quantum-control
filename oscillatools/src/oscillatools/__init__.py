@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # oscillatools — Unified Kuramoto toolkit facade
@@ -83,6 +83,7 @@ from .accel import (
     CouplingFunctionGradients,
     CouplingProjection,
     CouplingTerm,
+    DecayingKuramotoCoupling,
     DelayedForce,
     DelayedGradients,
     DelayedTrajectory,
@@ -136,6 +137,7 @@ from .accel import (
     QifMeanFieldTrajectory,
     QuantumVanDerPolTrajectory,
     RecedingHorizonResult,
+    RecordedKuramotoRun,
     SaddleNodePoint,
     SparseDynamicsEstimator,
     SparseDynamicsModel,
@@ -195,6 +197,9 @@ from .accel import (
     daido_order_parameter,
     daido_order_parameter_gradient,
     daido_order_parameter_hessian,
+    decaying_kuramoto_dopri,
+    decaying_kuramoto_force,
+    decaying_kuramoto_rk4,
     delayed_delay_gradient,
     delayed_delay_sensitivity,
     delayed_mean_field_force,
@@ -513,6 +518,8 @@ _CAPABILITIES: dict[str, tuple[str, ...]] = {
         "SparseExecutionReport",
         "sparse_kuramoto_execution_report",
         "sparse_networked_kuramoto_force",
+        "DecayingKuramotoCoupling",
+        "decaying_kuramoto_force",
         "networked_phase_rule",
         "networked_phase_rule_jacobian",
         "sakaguchi_force",
@@ -564,6 +571,9 @@ _CAPABILITIES: dict[str, tuple[str, ...]] = {
         "kuramoto_rk4_vjp",
         "sparse_kuramoto_euler_trajectory",
         "sparse_kuramoto_rk4_trajectory",
+        "decaying_kuramoto_rk4",
+        "decaying_kuramoto_dopri",
+        "RecordedKuramotoRun",
         "jax_kuramoto_euler_trajectory",
         "jax_kuramoto_rk4_trajectory",
         "jax_kuramoto_rk4_gradient",
@@ -1009,6 +1019,11 @@ __all__ = [
     "ControlRobustnessReport",
     "DisturbedControlOutcome",
     "evaluate_control_under_disturbances",
+    "DecayingKuramotoCoupling",
+    "RecordedKuramotoRun",
+    "decaying_kuramoto_force",
+    "decaying_kuramoto_rk4",
+    "decaying_kuramoto_dopri",
     "kuramoto_sdre_gain",
     "sdre_control_input",
     "integrate_sdre_controlled_kuramoto",

@@ -1,3 +1,11 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SCPN Quantum Control — Installation -->
+
 # Installation
 
 ## Why this page exists
@@ -150,7 +158,7 @@ releases, which is not supported.
 
 ## Rust Acceleration
 
-The optional `scpn-quantum-engine` package provides 177 Rust-accelerated PyO3 bindings
+The optional `scpn-quantum-engine` package provides 180 Rust-accelerated PyO3 bindings
 via PyO3. When installed, all analysis modules transparently use the Rust fast
 paths. When not installed, everything works via pure Python/NumPy.
 

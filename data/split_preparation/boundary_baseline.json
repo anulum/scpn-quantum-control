@@ -1761,7 +1761,7 @@
       "source": "src/scpn_quantum_control/accel/__init__.py",
       "scope": "__getattr__",
       "call_sha256": "ea6f197d0a0d00e7c11c83ea774bf1da321e5c3ab551400c4aa004a6fc933a0b",
-      "source_sha256": "943d76fe6219419981e50419ffa2eb23d758230a9aeec45bd04a6076c1d9a456",
+      "source_sha256": "34384e1b2113694b16ce1841a03cbfbd852f0829e0503efc384aff583fccffc9",
       "role": "external",
       "reason": "Literal compatibility table dispatches only to original oscillatools exports; eager target forwarding and legacy warning remain.",
       "count": 1

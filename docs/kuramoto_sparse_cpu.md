@@ -1,3 +1,11 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SCPN Quantum Control — Sparse Kuramoto CPU path -->
+
 # Sparse Kuramoto CPU Path
 
 `oscillatools` exposes an explicit sparse CPU route for large classical
@@ -34,6 +42,52 @@ COO edge records and evaluates
   on the CPU in float64 through NumPy. Its `gpu_status` is `not_implemented`
   whatever devices the host has, so this path never stands in for GPU
   evidence or a GPU performance claim.
+
+## Coupling that decays with distance, without a matrix
+
+`K_jk = strength · exp(−rate · |j − k|)` is dense, so that neither a matrix nor an edge list fits for many oscillators. Two numbers
+describe it, together with single entries that have a value of their own:
+
+```python
+import numpy as np
+
+from oscillatools import DecayingKuramotoCoupling, decaying_kuramoto_dopri, decaying_kuramoto_rk4
+
+count = 1_000_000
+rng = np.random.default_rng(1)
+theta0, omega = rng.uniform(-np.pi, np.pi, count), rng.normal(size=count)
+coupling = DecayingKuramotoCoupling(
+    count,
+    strength=0.45,
+    rate=0.3,
+    row=np.array([0, 1]),
+    col=np.array([1, 0]),
+    weight=np.array([0.302, 0.302]),
+)
+
+run = decaying_kuramoto_rk4(theta0, omega, coupling, dt=0.01, n_steps=100, record_every=100)
+run.order_parameter[-1], run.phases[-1]
+free = decaying_kuramoto_dopri(theta0, omega, coupling, t_end=1.0, rtol=1e-6, atol=1e-8)
+```
+
+- `rate=0` couples all oscillators equally.
+- One force takes work and memory in proportion to the number of oscillators. `decaying_kuramoto_force` returns it alone.
+- A fixed-step run keeps every `record_every`-th state, an adaptive run the first and the last one. Both keep the order parameter at
+  each record or accepted step.
+- The Rust engine serves the calls when it is installed, and a NumPy and SciPy floor otherwise; `run.tier` names it.
+- Forces agree with the sum over all pairs to rounding. The rounding grows with the reach `1 / rate` and at most with the number of
+  oscillators.
+- `to_dense()` returns the matrix for comparisons with small systems. Gradients need the matrix and `kuramoto_rk4_vjp`.
+
+Measured on 1 January 2027 on one core of a desktop workstation that was busy with other work, Rust engine:
+
+| N | Force | One RK4 step | Adaptive run to t = 1 |
+|---:|---:|---:|---:|
+| 10,000 | 0.41 ms | 4.6 ms | 0.06 s |
+| 100,000 | 8.5 ms | 33 ms | 0.60 s |
+| 1,000,000 | 55 ms | 282 ms | 4.4 s |
+
+The run with a million oscillators took 133 MB of memory above the start of the process. The matrix alone would take 8 TB.
 
 ## Example
 

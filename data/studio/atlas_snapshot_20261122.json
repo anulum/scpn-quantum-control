@@ -5841,7 +5841,7 @@
           "as_of": "committed declarations carry no observation time",
           "validity_domain": "the input states no validity scope"
         },
-        "source_digest": "9f3a66271790dc4acf67959755a30cffda3ee90b2718522e7c3e94b3a65ac33f",
+        "source_digest": "a97ba9cfe2fecc451e5e94809475fe298beea7eddc2f1af25b0f1955de241643",
         "source_ref": "scpn_quantum_engine/src/lib.rs",
         "status": "current",
         "validity_domain": null
@@ -6591,7 +6591,7 @@
           "as_of": "committed declarations carry no observation time",
           "validity_domain": "the input states no validity scope"
         },
-        "source_digest": "5380bf766e605635138ecc5c5c7eac991854e33d3b3d9431b7000ca0f2f69b8f",
+        "source_digest": "4d8ea441aa730eacf794dcc964d47f77cf4b562674e2d4f1c25dbf1cf3ecd535",
         "source_ref": "README.md",
         "status": "current",
         "validity_domain": null
@@ -6942,7 +6942,7 @@
           "as_of": "committed declarations carry no observation time",
           "validity_domain": "the input states no validity scope"
         },
-        "source_digest": "07a86743149bed61aa42f09da6b8ee9bd93cf176374f3aece94f7d4433fa8bf5",
+        "source_digest": "a4b28404cbdf440efeb973f574ba619669d9c242bd3722d49aaafe1d7776fcb4",
         "source_ref": "docs/rust_engine.md",
         "status": "current",
         "validity_domain": null
@@ -7579,8 +7579,8 @@
       }
     ],
     "schema": "quantum_atlas_snapshot.v1",
-    "source_commit": "e3b750ab9e524df0f11dd9979adb0c6ff4fce34b",
+    "source_commit": "5a0193c51da41bf95be689935ed1004c743b2ff2",
     "tombstones": []
   },
-  "snapshot_digest": "c5dc5c47de6c50c0f56ce3fadf9fc1f0af0d36365e88feed6462e014e92e2f57"
+  "snapshot_digest": "682b87301e752b8fea170d2e2b249bc1d90eb3f1dc4d9f982454b56060e602a0"
 }

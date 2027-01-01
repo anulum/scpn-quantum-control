@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # scpn-quantum-control — Rust kernel execution-mode audit tests
@@ -185,11 +185,11 @@ def test_live_rust_crate_records_threading_without_simd_promotion() -> None:
     audit = scan_crate(crate)
 
     assert audit.status == "pass"
-    # The 177 count spans the engine's own src/ plus its in-tree program-AD replay member crate:
+    # The 180 count spans the engine's own src/ plus its in-tree program-AD replay member crate:
     # after that extraction four PyO3 wrappers (effect-IR forward, value-and-gradient, metadata
     # summary, and the registry metadata mirror) live in program_ad_replay/src and are audited as
     # part of the same shipped Python extension alongside the polyglot forward-integrator kernels.
-    assert audit.pyfunction_count == 177
+    assert audit.pyfunction_count == 180
     assert audit.rayon_threaded_count > 0
     assert audit.explicit_simd_count == 0
     assert audit.performance_claim_eligible_count == 0

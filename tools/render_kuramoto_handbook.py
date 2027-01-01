@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — Kuramoto handbook renderer
@@ -220,6 +220,7 @@ def render_handbook(artifact: BenchmarkArtifact) -> str:
         "| Mean-field Kuramoto | `K r sin(psi - theta_i)` and its dense Jacobian. | `mean_field_force`, `mean_field_jacobian` |",
         "| Networked Kuramoto | `sum_j K_ij sin(theta_j - theta_i)` for dense coupling matrices. | `networked_kuramoto_force`, `networked_kuramoto_jacobian` |",
         "| Sparse networked Kuramoto | Stored-edge SciPy sparse force and fixed-step trajectories for large classical graphs. | `sparse_networked_kuramoto_force`, `sparse_kuramoto_rk4_trajectory` |",
+        "| Coupling that decays with distance | `strength exp(-rate abs(j - k))` with single other entries, in linear time without a matrix. | `DecayingKuramotoCoupling`, `decaying_kuramoto_rk4` |",
         "| Sakaguchi-Kuramoto | Frustrated coupling `sin(theta_j - theta_i - alpha)`. | `sakaguchi_force`, `sakaguchi_mean_field_force` |",
         "| Daido harmonics | Higher harmonic order parameter `r_m exp(i psi_m)`. | `daido_order_parameter`, `daido_mean_field_force` |",
         "| Triadic/simplex/hyperedge | Higher-order terms over simplex order or explicit hyperedge lists. | `simplex_mean_field_force`, `hyperedge_force`, `heterogeneous_force` |",

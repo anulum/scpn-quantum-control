@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — Public package export compatibility
@@ -273,6 +273,11 @@ APPROVED_EXPORT_ADDITIONS: dict[str, tuple[int, tuple[tuple[str, str], ...]]] = 
             ("ControlRobustnessReport", "oscillatools.accel.kuramoto_network_control"),
             ("DisturbedControlOutcome", "oscillatools.accel.kuramoto_network_control"),
             ("evaluate_control_under_disturbances", "oscillatools.accel.kuramoto_network_control"),
+            ("DecayingKuramotoCoupling", "oscillatools.accel.decaying_kuramoto"),
+            ("RecordedKuramotoRun", "oscillatools.accel.decaying_kuramoto"),
+            ("decaying_kuramoto_force", "oscillatools.accel.decaying_kuramoto"),
+            ("decaying_kuramoto_rk4", "oscillatools.accel.decaying_kuramoto"),
+            ("decaying_kuramoto_dopri", "oscillatools.accel.decaying_kuramoto"),
         ),
     ),
     "scpn_quantum_control.experimental.llm_qpu.contracts": (

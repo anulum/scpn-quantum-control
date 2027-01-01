@@ -52,6 +52,7 @@ pub mod kuramoto;
 pub mod kuramoto_autodiff;
 pub mod kuramoto_common;
 pub mod kuramoto_coupling;
+pub mod kuramoto_decay;
 pub mod kuramoto_delayed;
 pub mod kuramoto_dopri;
 pub mod kuramoto_inertial;
@@ -210,6 +211,15 @@ fn scpn_quantum_engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(kuramoto_autodiff::kuramoto_rk4_vjp, m)?)?;
     m.add_function(wrap_pyfunction!(
         kuramoto_dopri::kuramoto_dopri_trajectory,
+        m
+    )?)?;
+    m.add_function(wrap_pyfunction!(
+        kuramoto_decay::decaying_kuramoto_force,
+        m
+    )?)?;
+    m.add_function(wrap_pyfunction!(kuramoto_decay::decaying_kuramoto_rk4, m)?)?;
+    m.add_function(wrap_pyfunction!(
+        kuramoto_decay::decaying_kuramoto_dopri,
         m
     )?)?;
     m.add_function(wrap_pyfunction!(

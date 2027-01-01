@@ -79,6 +79,35 @@ impl<'a> NetworkCoupling<'a> {
         }
     }
 
+    /// Prepare `K_jk = strength · e^{−rate |j−k|}` without a matrix, for at least one oscillator.
+    ///
+    /// Each of `entries` is a row, a column and the value that stands there instead.
+    pub(crate) fn decaying(
+        order: usize,
+        strength: f64,
+        rate: f64,
+        entries: impl Iterator<Item = (usize, usize, f64)>,
+    ) -> Self {
+        let value_at = |distance: usize| strength * (-rate * distance as f64).exp();
+        let exceptions = entries
+            .map(|(row, column, value)| Exception {
+                row,
+                column,
+                excess: value - value_at(row.abs_diff(column)),
+            })
+            .collect();
+        Self {
+            order,
+            weights: Weights::Geometric {
+                base: strength,
+                ratio: (-rate).exp(),
+                exceptions,
+            },
+            sin: vec![0.0; order],
+            cos: vec![0.0; order],
+        }
+    }
+
     /// Write `F_j = Σ_k K_jk sin(θ_k − θ_j)` into `out`.
     pub(crate) fn force_into(&mut self, theta: &[f64], out: &mut [f64]) {
         match &self.weights {
@@ -433,6 +462,26 @@ mod tests {
         for order in [32, 47, 300] {
             compare_with_all_pairs(&anchored(order), order, true);
             compare_with_all_pairs(&geometric(order, -1.5, 2.0), order, true);
+        }
+    }
+
+    #[test]
+    fn a_description_gives_the_force_of_its_matrix() {
+        let entries = [(0, 1, 0.302), (1, 0, 0.302), (30, 2, -0.7)];
+        for (rate, order) in [(0.0, 1), (0.0, 50), (0.3, 2), (0.3, 50), (0.001, 50)] {
+            let mut matrix = geometric(order, 0.45, rate);
+            let inside = entries.iter().filter(|(j, k, _)| j.max(k) < &order);
+            for (j, k, value) in inside.clone() {
+                matrix[j * order + k] = *value;
+            }
+            let theta = phases(order, 7);
+            let (mut described, mut dense) = (vec![f64::NAN; order], vec![f64::NAN; order]);
+            NetworkCoupling::decaying(order, 0.45, rate, inside.copied())
+                .force_into(&theta, &mut described);
+            NetworkCoupling::new(matrix, order).force_into(&theta, &mut dense);
+            for (a, b) in described.iter().zip(&dense) {
+                assert!((a - b).abs() < 1e-13, "{a} {b}");
+            }
         }
     }
 

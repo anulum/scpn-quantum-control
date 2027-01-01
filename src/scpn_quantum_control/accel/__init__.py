@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # scpn-quantum-control — Deprecated Kuramoto accelerator shim
@@ -90,6 +90,7 @@ if TYPE_CHECKING:
     from oscillatools.accel import (
         CouplingTerm as CouplingTerm,
     )
+    from oscillatools.accel import DecayingKuramotoCoupling as DecayingKuramotoCoupling
     from oscillatools.accel import (
         DelayedForce as DelayedForce,
     )
@@ -249,6 +250,7 @@ if TYPE_CHECKING:
     from oscillatools.accel import (
         RecedingHorizonResult as RecedingHorizonResult,
     )
+    from oscillatools.accel import RecordedKuramotoRun as RecordedKuramotoRun
     from oscillatools.accel import (
         SaddleNodePoint as SaddleNodePoint,
     )
@@ -426,6 +428,9 @@ if TYPE_CHECKING:
     from oscillatools.accel import (
         daido_order_parameter_hessian as daido_order_parameter_hessian,
     )
+    from oscillatools.accel import decaying_kuramoto_dopri as decaying_kuramoto_dopri
+    from oscillatools.accel import decaying_kuramoto_force as decaying_kuramoto_force
+    from oscillatools.accel import decaying_kuramoto_rk4 as decaying_kuramoto_rk4
     from oscillatools.accel import (
         delayed_delay_gradient as delayed_delay_gradient,
     )
@@ -1872,6 +1877,11 @@ _PUBLIC_EXPORTS: dict[str, tuple[str, str | None]] = {
         "oscillatools.accel",
         "evaluate_control_under_disturbances",
     ),
+    "DecayingKuramotoCoupling": ("oscillatools.accel", "DecayingKuramotoCoupling"),
+    "RecordedKuramotoRun": ("oscillatools.accel", "RecordedKuramotoRun"),
+    "decaying_kuramoto_force": ("oscillatools.accel", "decaying_kuramoto_force"),
+    "decaying_kuramoto_rk4": ("oscillatools.accel", "decaying_kuramoto_rk4"),
+    "decaying_kuramoto_dopri": ("oscillatools.accel", "decaying_kuramoto_dopri"),
     "sparse_networked_kuramoto_force": ("oscillatools.accel", "sparse_networked_kuramoto_force"),
     "sparse_kuramoto_euler_trajectory": ("oscillatools.accel", "sparse_kuramoto_euler_trajectory"),
     "sparse_kuramoto_rk4_trajectory": ("oscillatools.accel", "sparse_kuramoto_rk4_trajectory"),

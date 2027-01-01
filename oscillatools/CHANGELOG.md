@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: AGPL-3.0-or-later
 Commercial license available
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 -->
@@ -14,6 +14,12 @@ All notable changes to `oscillatools` are documented here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Added
+
+- `DecayingKuramotoCoupling` describes a coupling that decays exponentially with distance, or an equal one, by two numbers and
+  single other entries. `decaying_kuramoto_force`, `decaying_kuramoto_rk4` and `decaying_kuramoto_dopri` take it in place of a
+  matrix, in linear time and memory. They return a `RecordedKuramotoRun` with the order parameter and chosen states.
 
 ## [0.2.0] - 2026-12-09
 

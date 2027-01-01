@@ -161,8 +161,8 @@ claims only when the evidence exists.
 | Public Python classes | 1731 |
 | Domain package families | 41 |
 | API documentation pages | 14 |
-| Rust PyO3 function bindings | 177 |
-| Rust source modules | 54 |
+| Rust PyO3 function bindings | 180 |
+| Rust source modules | 55 |
 | Notebook files | 109 |
 | Example files | 43 |
 | Optional extras | 43 |
@@ -597,7 +597,7 @@ for a runnable local example and the SDK/device evidence boundaries.
 
 | Metric | Value |
 |--------|-------|
-| Rust engine bindings | **177** exported `#[pyfunction]` bindings in the tracked Rust crate; low-level helper `fn` definitions are an implementation detail. |
+| Rust engine bindings | **180** exported `#[pyfunction]` bindings in the tracked Rust crate; low-level helper `fn` definitions are an implementation detail. |
 | Source package surface | Tracked Python source files under `src/scpn_quantum_control` (excluding package initialisers) — the current count lives in the generated capability inventory above. |
 | Research module families | Analysis, phase, hardware, bridge, mitigation, QEC, applications, forecasting, and benchmark families; exact current counts are listed in the package map below. |
 | Publication figures | **17** (simulation + hardware, including the Phase 1 DLA parity panels and exact-simulation crossover) |
@@ -911,7 +911,7 @@ scpn_quantum_control/
 ├── tcbo/            1 module  — TCBO quantum observer
 ├── pgbo/            1 module  — PGBO quantum bridge
 ├── l16/             4 modules — Layer 16 bounded indicators, safety mapping, and evidence
-└── scpn_quantum_engine/  Rust crate (PyO3 0.29, 177 exported PyO3 bindings)
+└── scpn_quantum_engine/  Rust crate (PyO3 0.30, 180 exported PyO3 bindings)
 ```
 
 ## Dependencies

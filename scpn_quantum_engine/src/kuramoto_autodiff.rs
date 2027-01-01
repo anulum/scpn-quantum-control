@@ -218,6 +218,44 @@ pub fn kuramoto_rk4_trajectory<'py>(
     ))
 }
 
+/// Work space of the classical fourth-order Runge–Kutta rule for `θ̇ = ω + F(θ)`.
+pub(crate) struct Rk4 {
+    slopes: [Vec<f64>; 4],
+    stage: Vec<f64>,
+}
+
+impl Rk4 {
+    /// Reserve the buffers for `n` oscillators.
+    pub(crate) fn new(n: usize) -> Self {
+        Self {
+            slopes: std::array::from_fn(|_| vec![0.0; n]),
+            stage: vec![0.0; n],
+        }
+    }
+
+    /// Advance `state` by one step `dt`.
+    pub(crate) fn advance(
+        &mut self,
+        network: &mut NetworkCoupling<'_>,
+        omega: &[f64],
+        dt: f64,
+        state: &mut [f64],
+    ) {
+        self.stage.copy_from_slice(state);
+        for (slope, next) in self.slopes.iter_mut().zip([0.5 * dt, 0.5 * dt, dt, 0.0]) {
+            network.force_into(&self.stage, slope);
+            for (j, value) in slope.iter_mut().enumerate() {
+                *value += omega[j];
+                self.stage[j] = state[j] + next * *value;
+            }
+        }
+        let [k1, k2, k3, k4] = &self.slopes;
+        for (j, value) in state.iter_mut().enumerate() {
+            *value += (dt / 6.0) * (k1[j] + 2.0 * k2[j] + 2.0 * k3[j] + k4[j]);
+        }
+    }
+}
+
 /// Pure Rust forward RK4 trajectory (no PyO3), returned row-major as (n_steps + 1, N).
 pub fn kuramoto_rk4_trajectory_inner(
     theta0: &[f64],
@@ -231,35 +269,10 @@ pub fn kuramoto_rk4_trajectory_inner(
     let mut flat = vec![0.0_f64; (n_steps + 1) * n];
     flat[..n].copy_from_slice(theta0);
     let mut current = theta0.to_vec();
-    let mut k1 = vec![0.0_f64; n];
-    let mut k2 = vec![0.0_f64; n];
-    let mut k3 = vec![0.0_f64; n];
-    let mut k4 = vec![0.0_f64; n];
-    let mut stage = vec![0.0_f64; n];
-    let half = 0.5 * dt;
+    let mut rule = Rk4::new(n);
     for step in 0..n_steps {
-        network.force_into(&current, &mut k1);
-        for j in 0..n {
-            k1[j] += omega[j];
-            stage[j] = current[j] + half * k1[j];
-        }
-        network.force_into(&stage, &mut k2);
-        for j in 0..n {
-            k2[j] += omega[j];
-            stage[j] = current[j] + half * k2[j];
-        }
-        network.force_into(&stage, &mut k3);
-        for j in 0..n {
-            k3[j] += omega[j];
-            stage[j] = current[j] + dt * k3[j];
-        }
-        network.force_into(&stage, &mut k4);
-        let base = (step + 1) * n;
-        for j in 0..n {
-            k4[j] += omega[j];
-            current[j] += (dt / 6.0) * (k1[j] + 2.0 * k2[j] + 2.0 * k3[j] + k4[j]);
-        }
-        flat[base..(n + base)].copy_from_slice(&current[..n]);
+        rule.advance(&mut network, omega, dt, &mut current);
+        flat[(step + 1) * n..(step + 2) * n].copy_from_slice(&current);
     }
     Array2::from_shape_vec((n_steps + 1, n), flat)
         .expect("trajectory buffer matches (n_steps+1, n)")
