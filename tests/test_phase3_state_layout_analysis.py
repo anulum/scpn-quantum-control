@@ -18,10 +18,11 @@ from types import ModuleType
 
 from _script_process import run_script
 
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "analyse_phase3_state_layout_dla.py"
+
 
 def _load_module() -> ModuleType:
-    script = Path(__file__).resolve().parents[1] / "scripts" / "analyse_phase3_state_layout_dla.py"
-    spec = importlib.util.spec_from_file_location("analyse_phase3_state_layout_dla", script)
+    spec = importlib.util.spec_from_file_location("analyse_phase3_state_layout_dla", SCRIPT)
     if spec is None or spec.loader is None:
         raise RuntimeError("cannot load state/layout analysis script")
     module = importlib.util.module_from_spec(spec)
@@ -89,7 +90,7 @@ def test_command_prints_strict_json_for_a_comparison_without_spread(tmp_path: Pa
     changed = tmp_path / "counts.json"
     changed.write_text(json.dumps(payload), encoding="utf-8")
 
-    done = run_script(Path(module.__file__), "--input", changed, "--json")
+    done = run_script(SCRIPT, "--input", changed, "--json")
 
     assert done.returncode == 0, done.stderr
     assert "NaN," not in done.stdout and "Infinity," not in done.stdout
