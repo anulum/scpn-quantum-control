@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — program AD rust bridge module
@@ -391,7 +391,7 @@ def mirror_program_ad_registry_metadata_with_rust() -> RustProgramADRegistryMeta
     from .program_ad_registry import program_ad_registry_dispatch_coverage_report
 
     report = program_ad_registry_dispatch_coverage_report()
-    snapshot = json.dumps(report.to_dict(), sort_keys=True)
+    snapshot = json.dumps(report.to_dict(), sort_keys=True, allow_nan=False)
     try:
         import scpn_quantum_engine as engine
     except ModuleNotFoundError:
@@ -561,7 +561,7 @@ def _as_real_numeric_array(name: str, values: object) -> NDArray[np.float64]:
         raise ValueError(f"{name} must contain real numeric scalars")
     try:
         array = np.asarray(raw, dtype=np.float64)
-    except (TypeError, ValueError) as exc:  # pragma: no cover - defensive NumPy path.
+    except (TypeError, ValueError) as exc:
         raise ValueError(f"{name} must contain real numeric scalars") from exc
     return array
 

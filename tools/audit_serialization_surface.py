@@ -41,7 +41,6 @@ RECORDED_LENIENT_JSON_WRITERS = {
     "src/scpn_quantum_control/benchmarks/differentiable_external_comparison.py": 5,
     "src/scpn_quantum_control/compiler/mlir_whole_program_native.py": 2,
     "src/scpn_quantum_control/hardware/provider_job_lifecycle.py": 1,
-    "src/scpn_quantum_control/program_ad_rust_bridge.py": 1,
 }
 APPROVED_WRAPPER_FUNCTIONS = {
     ("src/scpn_quantum_control/hardware/hal_qiskit.py", "_reviewed_qpy_load_circuits"): {

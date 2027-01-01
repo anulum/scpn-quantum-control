@@ -18,7 +18,7 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 - The `studio` extra admits `scpn-studio-platform` below 0.13, and the hosted jobs use 0.12.0. That release signs numbers in
   the form of RFC 8785; an envelope with a float such as `5.0` that an earlier release signed has to be sealed again.
-- The JSON writers of the package refuse NaN and infinity, which JSON has no form for; eight calls in three modules still
+- The JSON writers of the package refuse NaN and infinity, which JSON has no form for; seven calls in two modules still
   wait. An executive action refuses such a number in any of its parameters, and one that computes it ends as a failed
   record. `tools/audit_serialization_surface.py` holds the rule for every module of the package.
 - `HardwareRunner.save_result` writes strict JSON and keeps every measured record: null stands for a number that is not

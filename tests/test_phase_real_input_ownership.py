@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — prevent new private copies of real array conversion
@@ -9,6 +9,13 @@
 
 import ast
 from pathlib import Path
+
+import numpy as np
+import pytest
+
+from scpn_quantum_control.program_ad_rust_bridge import (
+    value_and_grad_program_ad_effect_ir_with_rust,
+)
 
 _READER_NAMES = {
     "_as_real_numeric_array",
@@ -80,3 +87,10 @@ def test_private_array_conversions_do_not_spread() -> None:
                     found.add(f"{source.relative_to(package).as_posix()}:{node.name}")
                     break
     assert found == _LEGACY
+
+
+def test_the_rust_bridge_refuses_an_array_of_records() -> None:
+    """A structured array has no real value, although its type is none of the refused kinds."""
+    records = np.zeros(2, dtype=[("theta", np.float64), ("phi", np.float64)])
+    with pytest.raises(ValueError, match="must contain real numeric scalars"):
+        value_and_grad_program_ad_effect_ir_with_rust("{}", records)

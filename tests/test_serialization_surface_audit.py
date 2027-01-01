@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # scpn-quantum-control — Serialization surface audit tests
@@ -153,17 +153,18 @@ def test_a_strict_json_writer_passes() -> None:
     assert scan_text(Path("src/scpn_quantum_control/example.py"), source) == ()
 
 
-@pytest.mark.parametrize(("writers", "status"), [(0, 1), (1, 0), (2, 1)])
+@pytest.mark.parametrize(("difference", "status"), [(-1, 1), (0, 0), (1, 1)])
 def test_a_recorded_module_keeps_its_exact_number(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], writers: int, status: int
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], difference: int, status: int
 ) -> None:
     """Fail when a recorded module gains a lenient writer, and when it has lost one."""
-    module = tmp_path / "src" / "scpn_quantum_control" / "program_ad_rust_bridge.py"
+    name, recorded = next(iter(RECORDED_LENIENT_JSON_WRITERS.items()))
+    module, writers = tmp_path / name, recorded + difference
     module.parent.mkdir(parents=True)
     module.write_text("import json\n" + "json.dumps(row)\n" * writers, encoding="utf-8")
 
     assert main(["--project-root", str(tmp_path)]) == status
-    told = f"{writers} JSON writers lack allow_nan=False and 1 are recorded."
+    told = f"{writers} JSON writers lack allow_nan=False and {recorded} are recorded."
     assert (told in capsys.readouterr().out) is bool(status)
 
 
