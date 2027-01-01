@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # scpn-quantum-control — strict JSON for measured records
@@ -24,13 +24,15 @@ from typing import Any, cast
 NOT_FINITE_KEY = "not_finite"
 
 
-def measured_record_json(record: Mapping[str, Any]) -> str:
+def measured_record_json(record: Mapping[str, Any], *, sort_keys: bool = False) -> str:
     """Encode a measured record, with null for each number that is not finite.
 
     Parameters
     ----------
     record
         Mapping of JSON values that may hold NaN or infinity at any depth.
+    sort_keys
+        Write the keys of each object in alphabetical order.
 
     Returns
     -------
@@ -68,7 +70,7 @@ def measured_record_json(record: Mapping[str, Any]) -> str:
     encoded = cast(dict[str, object], strict(record, ""))
     if replaced:
         encoded[NOT_FINITE_KEY] = replaced
-    return json.dumps(encoded, indent=2, allow_nan=False)
+    return json.dumps(encoded, indent=2, sort_keys=sort_keys, allow_nan=False)
 
 
 def replace_text(path: Path, text: str) -> None:

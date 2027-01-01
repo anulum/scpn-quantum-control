@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — s2 n14 resource gate tests
@@ -98,3 +98,18 @@ def test_write_report_records_boundary(tmp_path: Path) -> None:
     text = md_path.read_text(encoding="utf-8")
     assert "Interactive n=14 promotion: `False`" in text
     assert "not an n=14 execution result" in text
+
+
+def test_report_without_a_prior_memory_figure_stays_strict_json(tmp_path: Path) -> None:
+    """A ratio over zero is stored as null, and the record names its place."""
+    module = _load_module()
+    plan_rows, progress = _write_inputs(tmp_path)
+    earlier = json.loads(progress.read_text(encoding="utf-8"))
+    progress.write_text(json.dumps({**earlier, "max_memory_bytes": 0}), encoding="utf-8")
+    report = module.build_report(plan_rows_path=plan_rows, progress_path=progress)
+
+    json_path, _ = module.write_report(report, out_dir=tmp_path, docs_dir=tmp_path)
+
+    stored = json.loads(json_path.read_text(encoding="utf-8"))
+    assert stored["dense_to_prior_memory_ratio"] is None
+    assert stored["not_finite"] == {"dense_to_prior_memory_ratio": "Infinity"}

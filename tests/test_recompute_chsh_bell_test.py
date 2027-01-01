@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — Tests for the CHSH recomputation script
@@ -213,3 +213,17 @@ class TestReportAndCli:
         artifact_path.write_text(json.dumps(payload), encoding="utf-8")
         assert script.main(["--artifact", str(artifact_path)]) == 0
         assert "S = 2.0000" in capsys.readouterr().out
+
+    def test_main_stores_an_infinite_significance_as_null(self, tmp_path: Path) -> None:
+        """Counts without spread give no finite significance, and the file stays strict JSON."""
+        same, different = {"0000": 10}, {"0101": 10}
+        artifact_path, out_path = tmp_path / "toy.json", tmp_path / "statistics.json"
+        artifact_path.write_text(
+            json.dumps({"results": [{"counts": c} for c in (same, different, same, same)]}),
+            encoding="utf-8",
+        )
+        assert script.main(["--artifact", str(artifact_path), "--json", str(out_path)]) == 0
+        text = out_path.read_text(encoding="utf-8")
+        assert "Infinity" not in text
+        for pair in json.loads(text).values():
+            assert (pair["s_value"], pair["sigma"], pair["significance"]) == (4.0, 0.0, None)

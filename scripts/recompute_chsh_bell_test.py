@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — CHSH recomputation from the committed Bell artifact
@@ -165,7 +165,7 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "--json",
         type=Path,
         default=None,
-        help="Optional path to write the recomputed statistics as JSON.",
+        help="Optional path to write the recomputed statistics as JSON; an infinite significance is null.",
     )
     return parser.parse_args(argv)
 
@@ -182,11 +182,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "settings_e": list(stats.settings_e),
                 "s_value": stats.s_value,
                 "sigma": stats.sigma,
-                "significance": stats.significance,
+                "significance": stats.significance if math.isfinite(stats.significance) else None,
             }
             for stats in pairs
         }
-        args.json.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        args.json.write_text(
+            json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+        )
     return 0
 
 

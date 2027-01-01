@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — Tests for S1 provider-constraint analysis
@@ -148,3 +148,29 @@ def test_backend_without_the_recorded_qubits_reports_no_values_for_them() -> Non
     assert layout["t1_us_by_qubit"] == absent
     assert layout["t2_us_by_qubit"] == absent
     assert layout["mean_readout_error"] is None
+
+
+def test_a_model_without_a_condition_number_is_stored_as_strict_json(tmp_path: Path) -> None:
+    """An analysis file without the condition number gives null, and the record names the place."""
+    source = sorted(DATA_DIR.glob("s1b_readout_zne_analysis_ibm_fez_*.json"))[-1]
+    analysis = _read(source)
+    del analysis["readout_model"]["condition_number"]
+    recorded, results = tmp_path / "recorded", tmp_path / "results"
+    recorded.mkdir()
+    (recorded / source.name).write_text(json.dumps(analysis), encoding="utf-8")
+
+    done = run_script(
+        SCRIPT,
+        *("--skip-live-backend", "--backends", "ibm_fez", "--lanes", "s1b"),
+        *("--data-dir", recorded, "--out-dir", results),
+    )
+
+    assert done.returncode == 0, done.stderr
+    (written,) = results.glob("s1_dynamic_circuit_constraints_*.json")
+    record = _read(written)
+    (lane,) = record["backends"][0]["readout_zne_lane"]["lanes"]
+    assert lane["readout"]["condition_number"] is None
+    assert record["not_finite"] == {
+        "backends[0].readout_zne_lane.lanes[0].readout.condition_number": "NaN",
+        "backends[0].readout_zne_lane.aggregate_readout.condition_number": "NaN",
+    }

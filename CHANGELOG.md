@@ -30,6 +30,10 @@ Dated list of changes. Format follows [Keep a Changelog](https://keepachangelog.
 
 ### Fixed
 
+- Six analysis scripts write strict JSON where a statistic does not exist, such as a Welch test without spread or a ratio over
+  zero. Five of them store null, and four of these also name the place; the Phase 1 script, whose data are fixed, refuses.
+  The K_nm audit names a measured coupling that is not finite, where an eigenvalue routine failed before, and the S1
+  analysis accepts a data folder outside the repository.
 - Four requirements files state the licence in a valid SPDX line; the note on the commercial licence has its own line.
 - The README, `CITATION.cff`, the project card and two guides name the DOI of the present Zenodo series,
   10.5281/zenodo.23762894. They had named an earlier series that ends with release 1.2.0.

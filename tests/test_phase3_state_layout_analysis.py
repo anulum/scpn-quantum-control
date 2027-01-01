@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — phase3 state layout analysis tests
@@ -15,6 +15,8 @@ import json
 import sys
 from pathlib import Path
 from types import ModuleType
+
+from _script_process import run_script
 
 
 def _load_module() -> ModuleType:
@@ -71,3 +73,30 @@ def test_original_comparison_has_all_layout_depth_tests() -> None:
 
     assert original["n_tests"] == 12
     assert sum(original["signs"].values()) == 12
+
+
+def test_command_prints_strict_json_for_a_comparison_without_spread(tmp_path: Path) -> None:
+    """Equal leakages give no Welch statistic; the record holds null and names each place."""
+    module = _load_module()
+    payload = json.loads(module.DEFAULT_INPUT.read_text(encoding="utf-8"))
+    first = next(row["meta"] for row in payload["circuits"] if row["meta"]["block"] == "main")
+    for row in payload["circuits"]:
+        meta = row["meta"]
+        if meta["block"] == "main" and all(
+            meta[key] == first[key] for key in ("layout_id", "depth")
+        ):
+            row["stats"]["parity_leakage"] = 0.0
+    changed = tmp_path / "counts.json"
+    changed.write_text(json.dumps(payload), encoding="utf-8")
+
+    done = run_script(Path(module.__file__), "--input", changed, "--json")
+
+    assert done.returncode == 0, done.stderr
+    assert "NaN," not in done.stdout and "Infinity," not in done.stdout
+    summary = json.loads(done.stdout)
+    places = summary["not_finite"]
+    undefined = [row for row in summary["comparison_rows"] if row["welch_p"] is None]
+    assert undefined
+    assert all(row["relative_to_right"] is None for row in undefined)
+    assert sum(place.endswith(".welch_p") for place in places) == len(undefined)
+    assert summary["fisher_by_comparison"]["original_E0_minus_O0"]["p"] is None

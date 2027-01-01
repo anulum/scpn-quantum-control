@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — K_nm Physical Validation Audit Runner
@@ -30,6 +30,7 @@ from numpy.typing import NDArray
 
 from scpn_quantum_control._source_checkout import source_commit
 from scpn_quantum_control.bridge.knm_hamiltonian import build_knm_paper27
+from scpn_quantum_control.hardware.measured_record import measured_record_json
 
 FloatArray = NDArray[np.float64]
 
@@ -518,6 +519,10 @@ def load_measured_couplings(path: Path | None) -> dict[str, Any] | None:
             raise ValueError(f"Measured coupling file lacks required key {key!r}: {path}")
     if not isinstance(payload.get("couplings"), list):
         raise ValueError(f"Measured coupling file lacks a couplings list: {path}")
+    for item in payload["couplings"]:
+        if not np.isfinite(float(item["value"])):
+            edge = f"{item['i']}-{item['j']}"
+            raise ValueError(f"Measured coupling {edge} is not a finite number: {path}")
     return payload
 
 
@@ -1007,7 +1012,7 @@ def main(argv: list[str] | None = None) -> int:
         command=[Path(sys.executable).name, *sys.argv],
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    args.output.write_text(measured_record_json(payload, sort_keys=True) + "\n", encoding="utf-8")
     print(f"Wrote K_nm audit: {args.output}")
     print(f"Decision: {payload['decision']['current_label']}")
     print(f"Measured comparison: {payload['measured_system_comparison']['status']}")

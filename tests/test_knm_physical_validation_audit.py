@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — Tests for K_nm Physical Validation Audit Runner
@@ -16,6 +16,8 @@ from pathlib import Path
 from types import ModuleType
 
 import numpy as np
+import pytest
+from _script_process import run_script
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_PATH = REPO_ROOT / "scripts" / "run_knm_physical_validation_audit.py"
@@ -40,8 +42,6 @@ compare_measured_couplings = audit_module.compare_measured_couplings
 evaluate_candidate_systems = audit_module.evaluate_candidate_systems
 load_measured_couplings = audit_module.load_measured_couplings
 measured_system_promotion_readiness = audit_module.measured_system_promotion_readiness
-null_model_diagnostics = audit_module._null_model_diagnostics
-spectral_diagnostics = audit_module._spectral_diagnostics
 
 
 def _load_power_grid_builder() -> ModuleType:
@@ -211,20 +211,58 @@ def test_compare_measured_couplings_reports_spectral_diagnostics() -> None:
     )
 
 
-def test_null_model_diagnostics_marks_empty_rows_unavailable() -> None:
-    """Without matched edges the null-model diagnostics are unavailable."""
-    result = null_model_diagnostics([])
+def test_a_dataset_without_couplings_has_no_diagnostics() -> None:
+    """Without matched edges the null-model and the spectral diagnostics are unavailable."""
+    result = compare_measured_couplings(np.zeros((2, 2)), {"couplings": []})
 
-    assert result["available"] is False
-    assert result["reason"] == "no matched measured-system edges"
+    assert result["matched_edges"] == 0
+    for diagnostics in (result["null_models"], result["spectral"]):
+        assert diagnostics["available"] is False
+        assert diagnostics["reason"] == "no matched measured-system edges"
 
 
-def test_spectral_diagnostics_marks_empty_rows_unavailable() -> None:
-    """Without matched edges the spectral diagnostics are unavailable."""
-    result = spectral_diagnostics([])
+def _write_three_couplings(path: Path, *, value: float, uncertainty: float) -> Path:
+    """Write a measured dataset of three edges and give its first edge the two numbers."""
+    path.write_text(
+        json.dumps(
+            {
+                "system": "toy",
+                "unit": "rad/s",
+                "normalisation": "none",
+                "couplings": [
+                    {"i": 1, "j": 2, "value": value, "uncertainty": uncertainty},
+                    {"i": 1, "j": 3, "value": 0.1, "uncertainty": 0.1},
+                    {"i": 2, "j": 3, "value": 0.2, "uncertainty": 0.1},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    return path
 
-    assert result["available"] is False
-    assert result["reason"] == "no matched measured-system edges"
+
+def test_load_measured_couplings_refuses_a_value_that_is_not_finite(tmp_path: Path) -> None:
+    """A coupling without a number is named, before an eigenvalue routine fails on it."""
+    measured = _write_three_couplings(tmp_path / "measured.json", value=np.nan, uncertainty=0.1)
+
+    with pytest.raises(ValueError, match="Measured coupling 1-2 is not a finite number"):
+        load_measured_couplings(measured)
+
+
+def test_command_stores_an_unknown_uncertainty_as_strict_json(tmp_path: Path) -> None:
+    """An uncertainty of NaN reaches the record as null with its place, and the gap stays open."""
+    measured = _write_three_couplings(tmp_path / "measured.json", value=0.3, uncertainty=np.nan)
+    output = tmp_path / "audit.json"
+
+    done = run_script(SCRIPT_PATH, "--measured", measured, "--output", output, "--n-layers", "3")
+
+    assert done.returncode == 0, done.stderr
+    record = json.loads(output.read_text(encoding="utf-8"))
+    comparison = record["measured_system_comparison"]
+    assert comparison["rows"][0]["uncertainty"] is None
+    assert record["not_finite"]["measured_system_comparison.rows[0].uncertainty"] == "NaN"
+    assert comparison["status"] == "open"
+    assert record["decision"]["physical_validation_closed"] is False
 
 
 def test_load_measured_couplings_requires_couplings_list(tmp_path: Path) -> None:

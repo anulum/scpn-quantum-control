@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — measured records as strict JSON
@@ -39,6 +39,9 @@ def test_a_finite_record_is_written_unchanged() -> None:
     """Write the same text as the standard encoder, without an additional key."""
     record = {"counts": {"00": 512}, "values": (0.5, -1), "note": None, "done": True, "name": "ß"}
     assert measured_record_json(record) == json.dumps(record, indent=2, allow_nan=False)
+    assert measured_record_json(record, sort_keys=True) == json.dumps(
+        record, indent=2, sort_keys=True, allow_nan=False
+    )
 
 
 def test_each_replaced_number_is_named_with_its_place() -> None:

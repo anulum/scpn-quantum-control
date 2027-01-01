@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — analyse s1 dynamic circuit constraints script
@@ -29,6 +29,7 @@ from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from scpn_quantum_control.hardware.measured_record import measured_record_json
 from scripts.prepare_s1_ibm_live_readiness import (
     DEFAULT_CREDENTIALS_VAULT,
     load_authenticated_backend,
@@ -62,7 +63,12 @@ def _read_json(path: Path) -> dict[str, Any]:
 
 def _write_json(path: Path, payload: Mapping[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    path.write_text(measured_record_json(payload, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def _display(path: Path) -> str:
+    """Name a file of the repository by its relative path, and any other by its own path."""
+    return str(path.relative_to(REPO_ROOT) if path.is_relative_to(REPO_ROOT) else path)
 
 
 def _latest_file(data_dir: Path, pattern: str) -> Path | None:
@@ -158,7 +164,7 @@ def _readout_lane_summary(data_dir: Path, backend: str, lanes: Sequence[str]) ->
         lane_rows.append(
             {
                 "lane": lane,
-                "analysis_json": str(path.relative_to(REPO_ROOT)),
+                "analysis_json": _display(path),
                 "readout": _readout_leakage_summary(payload["readout_model"]),
                 "scale1_mean_abs": payload["mean_abs_scale1_feedback_minus_control"],
                 "linear_zne_mean_abs": payload["mean_abs_linear_zne_feedback_minus_control"],
@@ -190,8 +196,8 @@ def _latest_primary_repeat(data_dir: Path, backend: str) -> dict[str, Any] | Non
     readiness_path = _latest_file(data_dir, f"s1_ibm_feedback_pair_readiness_{backend}_*.json")
     readiness = _read_json(readiness_path) if readiness_path else {}
     return {
-        "analysis_json": str(path.relative_to(REPO_ROOT)),
-        "readiness_json": str(readiness_path.relative_to(REPO_ROOT)) if readiness_path else None,
+        "analysis_json": _display(path),
+        "readiness_json": _display(readiness_path) if readiness_path else None,
         "job_ids": payload.get("job_ids", []),
         "decision": payload.get("decision"),
         "feedback_minus_control_mean_r_live": payload.get("feedback_minus_control_mean_r_live"),

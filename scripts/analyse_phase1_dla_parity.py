@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # scpn-quantum-control — Phase 1 DLA Parity Analysis
@@ -413,8 +413,7 @@ def main() -> int:
         },
     }
     json_path = out_dir / "phase1_dla_parity_summary.json"
-    with open(json_path, "w") as f:
-        json.dump(summary_json, f, indent=2)
+    json_path.write_text(json.dumps(summary_json, indent=2, allow_nan=False), encoding="utf-8")
     print(f"  {json_path}")
 
     return 0

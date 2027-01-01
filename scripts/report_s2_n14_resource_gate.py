@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — report s2 n14 resource gate script
@@ -163,12 +163,13 @@ def write_report(
 ) -> tuple[Path, Path]:
     """Write JSON and Markdown artefacts for the resource gate."""
     from scpn_quantum_control._generated_year import generated_text
+    from scpn_quantum_control.hardware.measured_record import measured_record_json
 
     out_dir.mkdir(parents=True, exist_ok=True)
     docs_dir.mkdir(parents=True, exist_ok=True)
     json_path = out_dir / f"s2_n14_resource_gate_{TODAY}.json"
     md_path = docs_dir / f"s2_n14_resource_gate_{TODAY}.md"
-    json_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    json_path.write_text(measured_record_json(report, sort_keys=True) + "\n", encoding="utf-8")
     md_path.write_text(
         generated_text(md_path, _manifest(report, json_path=json_path)), encoding="utf-8"
     )

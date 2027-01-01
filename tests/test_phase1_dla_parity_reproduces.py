@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — Phase 1 Hardware Reproducer
@@ -32,6 +32,7 @@ The test imports the analysis script via `importlib.util` (the
 from __future__ import annotations
 
 import importlib.util
+import json
 import math
 import sys
 from pathlib import Path
@@ -158,3 +159,7 @@ class TestAnalysisScriptEndToEnd:
         assert done.returncode == 0, done.stderr
         assert "Fisher combined chi²" in done.stdout
         assert "Depth points with Welch p < 0.05" in done.stdout
+        record = json.loads(
+            (tmp_path / "phase1_dla_parity_summary.json").read_text(encoding="utf-8")
+        )
+        assert len(record["depth_summaries"]) == record["fisher_combined"]["n_depths_tested"] == 8

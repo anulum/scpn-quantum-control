@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Quantum Control — analyse phase3 state layout DLA script
@@ -23,6 +23,8 @@ from statistics import mean, stdev
 from typing import Any
 
 from scipy.stats import combine_pvalues, ttest_ind
+
+from scpn_quantum_control.hardware.measured_record import measured_record_json
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DATE = "2026-05-07"
@@ -116,7 +118,7 @@ def _safe_relative(left: float, right: float) -> float:
 
 def _write_json(path: Path, payload: dict[str, Any]) -> str:
     path.parent.mkdir(parents=True, exist_ok=True)
-    encoded = json.dumps(payload, indent=2, sort_keys=True) + "\n"
+    encoded = measured_record_json(payload, sort_keys=True) + "\n"
     path.write_text(encoded, encoding="utf-8")
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
@@ -446,7 +448,7 @@ def main() -> int:
     payload = _load_payload(args.input)
     summary = build_analysis(payload, input_sha256=_sha256(args.input))
     if args.json:
-        print(json.dumps(summary, indent=2))
+        print(measured_record_json(summary))
         return 0
     hashes = write_outputs(summary)
     print("Phase 3 state/layout DLA analysis")
